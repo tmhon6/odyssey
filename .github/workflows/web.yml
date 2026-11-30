@@ -28,7 +28,7 @@ jobs:
       - name: Run the tests
         run: python -m pytest tests -q
       - name: Build the web version with pygbag
-        run: python -m pygbag --build --title Odyssey .
+        run: python -m pygbag --build --title Odyssey --cdn https://pygame-web.github.io/archives/0.9/ .
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
