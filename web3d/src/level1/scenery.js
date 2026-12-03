@@ -10,7 +10,7 @@ import { HOUSE_W, MAIN_W, BACK_Z, FRONT_Z, FLOOR_H } from './logic.js';
 import { WINDOWS, WALL_H } from './house.js';
 
 // -- the neighborhood ---------------------------------------------------------------
-// Loosely after the family's street, mirrored like the house: a brick street on the left lined
+// A made-up tree-lined street: a brick street on the left lined
 // with big sycamores, a porch with a red roof and steps down a sloping front lawn, a driveway
 // along the side, a deck and a garage out back, brick neighbors and evergreens.
 const GROUND = -0.32;

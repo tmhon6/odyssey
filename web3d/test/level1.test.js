@@ -27,7 +27,7 @@ function use(lv, what) {
 }
 const holding = (lv) => lv.minu.holding;
 
-test('the rooms are where the (mirrored) floor plan puts them', () => {
+test('the rooms are where the level layout puts them', () => {
   const at = (x, z, f) => ROOMS[roomAt(x, z, f)].name;
   assert.equal(at(4, -3, 0), 'Living room');
   assert.equal(at(12, -3, 0), 'Dining room');

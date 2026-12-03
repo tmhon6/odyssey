@@ -1,5 +1,5 @@
-// The house for Level 1: the family's floor plans, drawn as a mirror image and seen from the
-// driveway side like a dollhouse. Downstairs: the living room (front door on the street side),
+// The house for Level 1: a made-up two-storey brick house, seen from the driveway side like a
+// dollhouse. Downstairs: the living room (front door on the street side),
 // the dining room behind the kitchen, the kitchen and its addition, and the front hall with the
 // stairs. Upstairs: Mom and Dad's room, the guest room, our bedroom, the hall, two bathrooms.
 // The rooms, walls and doorways come from logic.js, so what you see is what Minu walks in.

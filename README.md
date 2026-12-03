@@ -19,8 +19,8 @@ browser has it and falls back to WebGL 2 everywhere else, so it runs on
 phones. Everything (the house, Minu, Jinu, the stuffed animals, the sounds and
 the music) is made in code, with no model or image files.
 
-Level 1 is the first level in 3D. The house follows the family's floor plans
-as a mirror image, seen from the driveway side like a dollhouse. Downstairs are
+Level 1 is the first level in 3D: a made-up two-storey brick house on a
+tree-lined street, seen from the driveway side like a dollhouse. Downstairs are
 the living room with the front door, the dining room, the kitchen and the front
 hall with the stairs. Upstairs are Mom and Dad's room, the guest room, Minu and
 Jinu's bedroom, the hall, and the bathroom where Jinu is locked in. Outside are
