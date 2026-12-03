@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, uniform, vec3, smoothstep, float, positionWorld, cameraPosition, normalize, abs, dot, normalWorld } from 'three/tsl';
 import { mat, texMat, mesh, ball, rod, box, pbr } from '../models.js';
-import { broadleaf, conifer, shrub, grassTufts, setLeafAmount } from '../foliage.js';
+import { broadleaf, conifer, shrub, grassTufts, setLeafAmount, setGrassAmount } from '../foliage.js';
 import * as T from '../textures.js';
 import { SUN_DIR, LAYER_SHADOW_ONLY } from '../render.js';
 import { HOUSE_W, MAIN_W, BACK_Z, FRONT_Z, FLOOR_H } from './logic.js';
@@ -76,7 +76,8 @@ export function buildOutdoors() {
   const g = new THREE.Group();
   g.add(mesh(new THREE.PlaneGeometry(300, 300), pbr(T.lawnPBR([75, 75])), { rot: [-Math.PI / 2, 0, 0], pos: [HOUSE_W / 2, GROUND, 0], shadow: false }));
   // tufts of grass where the lawn is close to the camera
-  g.add(grassTufts([[-6, -1, 7.6, 22], [-1, 34, 10.4, 22], [HOUSE_W + 0.2, 34, 0.6, 7.7], [-6, -0.3, -14, 7.6]], 3200, 5, GROUND));
+  const grass = grassTufts([[-6, -1, 7.6, 22], [-1, 34, 10.4, 22], [HOUSE_W + 0.2, 34, 0.6, 7.7], [-6, -0.3, -14, 7.6]], 16000, 5, GROUND);
+  g.add(grass);
   // the brick street, the curb strip and the sidewalk, along the left (street) side
   g.add(mesh(new THREE.PlaneGeometry(7, 140), brickMat('#8f7a70', [1.5, 30]), { rot: [-Math.PI / 2, 0, 0], pos: [-13.5, GROUND + 0.01, 0], shadow: false }));
   g.add(box('#cfc6b4', 0.3, 0.15, 140, [-9.85, GROUND + 0.06, 0], { r: 0.03, shadow: false }));
@@ -133,7 +134,7 @@ export function buildOutdoors() {
   for (const [x, z, s, c] of [[-1.0, -7.6, 1, '#4d6b38'], [-1.2, 6.2, 0.9, '#58753d'], [MAIN_W + 0.8, -7.8, 1.1, '#526f3a'], [HOUSE_W + 0.9, 6.4, 1, '#58753d']]) g.add(bush(x, z, s, c));
   return {
     group: g,
-    setLeaves(f) { setLeafAmount(leafMeshes, f); },
+    setLeaves(f) { setLeafAmount(leafMeshes, f); setGrassAmount(grass, f); },
     animate(t) {
       for (const tr of trees) {
         const p = tr.userData.phase;
@@ -225,7 +226,7 @@ function motes(w, count) {
   const far = near.map(toFloor);
   const m = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 6, 4),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.0, 1.4), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.5, 1.05), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     count,
   );
   m.frustumCulled = false;
@@ -236,7 +237,7 @@ function motes(w, count) {
     const u = 0.15 + r() * 0.7, v = 0.15 + r() * 0.7, t = 0.08 + r() * 0.8;
     const lerp = (q) => q[0].clone().lerp(q[1], u).lerp(q[3].clone().lerp(q[2], u), v);
     const p = lerp(near).lerp(lerp(far), t);
-    seeds.push({ p, ph: r() * 6.28, sp: 0.2 + r() * 0.35, size: 0.008 + r() * 0.014 });
+    seeds.push({ p, ph: r() * 6.28, sp: 0.2 + r() * 0.35, size: 0.005 + r() * 0.009 });
   }
   const dummy = new THREE.Object3D();
   return {
@@ -268,7 +269,7 @@ export function buildSunbeams(storeys, dust = 1, flip = false) {
     beam.receiveShadow = false;
     storeys[w.floor].add(beam);
     made.push(beam);
-    const n = Math.round(70 * dust * w.w);
+    const n = Math.round(40 * dust * w.w);
     if (n > 0) {
       const d = motes(w, n);
       storeys[w.floor].add(d.mesh);

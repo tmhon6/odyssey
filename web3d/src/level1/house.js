@@ -57,24 +57,31 @@ export const WINDOWS = [
 ];
 const glass = new THREE.MeshStandardMaterial({ color: '#dfe9ee', transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0.1, envMapIntensity: 2.5, depthWrite: false });
 
-// How each room looks: the paint (or tile) on the walls and the floor.
+// How each room looks: the paper, paint or tile on the walls, the floor, and whether the lower wall
+// has painted wood panelling (wainscot).
 const LOOKS = {
-  'Living room': { wall: ['plaster', '#e6ddcd'], floor: ['oak', '#b3875a'] },
-  'Dining room': { wall: ['plaster', '#e2d8c4'], floor: ['oak', '#b3875a'] },
-  Kitchen: { wall: ['plaster', '#efe9de'], floor: ['tile', '#d6cdbd', '#a89d8b', { tiles: 6 }] },
-  'Front hall': { wall: ['plaster', '#e4dac8'], floor: ['oak', '#b3875a'] },
-  "Mom and Dad's room": { wall: ['plaster', '#d9dbd3'], floor: ['oak', '#b98f63'] },
-  'Guest room': { wall: ['plaster', '#e7ddd2'], floor: ['oak', '#b98f63'] },
-  'Upstairs hall': { wall: ['plaster', '#e4dac8'], floor: ['oak', '#b98f63'] },
-  'Our bedroom': { wall: ['plaster', '#c8d2d6'], floor: ['oak', '#c09a70'] },
-  Bathroom: { wall: ['tile', '#eceeea', '#c9cbc4', { tiles: 16, aspect: 2, brick: true }], floor: ['tile', '#dfe2df', '#a9aca6', { tiles: 16 }] },
-  'Big bathroom': { wall: ['tile', '#efede6', '#cbc7bc', { tiles: 16, aspect: 2, brick: true }], floor: ['tile', '#d9d4c8', '#a8a294', { tiles: 10 }] },
+  'Living room': { wall: ['paper', '#6f7d5e', '#7f8c6b', 'damask'], floor: ['oak', '#9a6a42'], wainscot: '#ede5d4' },
+  'Dining room': { wall: ['paper', '#7d4538', '#884e40', 'stripes'], floor: ['oak', '#9a6a42'], wainscot: '#5a3826' },
+  Kitchen: { wall: ['plaster', '#efe4cc'], floor: ['tile', '#a95f42', '#8c7b68', { tiles: 8 }] },
+  'Front hall': { wall: ['paper', '#c79f5c', '#d1ad70', 'stripes'], floor: ['oak', '#9a6a42'], wainscot: '#ede5d4' },
+  "Mom and Dad's room": { wall: ['paper', '#5f7590', '#6c8199', 'damask'], floor: ['oak', '#a07450'], wainscot: '#ece6da' },
+  'Guest room': { wall: ['paper', '#c69a8c', '#d2aa9c', 'leaves'], floor: ['oak', '#a07450'] },
+  'Upstairs hall': { wall: ['paper', '#c79f5c', '#d1ad70', 'stripes'], floor: ['oak', '#a07450'], wainscot: '#ede5d4' },
+  'Our bedroom': { wall: ['paper', '#355a6e', '#d9c27a', 'stars'], floor: ['oak', '#a98058'], wainscot: '#e9e3d6' },
+  Bathroom: { wall: ['tile', '#dfe9e4', '#b9c6c0', { tiles: 16, aspect: 2, brick: true }], floor: ['tile', '#dfe2df', '#8d918b', { tiles: 16 }] },
+  'Big bathroom': { wall: ['tile', '#efede6', '#cbc7bc', { tiles: 16, aspect: 2, brick: true }], floor: ['tile', '#2f3336', '#8f918c', { tiles: 10 }] },
 };
 function surface([kind, a, b, o]) {
+  if (kind === 'paper') return baked('paper' + a + b + o, () => T.wallpaperPBR(a, b, o));
   return kind === 'oak' ? surf.oak(a) : kind === 'plaster' ? surf.plaster(a) : surf.tile(a, b, o);
 }
 function wallTex(name) {
-  return cached('wall' + name, () => pbr(surface(LOOKS[name].wall), { normalScale: 0.6 }));
+  const paper = LOOKS[name].wall[0] === 'paper';
+  return cached('wall' + name, () => pbr(surface(LOOKS[name].wall), { normalScale: 0.6, repeat: paper ? [2, 2] : null }));
+}
+function wainscotMat(name) {
+  const c = LOOKS[name]?.wainscot;
+  return c ? cached('wains' + c, () => pbr(baked('wains' + c, () => T.wainscotPBR(c)))) : null;
 }
 function floorMat(name, w, d) {
   return pbr(surface(LOOKS[name].floor), { repeat: [w / 2.4, d / 2.4] });
@@ -82,7 +89,7 @@ function floorMat(name, w, d) {
 const porcelain = mat('#f4f3ef', { roughness: 0.15 });
 const trimMat = mat('#f4f0e8', { roughness: 0.4 });
 const paintMat = mat('#efe9df', { roughness: 0.7 });
-const capMat = mat('#e4ddd0', { roughness: 0.6 });
+const capMat = mat('#4a3529', { roughness: 0.55 });          // the cut tops of the walls, like dark wood
 function outsideMat() {
   return cached('brick', () => pbr(surf.brick()));
 }
@@ -126,7 +133,7 @@ function buildWall(group, w, floor) {
   const sideMat = (at, dx, dz) => {
     const name = alongX ? roomLook(floor, at, c + dz * 0.3) : roomLook(floor, c + dx * 0.3, at);
     if (!name) return w.ext ? outsideMat() : paintMat;
-    return w.ext || H === WALL_H ? wallTex(name) : paintMat;
+    return wallTex(name);
   };
   const matsAt = (at) => (alongX
     ? [paintMat, paintMat, capMat, paintMat, sideMat(at, 0, 1), sideMat(at, 0, -1)]
@@ -144,6 +151,27 @@ function buildWall(group, w, floor) {
         const m = alongX ? wallBox(e0, e1, 0, bh, c - b, c + b, trimMat) : wallBox(c - b, c + b, 0, bh, e0, e1, trimMat);
         m.castShadow = false;
         group.add(m);
+        // panelling on the lower wall, with a rail on top, for the rooms that have it
+        const top = Math.min(y1, 0.9);
+        for (const sgn of [1, -1]) {
+          const at = (e0 + e1) / 2;
+          const name = alongX ? roomLook(floor, at, c + sgn * 0.3) : roomLook(floor, c + sgn * 0.3, at);
+          const wm = name ? wainscotMat(name) : null;
+          if (!wm || top < 0.3) continue;
+          const t0 = h + 0.004, t1 = h + 0.022;
+          const [a0, a1] = sgn > 0 ? [c + t0, c + t1] : [c - t1, c - t0];
+          const faces = alongX ? [trimMat, trimMat, trimMat, trimMat, sgn > 0 ? wm : trimMat, sgn > 0 ? trimMat : wm]
+            : [sgn > 0 ? wm : trimMat, sgn > 0 ? trimMat : wm, trimMat, trimMat, trimMat, trimMat];
+          const pnl = alongX ? wallBox(e0, e1, 0, top, a0, a1, faces, 1.2) : wallBox(a0, a1, 0, top, e0, e1, faces, 1.2);
+          pnl.castShadow = false;
+          group.add(pnl);
+          if (top > 0.85) {
+            const [r0, r1] = sgn > 0 ? [c + h, c + h + 0.045] : [c - h - 0.045, c - h];
+            const rail = alongX ? wallBox(e0, e1, top - 0.05, top, r0, r1, trimMat) : wallBox(r0, r1, top - 0.05, top, e0, e1, trimMat);
+            rail.castShadow = false;
+            group.add(rail);
+          }
+        }
       }
     }
   };

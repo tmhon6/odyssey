@@ -466,7 +466,7 @@ export function lawnPBR(repeat = [40, 40]) {
     const big = fbm(nz, u, v, 4, 4), blade = nb(u * 256, v * 256, 256);
     let c = lerp3(c1, c2, big);
     if (big > 0.62) c = lerp3(c, c3, (big - 0.62) * 2.2);
-    return { c: tint(c, 0.75 + blade * 0.4), h: blade, r: 0.95 };
+    return { c: tint(c, 0.72 + blade * 0.22), h: blade, r: 0.95 };
   }, { repeat, bump: 1.5 });
 }
 
@@ -570,4 +570,72 @@ export function grassBlades() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// Printed wallpaper on paper: a matte ground with a satin pattern that catches the light, a faint
+// paper texture and soft blotches. One tile is about 1.2 m. `kind`: damask, stripes, leaves, stars, plain.
+export function wallpaperPBR(base = '#7d8b6a', ink = '#8d9a78', kind = 'damask', seed = 21) {
+  const nz = valueNoise(seed), fib = valueNoise(seed + 1), c0 = lin(base), ci = lin(ink);
+  const S = 256;
+  const motif = (u, v) => {
+    if (kind === 'plain') return 0;
+    if (kind === 'stripes') {
+      const x = (u * 6) % 1;
+      return (x > 0.08 && x < 0.3 ? 1 : 0) + (Math.abs(x - 0.55) < 0.018 ? 0.8 : 0);
+    }
+    // a staggered grid of motifs (4 across, 4 down per tile)
+    const n = 4, gy = v * n, ry = Math.floor(gy), gx = u * n + (ry % 2 ? 0.5 : 0), rx = Math.floor(gx);
+    const x = gx - rx - 0.5, y = gy - ry - 0.5;
+    if (kind === 'stars') {
+      const a = Math.atan2(y, x), rr = Math.hypot(x, y);
+      const edge = 0.11 + 0.06 * Math.cos(a * 5 + 1.57);
+      return rr < edge * 0.9 ? 1 : 0;
+    }
+    if (kind === 'leaves') {
+      // a sprig: two leaves on a curved stem
+      let m = 0;
+      for (const s of [-1, 1]) {
+        const lx = (x - s * 0.1) * Math.cos(s * 0.7) - (y + 0.05) * Math.sin(s * 0.7);
+        const ly = (x - s * 0.1) * Math.sin(s * 0.7) + (y + 0.05) * Math.cos(s * 0.7);
+        if ((lx / 0.16) ** 2 + (ly / 0.07) ** 2 < 1) m = 1;
+      }
+      if (Math.abs(x - Math.sin(y * 6) * 0.03) < 0.012 && y > -0.05 && y < 0.3) m = 1;
+      return m;
+    }
+    // damask: a mirrored ogee-ish medallion with an outline
+    const ax = Math.abs(x);
+    const body = (ax / 0.22) ** 2 + ((y + 0.02) / 0.34) ** 2;
+    const lobe = ((ax - 0.13) / 0.09) ** 2 + ((y + 0.18) / 0.08) ** 2;
+    const top = (ax / 0.05) ** 2 + ((y - 0.33) / 0.09) ** 2;
+    const inner = (ax / 0.11) ** 2 + ((y + 0.02) / 0.2) ** 2;
+    const ring = body < 1 && body > 0.78;
+    return ring || inner < 1 || lobe < 1 || top < 1 ? 1 : body < 1 ? 0.25 : 0;
+  };
+  return bake(S, (u, v) => {
+    const m = motif(u, v);
+    const big = fbm(nz, u, v, 3, 3), f = fib(u * 96, v * 96, 96);
+    const c = lerp3(c0, ci, m);
+    return { c: tint(c, (0.94 + big * 0.08) * (0.97 + f * 0.04)), h: m * 0.35 + f * 0.15, r: 0.88 - m * 0.4 + f * 0.05 };
+  }, { bump: 1.2 });
+}
+
+// Painted wood panelling for the lower walls: raised frames round sunken panels, a moulded top rail.
+// One tile is 1.2 m by 1.2 m; panels are 0.6 m wide and the top rail sits at 0.9 m.
+export function wainscotPBR(base = '#efe8da', seed = 23) {
+  const nz = valueNoise(seed), c0 = lin(base);
+  return bake(256, (u, v) => {
+    // v = 0 at the floor. Rows of 512 px over 1.2 m.
+    const y = (1 - v) * 1.2, x = (u * 1.2) % 0.6;   // (canvas rows run top-down)
+    const n = fbm(nz, u, v, 16, 3);
+    let h = 0.6, shade = 1;
+    if (y > 0.9) { h = 0.2; shade = 0.9; }                     // wall above (hidden by the rail)
+    else if (y > 0.82) { h = 0.9 + Math.sin(((y - 0.82) / 0.08) * Math.PI) * 0.1; shade = 1.02; }   // rail
+    else {
+      const inX = Math.min(x - 0.08, 0.52 - x), inY = Math.min(y - 0.16, 0.74 - y);
+      const d = Math.min(inX, inY);
+      if (d > 0.03) { h = 0.35; shade = 0.97; }                // the sunken panel
+      else if (d > 0) { h = 0.35 + (0.03 - d) * 8; shade = 0.93 + d * 2; }   // its bevel
+    }
+    return { c: tint(c0, shade * (0.97 + n * 0.05)), h, r: 0.45 + n * 0.1 };
+  }, { bump: 4 });
 }

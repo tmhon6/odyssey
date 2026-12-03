@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
+import { decorate } from './decor.js';
 import { layoutForDay } from './layouts.js';
 import { makeKid, animateKid, makeItem, makeGuideStar, makeRhino, ball } from '../models.js';
 import * as audio from '../audio.js';
@@ -25,6 +26,8 @@ export class Level1View {
     scene.add(this.root);
     const { house, spots, parts } = buildHouse();
     this.root.add(house);
+    this.decor = decorate(parts.storeys);        // curtains, paintings, lamps (looks only)
+    this.root.add(this.decor.group);
     this.spots = spots;
     this.parts = parts;
     this.outdoors = buildOutdoors();
@@ -116,6 +119,7 @@ export class Level1View {
     // The upstairs hides while Minu is downstairs, so the camera can see in.
     const wantUp = this.forceUp ?? (y > FLOOR_H * 0.5 || lv.state === 'win' ? 1 : 0);
     this.parts.storeys[1].visible = wantUp === 1;
+    this.decor.update(wantUp === 1, this.minu.position);
     this.jinu.visible = wantUp === 1;
     for (const g of this.itemGroups.values()) g.visible = g.userData.floor === 0 || wantUp === 1;
 

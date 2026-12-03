@@ -1,67 +1,183 @@
-// How the picture is made: a golden morning sky that also lights the scene, one warm sun with soft
-// shadows, then bloom on the bright light only, a gentle warm grade and a vignette.
-// Ideas from golden-line (MIT, © StarKnightt): HDR light with ACES tone mapping, bloom only on real
-// light, and the sky doubling as the environment light. The code here is our own.
+// How the picture is made. One golden-morning atmosphere drives everything: the sky dome, the haze
+// that distant things melt into, and the soft sky light inside the rooms all use the same colours, so
+// the world sits together. A low warm sun throws long shadows and pools of light through the windows;
+// inside, the rooms are lit mostly by that sun and a few warm lamps, so there are real darks.
+// The picture then gets bloom on bright light only, a film-like grade (cool shadows, warm highlights,
+// a little more contrast and colour) and ACES tone mapping.
+// Ideas from golden-line (MIT, © StarKnightt): one shared atmosphere for sky, fog and environment light,
+// HDR light with ACES tone mapping, bloom only on real light, a soft sun with a wide halo.
+// The code here is our own.
 import * as THREE from 'three/webgpu';
 import {
-  pass, uniform, vec3, vec4, float, mix, smoothstep, pow, max, dot, normalize, positionLocal, positionWorldDirection, screenUV, length,
-  mrt, normalView, builtinAOContext, luminance,
+  pass, uniform, vec2, vec3, vec4, float, mix, smoothstep, pow, max, dot, normalize, exp, length,
+  positionLocal, positionWorld, positionWorldDirection, cameraPosition, screenUV, texture, output, Fn,
+  mrt, normalView, builtinAOContext, luminance, time,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 
-// Toward the sun: low in the morning sky, behind the house and to the left, so it shines in the windows.
-export const SUN_DIR = new THREE.Vector3(0.18, -0.7, 1).normalize();   // the way the light travels
+// The way the sunlight travels: low in the morning sky, behind the house and a little to the left,
+// so it pours in through the back windows and lays long patches across the floors.
+export const SUN_DIR = new THREE.Vector3(0.22, -0.52, 1).normalize();
 export const LAYER_SHADOW_ONLY = 1;                                       // casts shadows, never drawn
 
 // Quality levels. Phones start at "medium" and drop to "low" by themselves if frames are slow.
 // `ao` is the size of the ambient-occlusion pass (0 = off): the soft darkening where things meet.
-// `leaves` is how full the trees are.
+// `leaves` is how full the trees are. `lamps` is how many lamps really light the room around them.
 export const QUALITY = {
-  high: { label: 'High', ratio: 2, post: true, samples: 4, shadow: 2048, motes: 1, ao: 1, leaves: 1 },
-  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 1024, motes: 1, ao: 0.5, leaves: 0.7 },
-  low: { label: 'Low', ratio: 1, post: false, samples: 0, shadow: 1024, motes: 0, ao: 0, leaves: 0.45 },
+  high: { label: 'High', ratio: 2, post: true, samples: 4, shadow: 4096, motes: 1, ao: 1, leaves: 1, lamps: 6 },
+  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 2048, motes: 1, ao: 0.5, leaves: 0.7, lamps: 3 },
+  low: { label: 'Low', ratio: 1, post: false, samples: 0, shadow: 1024, motes: 0, ao: 0, leaves: 0.45, lamps: 0 },
 };
 export const QUALITY_ORDER = ['high', 'medium', 'low'];
 
-const SKY = {
-  zenith: new THREE.Color('#5d9be3'),
-  horizon: new THREE.Color('#ffd9a8'),
-  glow: new THREE.Color('#fff1c4'),
-  below: new THREE.Color('#c8a27a'),
+// -- the atmosphere ---------------------------------------------------------------------------
+// sRGB colours, turned to linear by THREE.Color.
+const C = (h) => new THREE.Color(h);
+const ATMOS = {
+  zenith: C('#3f6fae'),
+  mid: C('#8fb0d4'),
+  horizonSun: C('#ffd3a0'),      // the horizon under the sun: warm gold
+  horizonAway: C('#d7d9dc'),     // the other way: pale and cool
+  glow: C('#ffc27a'),            // the glare round a low sun
+  hazeSun: C('#eec596'),
+  hazeAway: C('#c9c6c0'),
+  cloudLit: C('#fff1de'),
+  cloudShade: C('#a7adbd'),
+  ground: C('#6d5a3e'),          // light thrown up by the sunny ground (for the environment light)
+  sun: C('#ffc68a'),
 };
+const col = (c) => vec3(c.r, c.g, c.b);
+const toSun = () => vec3(-SUN_DIR.x, -SUN_DIR.y, -SUN_DIR.z);
+const sunFlat = () => normalize(vec2(-SUN_DIR.x, -SUN_DIR.z));
 
-// Sky colour for a direction: blue overhead, peach at the horizon, a warm glow round the sun.
-function skyNode(dirNode) {
-  const d = normalize(dirNode);
-  const toSun = vec3(-SUN_DIR.x, -SUN_DIR.y, -SUN_DIR.z);
-  const up = max(d.y, 0);
-  const base = mix(vec3(SKY.horizon.r, SKY.horizon.g, SKY.horizon.b), vec3(SKY.zenith.r, SKY.zenith.g, SKY.zenith.b), pow(up, 0.55));
-  const ground = vec3(SKY.below.r, SKY.below.g, SKY.below.b);
-  const withGround = mix(ground, base, smoothstep(-0.12, 0.02, d.y));
-  const s = max(dot(d, toSun), 0);
-  const glow = vec3(SKY.glow.r, SKY.glow.g, SKY.glow.b);
-  return withGround.add(glow.mul(pow(s, 6).mul(0.55).add(pow(s, 300).mul(6))));
+// A small tiling noise picture (three layers in r, g, b) for the clouds.
+let noiseTex = null;
+function cloudNoise() {
+  if (noiseTex) return noiseTex;
+  const N = 256;
+  const data = new Uint8Array(N * N * 4);
+  let s = 1234567;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const layer = (cells) => {
+    const g = Array.from({ length: cells * cells }, rnd);
+    const at = (x, y) => g[((y % cells) + cells) % cells * cells + (((x % cells) + cells) % cells)];
+    return (u, v) => {
+      let sum = 0, amp = 0.5, norm = 0, c = 1;
+      for (let o = 0; o < 4; o++) {
+        const x = u * cells * c, y = v * cells * c;
+        const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+        const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+        const a = at(xi, yi), b = at(xi + 1, yi), cc = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+        sum += (a + (b - a) * sx + (cc - a) * sy + (a - b - cc + d) * sx * sy) * amp;
+        norm += amp; amp *= 0.5; c *= 2;
+      }
+      return sum / norm;
+    };
+  };
+  const L = [layer(4), layer(8), layer(16)];
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 4;
+      for (let k = 0; k < 3; k++) data[i + k] = Math.round(L[k](x / N, y / N) * 255);
+      data[i + 3] = 255;
+    }
+  }
+  noiseTex = new THREE.DataTexture(data, N, N);
+  noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
+  noiseTex.magFilter = THREE.LinearFilter;
+  noiseTex.minFilter = THREE.LinearMipmapLinearFilter;
+  noiseTex.generateMipmaps = true;
+  noiseTex.needsUpdate = true;
+  return noiseTex;
+}
+
+// The colour of the air looking along rd: what far-off things fade into.
+const hazeColor = Fn(([rd]) => {
+  const flat = normalize(rd.xz.add(vec2(1e-5, 0)));
+  const side = pow(max(dot(flat, sunFlat()), 0), 3);
+  const base = mix(col(ATMOS.hazeAway), col(ATMOS.hazeSun), side).toVar();
+  const mu = max(dot(rd, toSun()), 0);
+  base.addAssign(col(ATMOS.glow).mul(pow(mu, 8).mul(0.25).add(pow(mu, 48).mul(0.4))));
+  return base;
+});
+
+// Sky light toward a direction. `disc` draws the sun, `ground` paints the lower half as sunny land
+// (for the environment light).
+function makeSky({ disc, clouds, ground }) {
+  const noise = texture(cloudNoise());
+  const density = (p) => noise.sample(p).r.mul(0.62).add(noise.sample(p.mul(2.9).add(vec2(0.31, 0.77))).g.mul(0.28))
+    .add(noise.sample(p.mul(8.3)).b.mul(0.1));
+  return Fn(([dirIn]) => {
+    const rd = normalize(dirIn).toVar();
+    const up = max(rd.y, 0).toVar();
+    const flat = normalize(rd.xz.add(vec2(1e-5, 0)));
+    const side = pow(max(dot(flat, sunFlat()).mul(0.5).add(0.5), 0), 3).toVar();
+    const horizon = mix(col(ATMOS.horizonAway), col(ATMOS.horizonSun), side);
+    const c = mix(horizon, col(ATMOS.mid), smoothstep(0.0, 0.25, up)).toVar();
+    c.assign(mix(c, col(ATMOS.zenith), smoothstep(0.1, 0.85, up)));
+    const mu = max(dot(rd, toSun()), 0).toVar();
+    c.addAssign(col(ATMOS.glow).mul(pow(mu, 5).mul(0.22).add(pow(mu, 30).mul(0.45)).add(pow(mu, 260).mul(1.2))));
+    c.addAssign(col(ATMOS.glow).mul(exp(up.mul(-12)).mul(side).mul(0.2)));
+
+    if (clouds) {
+      // Fair-weather clouds: shape from the noise, lit by comparing the density a step toward the sun.
+      const proj = rd.xz.div(up.add(0.12)).toVar();
+      const drift = vec2(time.mul(0.0011), time.mul(0.0004));
+      const p = proj.mul(0.11).add(drift).toVar();
+      const d0 = density(p).toVar();
+      const d1 = density(p.add(sunFlat().mul(0.014)));
+      const body = smoothstep(0.52, 0.72, d0).toVar();
+      const lit = d0.sub(d1).mul(7).add(0.5).clamp(0, 1);
+      const thin = body.mul(body.oneMinus()).mul(4);
+      const cloud = mix(col(ATMOS.cloudShade), col(ATMOS.cloudLit), lit).toVar();
+      cloud.addAssign(col(ATMOS.glow).mul(pow(mu, 8).mul(thin).mul(1.6).add(pow(mu, 3).mul(0.12))));
+      c.assign(mix(c, cloud, body.mul(smoothstep(0.015, 0.2, up)).mul(0.9)));
+    }
+
+    // Meet the haze exactly at the horizon, so land and sky never show a seam.
+    c.assign(mix(hazeColor(rd), c, smoothstep(0.0, 0.08, up)));
+    if (ground) c.assign(mix(c, col(ATMOS.ground), smoothstep(0.0, 0.2, rd.y.negate())));
+
+    if (disc) {
+      // No hard disc: a white-hot core melting into a wide halo, the way a lens sees a low sun.
+      const ang = length(rd.sub(toSun())).toVar();
+      const core = exp(ang.mul(ang).mul(-1 / (0.012 * 0.012))).mul(30);
+      const halo = exp(ang.mul(-1 / 0.022)).mul(2.4).add(exp(ang.mul(-1 / 0.09)).mul(0.4));
+      c.addAssign(col(ATMOS.sun).mul(core.add(halo)));
+    }
+    return c;
+  });
 }
 
 export function createSky(scene, renderer) {
   const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
-  mat.colorNode = skyNode(positionLocal);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(110, 32, 16), mat);
+  mat.colorNode = makeSky({ disc: true, clouds: true, ground: false })(positionLocal);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(110, 48, 24), mat);
   dome.renderOrder = -1;
   dome.frustumCulled = false;
   scene.add(dome);
-  scene.background = SKY.horizon.clone();
-  scene.fog = new THREE.Fog(new THREE.Color('#ead5b8'), 38, 150);
+  scene.background = ATMOS.horizonAway.clone();
 
-  // The same sky, blurred, lights everything a little and gives soft reflections.
+  // Haze: nothing for the first stretch, so the house keeps its full contrast, then the air
+  // thickens toward the colour of the sky behind (warm toward the sun, cool away from it).
+  scene.fogNode = Fn(() => {
+    const v = positionWorld.sub(cameraPosition).toVar();
+    const dist = length(v).toVar();
+    const rd = v.div(max(dist, 1e-4));
+    const depth = max(dist.sub(40), 0).mul(0.0055);
+    const T = exp(vec3(0.85, 1.0, 1.2).mul(depth).negate());
+    return vec4(output.rgb.mul(T).add(hazeColor(rd).mul(T.oneMinus())), output.a);
+  })();
+
+  // The same sky, blurred, lights everything softly and gives the reflections.
   try {
     const envScene = new THREE.Scene();
-    envScene.backgroundNode = skyNode(positionWorldDirection);
+    envScene.backgroundNode = makeSky({ disc: false, clouds: true, ground: true })(positionWorldDirection);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const target = pmrem.fromScene(envScene, 0, 0.1, 50, { size: 128 });
     scene.environment = target.texture;
-    scene.environmentIntensity = 0.32;
+    scene.environmentIntensity = 0.42;
   } catch (err) {
     console.warn('No sky light:', err.message);
   }
@@ -69,26 +185,27 @@ export function createSky(scene, renderer) {
 }
 
 export function createLights(scene) {
-  const hemi = new THREE.HemisphereLight('#ffeedd', '#8a6448', 0.55);
+  // Soft light from the sky (cool) and back up from the floor (warm): kept low, so the shade is shade.
+  const hemi = new THREE.HemisphereLight('#c4d2ec', '#7a5a3c', 0.32);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#ffc98a', 4.6);
+  const sun = new THREE.DirectionalLight(ATMOS.sun, 7.0);
   sun.castShadow = true;
-  sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
-  sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
-  sun.shadow.camera.near = 1; sun.shadow.camera.far = 60;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
-  sun.shadow.radius = 3;
+  sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+  sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.radius = 2.5;
   sun.shadow.camera.layers.enable(LAYER_SHADOW_ONLY);
   scene.add(sun, sun.target);
-  // A soft warm light from where we stand, so faces in the open rooms are never in the dark.
-  const fill = new THREE.DirectionalLight('#ffe2c0', 0.55);
+  // A faint warm light from where we stand, so faces are never lost in the dark.
+  const fill = new THREE.DirectionalLight('#ffe6cc', 0.22);
   scene.add(fill, fill.target);
   return {
     sun, hemi, fill,
     follow(x, y, z = 0) {
       sun.target.position.set(x, y, z);
-      sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, -30);
+      sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, -40);
       fill.target.position.set(x, y, z - 2);
       fill.position.set(x - 3, y + 6, z + 14);
     },
@@ -101,33 +218,42 @@ export function createLights(scene) {
   };
 }
 
-// The post effects: ambient occlusion in the corners and under things, bloom on light brighter
-// than white, a gentle warm grade and a soft vignette.
+// The post effects: ambient occlusion in corners and under things, bloom on light brighter than
+// white, then the grade: a gentle contrast curve, cool shadows and warm highlights, a little more
+// colour, and a soft vignette. (The tone mapping comes after this, in the renderer.)
 export function createPipeline(renderer, scene, camera, samples, aoScale = 0) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples });
-  let aoPass = null;
   if (aoScale > 0) {
     // A quick pass for depth and facing, then the occlusion, which only dims the soft sky
-    // light (never the sun), as it would in real life.
+    // light (never the sun), as in real life.
     const pre = pass(scene, camera);
     pre.setMRT(mrt({ output: normalView }));
-    aoPass = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera);
+    const aoPass = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera);
     aoPass.resolutionScale = aoScale;
-    aoPass.radius.value = 0.6;
-    aoPass.distanceExponent.value = 1.4;
-    aoPass.scale.value = 1.15;
+    aoPass.radius.value = 0.7;
+    aoPass.distanceExponent.value = 1.5;
+    aoPass.scale.value = 1.3;
     aoPass.samples.value = aoScale < 1 ? 12 : 16;
     scenePass.contextNode = builtinAOContext(aoPass.getTextureNode().sample(screenUV).r);
   }
   const color = scenePass.getTextureNode('output');
-  const glow = bloom(color, 0.28, 0.5, 1.05);
-  const warmth = uniform(new THREE.Vector3(1.05, 1.0, 0.9));
-  const lit = color.add(glow).rgb;
-  // a touch less colour than the raw render, like film
-  const graded = mix(vec3(luminance(lit)), lit, 0.9).mul(warmth);
-  const r = length(screenUV.sub(0.5)).mul(1.35);
-  const vignette = float(1).sub(pow(r, 2.6).mul(0.35));
-  pipeline.outputNode = vec4(graded.mul(vignette), float(1));
+  const glow = bloom(color, 0.22, 0.55, 1.2);
+  const grade = Fn(() => {
+    const lit = color.add(glow).rgb;
+    // contrast around middle grey, in linear light
+    const mid = float(0.18);
+    const c = pow(max(lit.div(mid), 0), vec3(1.1)).mul(mid).toVar();
+    // split toning: shadows lean blue-teal, highlights lean warm
+    const l = luminance(c);
+    const shadowTint = vec3(0.93, 0.98, 1.08), highTint = vec3(1.06, 1.0, 0.9);
+    const k = smoothstep(0.02, 0.6, l);
+    c.assign(c.mul(mix(shadowTint, highTint, k)));
+    // a touch more colour in the middle tones
+    c.assign(mix(vec3(luminance(c)), c, 1.12));
+    const r = length(screenUV.sub(0.5)).mul(1.3);
+    return max(c.mul(float(1).sub(pow(r, 2.4).mul(0.42))), 0);
+  });
+  pipeline.outputNode = vec4(grade(), float(1));
   return { pipeline, render: () => pipeline.render(), dispose: () => pipeline.dispose?.() };
 }
