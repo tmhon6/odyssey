@@ -10,7 +10,7 @@ from .controls import CANVAS, SCREEN_H, Controls
 WEB = sys.platform == "emscripten"
 FPS = 60
 
-COPYRIGHT = "© 2026 Tae. All rights reserved. Free to play for personal use."
+COPYRIGHT = "© 2026 TM Hong. All rights reserved. Free to play for personal use."
 
 # The levels in this first build, in the order the day is played.
 LEVELS = {
