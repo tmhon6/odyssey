@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Level1, HOUSE_W, ROOMS, SPOTS, ITEMS, RHINO_Z, FLOOR_H } from './logic.js';
 import { buildHouse } from './house.js';
+import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { makeKid, animateKid, makeItem, makeGuideStar, makeRhino, ball } from '../models.js';
 import * as audio from '../audio.js';
 
@@ -18,6 +19,10 @@ export class Level1View {
     this.root.add(house);
     this.spots = spots;
     this.parts = parts;
+    this.outdoors = buildOutdoors();
+    this.root.add(this.outdoors.group);
+    shadowCeilings(this.root);
+    this.beams = buildSunbeams(parts.storeys);
 
     this.minu = makeKid({ shirt: '#3d7fd9', pants: '#2f3e66', hair: '#2a1d16', shoes: '#e23b3b' });
     this.root.add(this.minu);
@@ -241,6 +246,12 @@ export class Level1View {
     for (const [uid, g] of this.itemGroups) {
       if (!seen.has(uid)) { this.root.remove(g); this.itemGroups.delete(uid); }
     }
+  }
+
+  // Things that move gently all the time, even on the title screen: trees, beams, dust.
+  ambient(t) {
+    this.outdoors.animate(t);
+    this.beams.animate(t);
   }
 
   // Where the camera looks: follow Minu along the house and between the floors.

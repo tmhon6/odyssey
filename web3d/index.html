@@ -13,6 +13,7 @@
 
   <div id="hud" hidden>
     <div id="stickzone" aria-label="Drag here to walk"><div id="stickhint">Drag here<br />to walk</div></div>
+    <div id="lookzone" aria-label="Drag here to turn the view"><div id="lookhint">Drag here<br />to look</div></div>
     <div id="stick" hidden><div id="knob"></div></div>
     <div class="top">
       <div id="bus" class="pill">🚌 5:00</div>
@@ -47,10 +48,11 @@
         <li>Put your thumb <b>anywhere on the left</b> and drag to walk.</li>
         <li>Walk up to a thing and press <b>A</b> to use it.</li>
         <li><b>🎒 BAG</b> packs what you're holding.</li>
+        <li>Drag on the <b>right</b> to turn the view. Double tap there to put it back.</li>
         <li>Follow the <b>floating star</b> if you're stuck.</li>
       </ul>
       <button id="play" class="go">Play</button>
-      <p class="small">Best played sideways. Keyboard: arrows to walk, Space or Z to use, B for the bag.</p>
+      <p class="small">Best played sideways. Keyboard: arrows to walk, Space or Z to use, B for the bag, E and F to turn, R to reset the view.</p>
       <p class="small"><a href="../">Choose another version</a></p>
       <p class="copy">© 2026 TM Hong. All rights reserved. Free to play for personal use.</p>
     </div>
@@ -61,6 +63,7 @@
       <h2>Paused</h2>
       <button id="resume" class="go">Keep playing</button>
       <button id="sound" class="plain">Sound: on</button>
+      <button id="quality" class="plain">Picture: High</button>
       <button id="restart" class="plain">Start the morning over</button>
       <p class="small" id="gfx"></p>
     </div>
