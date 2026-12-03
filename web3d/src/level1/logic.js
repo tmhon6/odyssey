@@ -5,8 +5,8 @@
 // the bus.
 //
 // This file is only the rules, with no drawing, so it can be tested on its
-// own. The house is a made-up two-storey brick house, and
-// is seen from the driveway side like a dollhouse with that side cut away.
+// own. The house is a made-up two-storey brick house, seen from the driveway
+// side like a dollhouse with that side cut away.
 // x runs left to right (the street is off to the left), z from the back wall
 // (-7.2) to the cut-away front (+7.2), y is up. Floor 0 is downstairs, 1 upstairs.
 
