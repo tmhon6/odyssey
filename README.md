@@ -45,7 +45,8 @@ and press **A** to use it (a ring shows what A will use, and a label says
 what it will do). **BAG** packs what you're holding, and **DROP** puts it down.
 Drag anywhere on the right half (away from the buttons) to turn and tilt the
 view; walking follows the way you're looking, and a double tap there puts the
-view back. The first tap goes full screen, and ⛶ toggles it. A floating star
+view back. If a wall gets between the camera and Minu, the camera rises
+over the wall so Minu stays in view. The first tap goes full screen, and ⛶ toggles it. A floating star
 shows what to do next.
 
 | Keyboard | |

@@ -151,7 +151,9 @@ function buildWall(group, w, floor) {
     for (let i = 0; i < edges.length - 1; i++) {
       const [e0, e1] = [edges[i], edges[i + 1]];
       const mats = matsAt((e0 + e1) / 2);
-      group.add(alongX ? wallBox(e0, e1, y0, y1, c - h, c + h, mats) : wallBox(c - h, c + h, y0, y1, e0, e1, mats));
+      const wm = alongX ? wallBox(e0, e1, y0, y1, c - h, c + h, mats) : wallBox(c - h, c + h, y0, y1, e0, e1, mats);
+      wm.userData.wall = true;                     // the camera looks for walls between it and Minu
+      group.add(wm);
       // a painted baseboard along the bottom of the wall
       if (y0 === 0) {
         const b = h + 0.015, bh = 0.11;
@@ -261,7 +263,9 @@ function shell(group, floor, floors) {
   for (const c of CLOSETS.filter((q) => q.floor === floor)) {
     const [x0, x1, z0, z1] = c.r;
     const hgt = 2.3;
-    group.add(box(paintMat, x1 - x0 - 0.06, hgt, z1 - z0 - 0.06, [(x0 + x1) / 2, hgt / 2, (z0 + z1) / 2], { r: 0.04 }));
+    const cm = box(paintMat, x1 - x0 - 0.06, hgt, z1 - z0 - 0.06, [(x0 + x1) / 2, hgt / 2, (z0 + z1) / 2], { r: 0.04 });
+    cm.userData.wall = true;
+    group.add(cm);
     group.add(box(capMat, x1 - x0, 0.08, z1 - z0, [(x0 + x1) / 2, hgt + 0.04, (z0 + z1) / 2], { r: 0.02 }));
   }
 }
@@ -684,7 +688,9 @@ function buildBasement(g) {
   const grass = mat('#5f7d3c', { roughness: 0.95 });
   const D = FLOOR_H + 0.2;
   for (const [x0, x1, z0, z1] of [[-9, -0.1, -16, FRONT_Z], [MAIN_W + 0.1, 30, -16, FRONT_Z], [-0.1, MAIN_W + 0.1, -16, BACK_Z - 0.1]]) {
-    g.add(box(soil, x1 - x0, D, z1 - z0, [(x0 + x1) / 2, FLOOR_H - D / 2, (z0 + z1) / 2], { r: 0.01, shadow: false }));
+    const earth = box(soil, x1 - x0, D, z1 - z0, [(x0 + x1) / 2, FLOOR_H - D / 2, (z0 + z1) / 2], { r: 0.01, shadow: false });
+    earth.userData.wall = true;
+    g.add(earth);
     g.add(box(grass, x1 - x0, 0.06, z1 - z0, [(x0 + x1) / 2, FLOOR_H + 0.03, (z0 + z1) / 2], { r: 0.01, shadow: false }));
   }
   g.add(box(soil, 40, 0.6, 24, [MAIN_W / 2, -0.32, -4], { r: 0.01, shadow: false }));
