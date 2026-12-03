@@ -1,11 +1,12 @@
-// Draws Level 1 in 3D and turns taps into moves. The rules live in logic.js.
+// Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, ROOM_W, HOUSE_W, ROOMS, SPOTS, ITEMS, RHINO_Z } from './logic.js';
-import { buildHouse, hitBox } from './house.js';
+import { Level1, HOUSE_W, ROOMS, SPOTS, ITEMS, RHINO_Z, FLOOR_H } from './logic.js';
+import { buildHouse } from './house.js';
 import { makeKid, animateKid, makeItem, makeGuideStar, makeRhino, ball } from '../models.js';
 import * as audio from '../audio.js';
 
-const ITEM_HIT = 0.9; // size of the invisible tap box around each thing
+const DOOR_SHUT = -Math.PI / 2;
+export const JINU_AT = [17.0, 0.3];   // where Jinu waits in the bathroom
 
 export class Level1View {
   constructor(scene, camera) {
@@ -13,35 +14,34 @@ export class Level1View {
     this.camera = camera;
     this.root = new THREE.Group();
     scene.add(this.root);
-    const { house, floors, spots, parts } = buildHouse();
+    const { house, spots, parts } = buildHouse();
     this.root.add(house);
-    this.floors = floors;
     this.spots = spots;
     this.parts = parts;
 
     this.minu = makeKid({ shirt: '#3d7fd9', pants: '#2f3e66', hair: '#2a1d16', shoes: '#e23b3b' });
     this.root.add(this.minu);
     this.jinu = makeKid({ shirt: '#6cc070', pants: '#5a4a8a', hair: '#3a2a20', shoes: '#ffd23f', scale: 0.82 });
-    this.jinu.visible = false;
     this.root.add(this.jinu);
 
-    this.guide = makeGuideStar();
-    this.guide.scale.setScalar(0.9);
-    this.root.add(this.guide);
+    this.guideStar = makeGuideStar();
+    this.guideStar.scale.setScalar(0.9);
+    this.root.add(this.guideStar);
     this.rhino = makeRhino();
     this.rhino.scale.setScalar(1.3);
     this.rhino.visible = false;
     this.root.add(this.rhino);
+    // A soft ring under whatever A would use.
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false }));
+    this.ring.rotation.x = -Math.PI / 2;
+    this.root.add(this.ring);
 
-    this.itemGroups = new Map();   // uid -> group on the floor
+    this.itemGroups = new Map();   // uid -> group in the house
     this.held = null;              // { id, group }
     this.flying = [];              // laundry, dust and confetti bits
-    this.marker = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }));
-    this.marker.rotation.x = -Math.PI / 2;
-    this.marker.visible = false;
-    this.root.add(this.marker);
-    this.raycaster = new THREE.Raycaster();
     this.camX = 0;
+    this.camY = 0;
+    this.upShown = 1;              // how much of the upstairs shows (0 hides it when Minu is downstairs)
     this.reset();
   }
 
@@ -53,44 +53,17 @@ export class Level1View {
     this.held = null;
     this.spots.laundry.visible = true;
     this.parts.laundryPieces.forEach((p) => { p.visible = true; });
-    this.parts.doorHinge.rotation.y = 0;
-    this.jinu.visible = false;
+    this.parts.doorHinge.rotation.y = DOOR_SHUT;
     this.winT = 0;
     this.camX = this.lv.minu.x;
+    this.camY = this.lv.minu.floor * FLOOR_H;
     this.syncItems();
   }
 
-  // -- input -------------------------------------------------------------------
-  tap(ndcX, ndcY) {
+  // Height Minu stands at.
+  minuY() {
     const lv = this.lv;
-    if (lv.busy()) return;
-    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
-    const pickables = [...Object.values(this.spots).filter((s) => s.visible), ...this.itemGroups.values(), ...this.floors];
-    const hits = this.raycaster.intersectObjects(pickables, true);
-    for (const h of hits) {
-      let o = h.object;
-      while (o && !o.userData.target && !o.userData.floor) o = o.parent;
-      if (!o) continue;
-      if (o.userData.target) {
-        audio.play('tap');
-        lv.goUse(o.userData.target);
-        const a = lv.approach(o.userData.target);
-        if (a) this.showMarker(a[0], a[1]);
-        return;
-      }
-      if (o.userData.floor) {
-        lv.walkTo(h.point.x, h.point.z);
-        const p = lv.path[lv.path.length - 1];
-        if (p) this.showMarker(p[0], p[1]);
-        return;
-      }
-    }
-  }
-
-  showMarker(x, z) {
-    this.marker.position.set(x, 0.02, z);
-    this.marker.visible = true;
-    this.markerT = 0;
+    return lv.stairs ? lv.stairsPos().y : lv.minu.floor * FLOOR_H;
   }
 
   // -- each frame ---------------------------------------------------------------
@@ -101,37 +74,55 @@ export class Level1View {
     this.syncItems();
 
     const m = lv.minu;
-    this.minu.position.set(m.x, 0, m.z);
-    const want = m.face;
-    let d = want - this.minu.rotation.y;
+    const y = this.minuY();
+    this.minu.position.set(m.x, y, m.z);
+    let d = m.face - this.minu.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.minu.rotation.y += d * Math.min(1, dt * 12);
     animateKid(this.minu, dt, m.moving, !!m.holding, t);
 
-    // Held thing.
+    // The upstairs hides while Minu is downstairs, so the camera can see in.
+    const wantUp = y > FLOOR_H * 0.5 || lv.state === 'win' ? 1 : 0;
+    this.parts.storeys[1].visible = wantUp === 1;
+    this.jinu.visible = wantUp === 1;
+    for (const g of this.itemGroups.values()) g.visible = g.userData.floor === 0 || wantUp === 1;
+
+    // Held thing, carried overhead.
     if ((this.held?.id ?? null) !== m.holding) {
       if (this.held) this.minu.userData.hands.remove(this.held.group);
       this.held = null;
       if (m.holding) {
         const g = makeItem(m.holding);
         g.scale.setScalar(1.2);
-        g.traverse((o) => { o.castShadow = true; });
         this.minu.userData.hands.add(g);
         this.held = { id: m.holding, group: g };
       }
     }
 
-    // Floating guide star (Yellowy).
-    const tg = lv.state === 'play' && lv.rhinoRun === null ? lv.target() : null;
+    // The floating star shows where to go next (the stairs, if it's on the other floor).
+    const tg = lv.state === 'play' && lv.rhinoRun === null && !lv.stairs ? lv.guide() : null;
     if (tg && !tg.pack) {
-      this.guide.visible = true;
-      const gy = Math.max(1.3, (tg.y ?? 0) + 1.1) + Math.sin(t * 3) * 0.12;
-      this.guide.position.lerp(new THREE.Vector3(tg.x, gy, tg.z + 0.2), Math.min(1, dt * 6));
-      this.guide.rotation.y = t * 2;
+      const gy = tg.floor * FLOOR_H + Math.max(1.3, (tg.y ?? 0) + 1.1) + Math.sin(t * 3) * 0.12;
+      const want = new THREE.Vector3(tg.x, gy, tg.z + 0.2);
+      if (!this.guideStar.visible) this.guideStar.position.copy(want);
+      this.guideStar.visible = true;
+      this.guideStar.position.lerp(want, Math.min(1, dt * 6));
+      this.guideStar.rotation.y = t * 2;
     } else {
-      this.guide.visible = false;
+      this.guideStar.visible = false;
     }
     this.guideTarget = tg;
+
+    // Ring under what A would use.
+    const near = lv.busy() ? null : lv.nearest();
+    if (near) {
+      const p = near.kind === 'spot' ? SPOTS[near.name] : lv.item(near.uid);
+      this.ring.visible = true;
+      this.ring.position.set(p.x, p.floor * FLOOR_H + 0.03, Math.max(p.z, -2.4) + 0.1);
+      this.ring.scale.setScalar(1 + Math.sin(t * 6) * 0.08);
+    } else {
+      this.ring.visible = false;
+    }
 
     // Toaster glow.
     this.parts.toasterGlow.visible = lv.toaster > 0;
@@ -140,25 +131,33 @@ export class Level1View {
     // Rhino charge.
     if (lv.rhinoRun !== null) {
       this.rhino.visible = true;
-      this.rhino.position.set(lv.rhinoRun, Math.abs(Math.sin(t * 20)) * 0.08, RHINO_Z);
+      this.rhino.position.set(lv.rhinoRun, FLOOR_H + Math.abs(Math.sin(t * 20)) * 0.08, RHINO_Z);
       this.rhino.rotation.y = Math.PI / 2;
-      if (Math.random() < dt * 30) this.puff(lv.rhinoRun - 0.4, RHINO_Z);
+      if (Math.random() < dt * 30) this.puff(lv.rhinoRun - 0.4, FLOOR_H, RHINO_Z);
     } else {
       this.rhino.visible = false;
     }
 
-    // Win: the door opens and Jinu comes out.
+    // Jinu waits in the bathroom, tapping his foot, and turns to the door when he talks.
+    if (lv.state !== 'win') {
+      this.jinu.position.set(JINU_AT[0], FLOOR_H + (lv.jinuT > 0 ? Math.abs(Math.sin(t * 8)) * 0.06 : 0), JINU_AT[1]);
+      this.jinu.rotation.y = lv.jinuT > 0 ? -1.2 : Math.sin(t * 0.7) * 0.5;
+      animateKid(this.jinu, dt, false, false, t);
+      this.jinu.userData.arms[1].rotation.x = lv.jinuT > 0 ? -2.4 + Math.sin(t * 10) * 0.3 : 0;
+    }
+
+    // Win: the door opens and Jinu comes out into the hall.
     if (lv.state === 'win') {
       this.winT += dt;
       const h = this.parts.doorHinge;
-      h.rotation.y += (-1.7 - h.rotation.y) * Math.min(1, dt * 3);
+      h.rotation.y += (DOOR_SHUT + 1.6 - h.rotation.y) * Math.min(1, dt * 3);
       if (this.winT > 0.5) {
-        this.jinu.visible = true;
-        const k = Math.min(1, (this.winT - 0.5) / 1.4);
-        this.jinu.position.set(SPOTS.door.x + 0.3, 0, -2.6 + k * 2.2);
-        this.jinu.rotation.y = 0;
+        const k = Math.min(1, (this.winT - 0.5) / 1.6);
+        const x0 = JINU_AT[0], x1 = SPOTS.door.x - 1.4;
+        this.jinu.position.set(x0 + (x1 - x0) * k, FLOOR_H, JINU_AT[1] + (SPOTS.door.z - JINU_AT[1]) * Math.min(1, k * 3));
+        this.jinu.rotation.y = k < 1 ? -Math.PI / 2 : 0;
         animateKid(this.jinu, dt, k < 1, false, t);
-        if (k >= 1) this.jinu.position.y = Math.abs(Math.sin(t * 6)) * 0.25;
+        if (k >= 1) this.jinu.position.y = FLOOR_H + Math.abs(Math.sin(t * 6)) * 0.25;
       }
       if (Math.random() < dt * 40 && this.winT < 3) this.confetti();
     }
@@ -170,25 +169,18 @@ export class Level1View {
       f.o.rotation.x += dt * 4; f.o.rotation.z += dt * 3;
       f.life -= dt;
       if (f.fade) f.o.scale.multiplyScalar(1 - dt * 2);
-      if (f.o.position.y < 0.02 && !f.fade) { f.o.position.y = 0.02; f.v.set(0, 0, 0); }
+      if (f.o.position.y < f.floorY + 0.02 && !f.fade) { f.o.position.y = f.floorY + 0.02; f.v.set(0, 0, 0); }
       if (f.life <= 0) this.root.remove(f.o);
     }
     this.flying = this.flying.filter((f) => f.life > 0);
 
     // Steam on hot waffles.
     for (const g of this.itemGroups.values()) {
-      if (g.userData.steam && Math.random() < dt * 4) {
+      if (g.userData.steam && g.visible && Math.random() < dt * 4) {
         const p = ball('#ffffff', 0.05, [g.position.x + (Math.random() - 0.5) * 0.2, g.position.y + 0.15, g.position.z], { lo: true, shadow: false });
         this.root.add(p);
-        this.flying.push({ o: p, v: new THREE.Vector3(0, 0.6, 0), life: 0.9, g: 0, fade: true });
+        this.flying.push({ o: p, v: new THREE.Vector3(0, 0.6, 0), life: 0.9, g: 0, fade: true, floorY: 0 });
       }
-    }
-
-    if (this.marker.visible) {
-      this.markerT += dt;
-      this.marker.scale.setScalar(1 + this.markerT * 1.5);
-      this.marker.material.opacity = Math.max(0, 0.8 - this.markerT * 1.5);
-      if (this.markerT > 0.6 || !lv.path.length) this.marker.visible = this.markerT < 0.6 && lv.path.length > 0;
     }
   }
 
@@ -200,29 +192,28 @@ export class Level1View {
         const c = p.clone();
         c.position.copy(w);
         this.root.add(c);
-        this.flying.push({ o: c, v: new THREE.Vector3((Math.random() - 0.3) * 4, 3 + Math.random() * 3, (Math.random() - 0.2) * 3), life: 1.6, g: 1 });
+        this.flying.push({ o: c, v: new THREE.Vector3((Math.random() - 0.3) * 4, 3 + Math.random() * 3, (Math.random() - 0.2) * 3), life: 1.6, g: 1, floorY: FLOOR_H });
         p.visible = false;
       }
       this.spots.laundry.visible = false;
     }
-    if (e.type === 'win') this.camTarget = SPOTS.door.x;
   }
 
-  puff(x, z) {
-    const p = ball('#efe6d8', 0.12 + Math.random() * 0.1, [x, 0.15, z + (Math.random() - 0.5) * 0.4], { lo: true, shadow: false });
+  puff(x, y, z) {
+    const p = ball('#efe6d8', 0.12 + Math.random() * 0.1, [x, y + 0.15, z + (Math.random() - 0.5) * 0.4], { lo: true, shadow: false });
     this.root.add(p);
-    this.flying.push({ o: p, v: new THREE.Vector3(-1, 0.8, (Math.random() - 0.5)), life: 0.5, g: 0, fade: true });
+    this.flying.push({ o: p, v: new THREE.Vector3(-1, 0.8, (Math.random() - 0.5)), life: 0.5, g: 0, fade: true, floorY: y });
   }
 
   confetti() {
     const cols = ['#ffd23f', '#e85d5d', '#3d7fd9', '#6cc070', '#c78ad9'];
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.12), new THREE.MeshBasicMaterial({ color: cols[Math.floor(Math.random() * cols.length)], side: THREE.DoubleSide }));
-    p.position.set(SPOTS.door.x + (Math.random() - 0.5) * 3, 3.2, -1 + Math.random() * 2);
+    p.position.set(SPOTS.door.x - 1.5 + (Math.random() - 0.5) * 3, FLOOR_H + 3.0, -1 + Math.random() * 2);
     this.root.add(p);
-    this.flying.push({ o: p, v: new THREE.Vector3((Math.random() - 0.5) * 1.5, -0.5, 0), life: 3, g: 0.08 });
+    this.flying.push({ o: p, v: new THREE.Vector3((Math.random() - 0.5) * 1.5, -0.5, 0), life: 3, g: 0.08, floorY: FLOOR_H });
   }
 
-  // Keep the 3D things on the floor in step with the rules.
+  // Keep the 3D things in step with the rules.
   syncItems() {
     const seen = new Set();
     for (const f of this.lv.floor) {
@@ -231,15 +222,12 @@ export class Level1View {
       if (!g) {
         g = new THREE.Group();
         const model = makeItem(f.id);
-        model.scale.setScalar(1.25);   // a bit bigger than life, easier to see and tap
+        model.scale.setScalar(1.25);   // a bit bigger than life, easier to see
         g.add(model);
-        g.add(hitBox(ITEM_HIT, ITEM_HIT, ITEM_HIT, [0, 0.35, 0]));
-        g.userData.target = { kind: 'item', uid: f.uid };
+        g.userData.floor = f.floor;
         g.userData.steam = model.userData.steam;
-        if (['bob', 'yellowy', 'rhino'].includes(f.id)) model.rotation.y = 0;
-        g.position.set(f.x, f.y, f.z);
-        // pop in
-        g.scale.setScalar(0.01);
+        g.position.set(f.x, f.floor * FLOOR_H + f.y, f.z);
+        g.scale.setScalar(0.01);       // pop in
         g.userData.grow = 0;
         this.root.add(g);
         this.itemGroups.set(f.uid, g);
@@ -255,25 +243,26 @@ export class Level1View {
     }
   }
 
-  // Where the camera looks: follow Minu along the house.
+  // Where the camera looks: follow Minu along the house and between the floors.
   cameraFocus(dt, viewW) {
     const lv = this.lv;
-    let x = lv.state === 'win' ? SPOTS.door.x : lv.minu.x;
+    let x = lv.state === 'win' ? SPOTS.door.x - 1.5 : lv.minu.x;
     const half = viewW / 2 - 0.4;
     x = Math.max(half, Math.min(HOUSE_W - half, x));
     if (half * 2 > HOUSE_W) x = HOUSE_W / 2;
     this.camX += (x - this.camX) * Math.min(1, dt * 3.5);
-    return this.camX;
+    this.camY += (this.minuY() - this.camY) * Math.min(1, dt * 4);
+    return { x: this.camX, y: this.camY };
   }
 
-  // For the HUD: where on screen is a 3D point? null when off screen.
+  // For the HUD: where on screen is a 3D point? null when behind the camera.
   screenOf(x, y, z, w, h) {
     const v = new THREE.Vector3(x, y, z).project(this.camera);
     if (v.z > 1) return null;
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
   }
 
-  get roomName() { return ROOMS[this.lv.room]; }
+  get roomName() { return ROOMS[this.lv.room].name; }
 }
 
-export { ROOM_W, ITEMS };
+export { ITEMS };
