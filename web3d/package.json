@@ -2,7 +2,7 @@
   "name": "odyssey-3d",
   "private": true,
   "version": "0.1.0",
-  "description": "Odyssey in smooth 3D (three.js). © 2026 Tae. All rights reserved. Free to play for personal use.",
+  "description": "Odyssey in smooth 3D (three.js). © 2026 TM Hong. All rights reserved. Free to play for personal use.",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {

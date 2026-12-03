@@ -173,7 +173,7 @@ class CreditsScene(Scene):
         ("Dad", "w", 1),
         ("", "w", 1),
         ("MADE BY", "y", 1),
-        ("Tae", "w", 1),
+        ("TM Hong", "w", 1),
         ("", "w", 1),
         ("Placeholder art and music", "G", 1),
         ("for this first build", "G", 1),
