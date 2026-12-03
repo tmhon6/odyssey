@@ -69,8 +69,8 @@ export function createLights(scene) {
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffc98a', 4.6);
   sun.castShadow = true;
-  sun.shadow.camera.left = -11; sun.shadow.camera.right = 11;
-  sun.shadow.camera.top = 9; sun.shadow.camera.bottom = -9;
+  sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+  sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 60;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
@@ -82,11 +82,11 @@ export function createLights(scene) {
   scene.add(fill, fill.target);
   return {
     sun, hemi, fill,
-    follow(x, y) {
-      sun.target.position.set(x, y, 0);
+    follow(x, y, z = 0) {
+      sun.target.position.set(x, y, z);
       sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, -30);
-      fill.target.position.set(x, y, -2);
-      fill.position.set(x - 3, y + 6, 14);
+      fill.target.position.set(x, y, z - 2);
+      fill.position.set(x - 3, y + 6, z + 14);
     },
     setShadowSize(n) {
       if (sun.shadow.mapSize.x === n) return;

@@ -89,25 +89,44 @@ async function start() {
   const YAW_MAX = THREE.MathUtils.degToRad(38);
   const PITCH_MIN = THREE.MathUtils.degToRad(-14), PITCH_MAX = THREE.MathUtils.degToRad(28);
   const dir = new THREE.Vector3();
+  const topView = params.has('top') ? Number(params.get('top')) || 0 : null;
+  if (topView !== null) { view.forceUp = topView; camera.far = 400; scene.fog = null; }
+  if (params.has('wide')) view.forceUp = 0;
   function placeCamera(dt) {
     look.yaw += (look.yawGoal - look.yaw) * Math.min(1, dt * 12);
     look.pitch += (look.pitchGoal - look.pitch) * Math.min(1, dt * 12);
     // Look down a little more on a tall phone screen, so the floor fills it.
     const elev = Math.atan(camera.aspect < 1 ? 0.8 : 0.5) + look.pitch;
     dir.set(Math.sin(look.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(look.yaw) * Math.cos(elev));
-    const { x, y } = view.cameraFocus(dt, viewW);
+    const { x, y, z } = view.cameraFocus(dt, viewW);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dW = viewW / 2 / Math.tan(hfov / 2);
     const dH = (camera.aspect < 1 ? 4.2 : 3.3) / Math.tan(vfov / 2);
     const d = Math.max(dW, dH);
-    const target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), -0.4);
+    const target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), z);
     camera.position.copy(target).addScaledVector(dir, d);
     camera.lookAt(target);
     // On a phone held upright the controls take the bottom of the screen, so lift the picture.
     if (camera.aspect < 1) camera.setViewOffset(W, H, 0, H * 0.16, W, H);
     else camera.clearViewOffset();
-    lights.follow(x, y);
+    lights.follow(x, y, z);
+    // ?top=0 or ?top=1: look straight down on one floor, to check the layout against the plan.
+    if (topView !== null) {
+      camera.fov = 9;
+      camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      camera.position.set(10.5, topView * FLOOR_H + 140, 0.001);
+      camera.lookAt(10.5, topView * FLOOR_H, 0);
+      lights.follow(10.5, topView * FLOOR_H, 0);
+    }
+    // ?wide: a picture of the whole house and the street around it.
+    if (params.has('wide')) {
+      camera.clearViewOffset();
+      camera.position.set(-17, 17, 26);
+      camera.lookAt(9, 0, -3);
+      lights.follow(9, 0, 0);
+    }
     skyDome.position.copy(camera.position);
   }
 
@@ -166,7 +185,7 @@ async function start() {
       const right = gp.x > W / 2;
       ui.edge.hidden = false;
       ui.edge.className = right ? 'right' : 'left';
-      const name = tg.stairs ? `Stairs ${tg.stairs === 'up' ? '⬆' : '⬇'}` : ROOMS[roomAt(tg.x, tg.floor)].name;
+      const name = tg.stairs ? `Stairs ${tg.stairs === 'up' ? '⬆' : '⬇'}` : ROOMS[roomAt(tg.x, tg.z, tg.floor)].name;
       set(ui.edge, 'edge', right ? `${name} ▶` : `◀ ${name}`);
     } else {
       ui.edge.hidden = true;
