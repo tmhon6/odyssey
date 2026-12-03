@@ -26,10 +26,47 @@ function spotGroup(name, ...children) {
   return g;
 }
 
+// Real openings in the back walls, so the low morning sun pours in.
+export const WINDOWS = [
+  { floor: 0, x: 6.7, y: 1.95, w: 1.6, h: 1.2 },
+  { floor: 0, x: 18.4, y: 1.75, w: 2.0, h: 1.3 },
+  { floor: 1, x: 7.0, y: 1.8, w: 1.4, h: 1.2 },
+  { floor: 1, x: 12.1, y: 1.85, w: 1.0, h: 1.1 },
+  { floor: 1, x: 19.4, y: 2.1, w: 1.0, h: 0.8 },
+];
+const glass = new THREE.MeshStandardMaterial({ color: '#e6f4ff', transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0, depthWrite: false });
+
+// One piece of a back wall, with the wallpaper lined up across the pieces.
+function wallPiece(group, x0, x1, y0, y1, roomX0, roomW, wm) {
+  if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return;
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, WALL_T);
+  g.translate((x0 + x1) / 2, (y0 + y1) / 2, BACK_Z);
+  const p = g.attributes.position, uvs = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uvs.setXY(i, (p.getX(i) - roomX0) / roomW, p.getY(i) / WALL_H);
+  const m = new THREE.Mesh(g, wm);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  group.add(m);
+}
+
+function backWall(group, floor, r, wm) {
+  const w = r.x1 - r.x0;
+  const holes = WINDOWS.filter((h) => h.floor === floor && h.x > r.x0 && h.x < r.x1).sort((a, b) => a.x - b.x);
+  let x = r.x0;
+  for (const h of holes) {
+    const a = h.x - h.w / 2, b = h.x + h.w / 2;
+    wallPiece(group, x, a, 0, WALL_H, r.x0, w, wm);
+    wallPiece(group, a, b, 0, h.y - h.h / 2, r.x0, w, wm);
+    wallPiece(group, a, b, h.y + h.h / 2, WALL_H, r.x0, w, wm);
+    x = b;
+  }
+  wallPiece(group, x, r.x1, 0, WALL_H, r.x0, w, wm);
+}
+
 function windowOn(group, x, y, w, h) {
   const frame = mat('#fdf6e8');
   const z = BACK_Z + WALL_T / 2 + 0.01;
-  group.add(mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: T.sky() }), { pos: [x, y, z], shadow: false }));
+  group.add(mesh(new THREE.PlaneGeometry(w, h), glass, { pos: [x, y, BACK_Z], shadow: false }));
   group.add(box(frame, w + 0.2, 0.12, 0.12, [x, y + h / 2, z + 0.04], { r: 0.03 }));
   group.add(box(frame, w + 0.3, 0.12, 0.25, [x, y - h / 2, z + 0.08], { r: 0.03 }));
   for (const s of [-1, 1]) group.add(box(frame, 0.12, h, 0.12, [x + (s * w) / 2, y, z + 0.04], { r: 0.03 }));
@@ -69,7 +106,7 @@ function shell(group, floor, floors) {
       }
     }
     const wm = texMat(L.wall(), { roughness: 0.9 });
-    group.add(mesh(new THREE.BoxGeometry(w, WALL_H, WALL_T), [wm, wm, mat('#fdf6e8'), wm, wm, wm], { pos: [cx, WALL_H / 2, BACK_Z], shadow: false }));
+    backWall(group, floor, r, wm);
     group.add(box('#fdf6e8', w, 0.18, 0.06, [cx, 0.09, BACK_Z + 0.13], { r: 0.02, shadow: false }));
   }
   // Inside walls with doorways near the front, and the two outside walls.
@@ -102,7 +139,6 @@ export function buildHouse() {
   house.add(...storeys);
   const [down, up] = storeys;
 
-  house.add(mesh(new THREE.PlaneGeometry(200, 200), mat('#8cc56a', { roughness: 1 }), { rot: [-Math.PI / 2, 0, 0], pos: [HOUSE_W / 2, -0.32, 0], shadow: false }));
   house.add(box('#e8dcc6', HOUSE_W + 0.6, 0.3, FRONT_Z - BACK_Z + 0.4, [HOUSE_W / 2, -0.16, 0], { r: 0.08 }));
   // a path from the front door
   house.add(box('#d8cbb2', 1.6, 0.04, 6, [HOUSE_W + 1.5, -0.3, 0.6], { r: 0.02, shadow: false }));
@@ -166,7 +202,7 @@ export function buildHouse() {
     parts.toasterLever = lever;
     spots.toaster = spotGroup('toaster', toaster);
     down.add(spots.toaster);
-    windowOn(down, 6.7, 2.05, 1.4, 0.95);
+    windowOn(down, 6.7, 1.95, 1.6, 1.2);
   }
 
   // -- Downstairs hall and the stairs --
@@ -226,7 +262,7 @@ export function buildHouse() {
     for (let i = 0; i < 6; i++) {
       down.add(ball('#4f9a4a', [0.12, 0.35, 0.06], [20.3 + Math.cos(i) * 0.12, 0.65, -2.5 + Math.sin(i) * 0.12], { rot: [Math.sin(i) * 0.5, i, Math.cos(i) * 0.5], lo: true }));
     }
-    windowOn(down, 18.4, 2.0, 1.4, 1.0);
+    windowOn(down, 18.4, 1.75, 2.0, 1.3);
   }
 
   // == Upstairs ================================================================
@@ -268,7 +304,8 @@ export function buildHouse() {
     parts.laundryPieces = [...pile.children];
     up.add(spots.laundry);
 
-    windowOn(up, 7.0, 1.9, 1.2, 1.0);
+    windowOn(up, 7.0, 1.8, 1.4, 1.2);
+    windowOn(up, 12.1, 1.85, 1.0, 1.1);
     up.add(mesh(new THREE.CircleGeometry(1.1, 32), texMat(T.rug()), { rot: [-Math.PI / 2, 0, 0], pos: [3.6, 0.01, 0.6], shadow: false }));
   }
 
@@ -336,7 +373,7 @@ export function buildHouse() {
     loo.add(rod('#ffffff', 0.27, 0.05, [0, 0.44, 0.15]));
     up.add(loo);
     up.add(box('#7fd3e8', 1.6, 0.03, 0.9, [17.8, 0.015, 0.2], { r: 0.015, shadow: false }));
-    windowOn(up, 19.4, 2.2, 1.0, 0.8);
+    windowOn(up, 19.4, 2.1, 1.0, 0.8);
   }
 
   return { house, floors, spots, parts };

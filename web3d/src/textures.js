@@ -205,3 +205,27 @@ function shade(hex, l) {
   const f = (v) => Math.max(0, Math.min(255, Math.round(v * l)));
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
+
+// Lawn: soft patches of green with little blades, tiled over the ground.
+export function grass(repeat = [40, 40]) {
+  return paint(256, 256, (g, w, h) => {
+    const r = rng(11);
+    g.fillStyle = '#86c060';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgba(120,180,80,0.35)' : 'rgba(160,205,100,0.3)';
+      g.beginPath();
+      g.ellipse(r() * w, r() * h, 20 + r() * 40, 14 + r() * 30, r() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (let i = 0; i < 900; i++) {
+      const x = r() * w, y = r() * h;
+      g.strokeStyle = r() < 0.5 ? 'rgba(70,130,50,0.45)' : 'rgba(190,225,120,0.45)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (r() - 0.5) * 3, y - 3 - r() * 4);
+      g.stroke();
+    }
+  }, { repeat });
+}

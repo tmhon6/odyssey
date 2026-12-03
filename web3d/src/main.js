@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu';
 import { Level1View } from './level1/view.js';
 import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
+import { createSky, createLights, createPipeline, QUALITY, QUALITY_ORDER } from './render.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -31,34 +32,44 @@ async function start() {
   }
   const gpuName = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  let pixelRatio = Math.min(window.devicePixelRatio || 1, params.has('low') ? 1 : 2);
-  renderer.setPixelRatio(pixelRatio);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#9ccbff');
-  scene.fog = new THREE.Fog('#9ccbff', 26, 60);
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
-
-  // Soft morning light: sky and ground fill, plus a warm sun with soft shadows.
-  scene.add(new THREE.HemisphereLight('#fff4e0', '#8a6a5a', 1.4));
-  const sun = new THREE.DirectionalLight('#ffe2b0', 2.6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -9; sun.shadow.camera.right = 9;
-  sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -7;
-  sun.shadow.camera.near = 1; sun.shadow.camera.far = 40;
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.02;
-  sun.shadow.radius = 4;
-  scene.add(sun, sun.target);
-  const fill = new THREE.DirectionalLight('#b8d4ff', 0.5);
-  fill.position.set(10, 6, 10);
-  scene.add(fill);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 140);
+  // A golden morning: the sky (which also lights the rooms a little), a low warm sun behind the house.
+  const skyDome = createSky(scene, renderer);
+  const lights = createLights(scene);
 
   const view = new Level1View(scene, camera);
+
+  // -- picture quality: phones start on Medium, computers on High; slow frames step down --------
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  let qName = params.get('q');
+  if (!QUALITY[qName]) {
+    try { qName = localStorage.getItem('odyssey-quality'); } catch { qName = null; }
+  }
+  if (!QUALITY[qName]) qName = params.has('low') ? 'low' : coarse ? 'medium' : 'high';
+  let quality = QUALITY[qName];
+  let post = null;                    // the bloom and grade, when the quality level has them
+  let pixelRatio = 1;
+  function applyQuality(name, remember = false) {
+    qName = name;
+    quality = QUALITY[name];
+    if (remember) { try { localStorage.setItem('odyssey-quality', name); } catch { /* fine */ } }
+    post?.dispose();
+    post = null;
+    if (quality.post) {
+      try { post = createPipeline(renderer, scene, camera, quality.samples); } catch (err) { console.warn('No post effects:', err.message); }
+    }
+    lights.setShadowSize(quality.shadow);
+    view.beams.setDust(quality.motes > 0);
+    pixelRatio = Math.min(window.devicePixelRatio || 1, quality.ratio);
+    renderer.setPixelRatio(pixelRatio);
+    $('quality').textContent = `Picture: ${quality.label}`;
+    resize();
+  }
 
   // -- sizing and camera ------------------------------------------------------
   let W = 1, H = 1, viewW = 10;
@@ -71,12 +82,19 @@ async function start() {
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
-  resize();
+  applyQuality(qName);
 
+  // The view angle. Dragging on the right side of the screen turns it (yaw) and tilts it (pitch).
+  const look = { yaw: 0, pitch: 0, yawGoal: 0, pitchGoal: 0 };
+  const YAW_MAX = THREE.MathUtils.degToRad(38);
+  const PITCH_MIN = THREE.MathUtils.degToRad(-14), PITCH_MAX = THREE.MathUtils.degToRad(28);
   const dir = new THREE.Vector3();
   function placeCamera(dt) {
+    look.yaw += (look.yawGoal - look.yaw) * Math.min(1, dt * 12);
+    look.pitch += (look.pitchGoal - look.pitch) * Math.min(1, dt * 12);
     // Look down a little more on a tall phone screen, so the floor fills it.
-    dir.set(0, camera.aspect < 1 ? 0.8 : 0.5, 1).normalize();
+    const elev = Math.atan(camera.aspect < 1 ? 0.8 : 0.5) + look.pitch;
+    dir.set(Math.sin(look.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(look.yaw) * Math.cos(elev));
     const { x, y } = view.cameraFocus(dt, viewW);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
@@ -89,8 +107,8 @@ async function start() {
     // On a phone held upright the controls take the bottom of the screen, so lift the picture.
     if (camera.aspect < 1) camera.setViewOffset(W, H, 0, H * 0.16, W, H);
     else camera.clearViewOffset();
-    sun.position.set(x - 6, y + 12, 10);
-    sun.target.position.set(x, y, -0.5);
+    lights.follow(x, y);
+    skyDome.position.copy(camera.position);
   }
 
   // -- HUD ----------------------------------------------------------------------
@@ -180,6 +198,10 @@ async function start() {
     audio.setMuted(!audio.isMuted());
     $('sound').textContent = `Sound: ${audio.isMuted() ? 'off' : 'on'}`;
   };
+  $('quality').onclick = () => {
+    const i = QUALITY_ORDER.indexOf(qName);
+    applyQuality(QUALITY_ORDER[(i + 1) % QUALITY_ORDER.length], true);
+  };
   $('retry').onclick = () => { view.lv.retry(); mode = 'play'; show(null); audio.music(true); };
   $('again').onclick = () => { view.reset(); mode = 'play'; show(null); audio.music(true); };
   $('bagclose').onclick = () => { mode = 'play'; show(null); };
@@ -258,6 +280,37 @@ async function start() {
     stickVec.z = (vy / d) * k;
   }
 
+  // -- the view: a thumb anywhere on the right (away from the buttons), drag to turn -------------
+  const lookZone = $('lookzone');
+  let looking = null;                 // { id, x, y, yaw, pitch, t }
+  let lastLookTap = 0;
+  lookZone.addEventListener('pointerdown', (e) => {
+    if (mode !== 'play' || looking) return;
+    lookZone.setPointerCapture?.(e.pointerId);
+    looking = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: look.yawGoal, pitch: look.pitchGoal, moved: false };
+    $('lookhint').hidden = true;
+  });
+  lookZone.addEventListener('pointermove', (e) => {
+    if (!looking || e.pointerId !== looking.id) return;
+    const dx = e.clientX - looking.x, dy = e.clientY - looking.y;
+    if (Math.hypot(dx, dy) > 6) looking.moved = true;
+    const k = 2.2 / Math.max(320, Math.min(W, H) * 1.6);
+    look.yawGoal = THREE.MathUtils.clamp(looking.yaw - dx * k, -YAW_MAX, YAW_MAX);
+    look.pitchGoal = THREE.MathUtils.clamp(looking.pitch + dy * k * 0.7, PITCH_MIN, PITCH_MAX);
+  });
+  const endLook = (e) => {
+    if (!looking || e.pointerId !== looking.id) return;
+    // A quick double tap puts the view back to straight on.
+    if (!looking.moved) {
+      const now = performance.now();
+      if (now - lastLookTap < 350) { look.yawGoal = 0; look.pitchGoal = 0; }
+      lastLookTap = now;
+    }
+    looking = null;
+  };
+  lookZone.addEventListener('pointerup', endLook);
+  lookZone.addEventListener('pointercancel', endLook);
+
   const keys = new Set();
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
@@ -273,17 +326,25 @@ async function start() {
     if (['b', 'j'].includes(k)) $('pack').click();
     if (['x', 'q'].includes(k)) view.lv.drop();
     if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
+    if (k === 'r') { look.yawGoal = 0; look.pitchGoal = 0; }
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') $('pause').click(); });
 
-  function steer() {
+  function steer(dt) {
     const k = (a, b) => keys.has(a) || keys.has(b);
+    // Keyboard: E and F (or [ and ]) turn the view.
+    const turn = (k('e', '[') ? 1 : 0) - (k('f', ']') ? 1 : 0);
+    if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.2, -YAW_MAX, YAW_MAX);
     const x = (k('arrowright', 'd') ? 1 : 0) - (k('arrowleft', 'a') ? 1 : 0);
     const z = (k('arrowdown', 's') ? 1 : 0) - (k('arrowup', 'w') ? 1 : 0);
-    const sx = x || z ? x : stickVec.x;
-    const sz = x || z ? z : stickVec.z;
+    const ix = x || z ? x : stickVec.x;
+    const iz = x || z ? z : stickVec.z;
+    // "Up" on the stick always walks away from the camera, however the view is turned.
+    const c = Math.cos(look.yaw), sn = Math.sin(look.yaw);
+    const sx = ix * c + iz * sn;
+    const sz = -ix * sn + iz * c;
     if (sx !== view.lv.steer.x || sz !== view.lv.steer.z) view.lv.setSteer(sx, sz);
   }
 
@@ -296,7 +357,7 @@ async function start() {
     last = now;
     t += dt;
     if (mode === 'play') {
-      steer();
+      steer(dt);
       view.update(dt, t);
       const st = view.lv.state;
       if (st === 'honk') { mode = 'honk'; audio.music(false); setTimeout(() => show('honk'), 600); }
@@ -317,7 +378,8 @@ async function start() {
     placeCamera(dt);
     updateHud();
     try {
-      renderer.render(scene, camera);
+      view.ambient(t);
+      if (post) post.render(); else renderer.render(scene, camera);
     } catch (err) {
       console.error(err);
       if (renderer.backend.isWebGPUBackend && ++gpuErrors > 2) fallBack();
@@ -327,15 +389,19 @@ async function start() {
     frames++; checkT += dt;
     if (dt > 0.024) slow++;
     if (checkT > 3) {
-      if (slow / frames > 0.4 && pixelRatio > 1) {
-        pixelRatio = Math.max(1, pixelRatio - 0.25);
-        renderer.setPixelRatio(pixelRatio);
-        resize();
+      if (slow / frames > 0.4 && mode === 'play') {
+        if (pixelRatio > 1) {
+          pixelRatio = Math.max(1, pixelRatio - 0.25);
+          renderer.setPixelRatio(pixelRatio);
+          resize();
+        } else if (qName !== 'low' && !params.has('q')) {
+          applyQuality(QUALITY_ORDER[QUALITY_ORDER.indexOf(qName) + 1]);
+        }
       }
       slow = frames = checkT = 0;
     }
   });
-  window.__odyssey = { view, renderer, gpuName, begin };
+  window.__odyssey = { view, renderer, gpuName, begin, look, lights, scene, quality: () => qName };
 }
 
 start().catch((err) => {
