@@ -1,0 +1,108 @@
+// Placeholder sounds and a little morning tune, made with Web Audio in code.
+let ctx = null;
+let master = null;
+let musicGain = null;
+let musicTimer = null;
+let muted = false;
+
+export function unlock() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    master.connect(ctx.destination);
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0.18;
+    musicGain.connect(master);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+
+export function setMuted(m) {
+  muted = m;
+  if (master) master.gain.value = m ? 0 : 0.5;
+}
+export const isMuted = () => muted;
+
+function tone(freq, start, dur, { type = 'square', vol = 0.25, slide = 0, out = master } = {}) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, start);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), start + dur);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(vol, start + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(g).connect(out);
+  o.start(start);
+  o.stop(start + dur + 0.02);
+}
+
+function noise(start, dur, vol = 0.2) {
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = ctx.createBufferSource();
+  const g = ctx.createGain();
+  g.gain.value = vol;
+  s.buffer = buf;
+  s.connect(g).connect(master);
+  s.start(start);
+}
+
+const SOUNDS = {
+  blip: (t) => { tone(880, t, 0.08); tone(1320, t + 0.08, 0.1); },
+  pick: (t) => { tone(520, t, 0.07, { type: 'triangle', vol: 0.35 }); tone(780, t + 0.06, 0.09, { type: 'triangle', vol: 0.35 }); },
+  drop: (t) => tone(300, t, 0.15, { type: 'triangle', slide: -150, vol: 0.35 }),
+  pack: (t) => { tone(660, t, 0.08, { type: 'triangle' }); tone(990, t + 0.07, 0.12, { type: 'triangle' }); noise(t, 0.08, 0.08); },
+  pour: (t) => { for (let i = 0; i < 4; i++) tone(400 + i * 90, t + i * 0.07, 0.09, { type: 'sine', vol: 0.3 }); },
+  deliver: (t) => [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.14, { type: 'triangle', vol: 0.3 })),
+  wrong: (t) => { tone(220, t, 0.14, { vol: 0.2 }); tone(180, t + 0.14, 0.2, { vol: 0.2 }); },
+  pop: (t) => { tone(200, t, 0.1, { type: 'sine', slide: 600, vol: 0.4 }); noise(t, 0.05, 0.1); },
+  honk: (t) => { tone(233, t, 0.35, { type: 'sawtooth', vol: 0.2 }); tone(233, t + 0.45, 0.5, { type: 'sawtooth', vol: 0.2 }); },
+  rhino: (t) => { tone(90, t, 0.5, { type: 'sawtooth', slide: 60, vol: 0.25 }); noise(t, 0.6, 0.15); },
+  win: (t) => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.12, 0.2, { type: 'triangle', vol: 0.3 })),
+  tap: (t) => tone(1200, t, 0.03, { type: 'sine', vol: 0.12 }),
+};
+
+export function play(name) {
+  if (!ctx || muted || !SOUNDS[name]) return;
+  SOUNDS[name](ctx.currentTime + 0.01);
+}
+
+// A gentle looping morning tune.
+const MELODY = [
+  [67, 1], [72, 1], [76, 1], [74, 1], [72, 2], [67, 2],
+  [69, 1], [72, 1], [77, 1], [76, 1], [74, 4],
+  [67, 1], [72, 1], [76, 1], [79, 1], [77, 2], [76, 1], [74, 1],
+  [72, 2], [74, 1], [71, 1], [72, 4],
+];
+const BASS = [48, 53, 55, 48];
+const midi = (n) => 440 * 2 ** ((n - 69) / 12);
+
+export function music(on) {
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  if (!on || !ctx) return;
+  const beat = 0.3;
+  let next = ctx.currentTime + 0.1;
+  const bar = () => {
+    let t = next;
+    let beats = 0;
+    for (const [n, len] of MELODY) {
+      tone(midi(n), t, len * beat * 0.9, { type: 'triangle', vol: 0.5, out: musicGain });
+      t += len * beat;
+      beats += len;
+    }
+    for (let i = 0; i < beats / 4; i++) {
+      tone(midi(BASS[i % 4]), next + i * 4 * beat, 3.6 * beat, { type: 'sine', vol: 0.6, out: musicGain });
+    }
+    next = t;
+  };
+  bar();
+  musicTimer = setInterval(() => {
+    if (ctx.currentTime > next - 2) bar();
+  }, 500);
+}
