@@ -1,4 +1,4 @@
-// Odyssey in smooth 3D. © 2026 Tae. All rights reserved. Free to play for personal use.
+// Odyssey in smooth 3D. © 2026 TM Hong. All rights reserved. Free to play for personal use.
 //
 // three.js draws with WebGPU where the phone or browser has it, and falls back
 // to WebGL 2 everywhere else. Add ?webgl to the address to force WebGL 2.
