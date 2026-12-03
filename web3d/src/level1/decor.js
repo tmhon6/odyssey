@@ -217,7 +217,7 @@ function crown(group, floor) {
 }
 
 // -- putting it all in ------------------------------------------------------------------------
-export function decorate(storeys) {
+export function decorate(storeys, basement = null) {
   const [down, up] = storeys;
   const lamps = [];                 // { floor, at: [x, y, z], power }
   const lamp = (floor, at, power = 1) => lamps.push({ floor, at, power });
@@ -259,6 +259,16 @@ export function decorate(storeys) {
   pottedPlant(up, 7.6, -1.0, 1.1, '#3f5670');
   pottedPlant(up, 16.7, -6.7, 1.0);
 
+  // the basement: a lamp by the den sofa, bare ceiling lights in the rest
+  if (basement) {
+    basement.add(box(wood('#4a3326'), 0.45, 0.5, 0.45, [6.05, 0.25, 1.75], { r: 0.02 }));
+    lamp(-1, tableLamp(basement, 6.05, 0.5, 1.75, { base: '#b5653e' }), 1);
+    lamp(-1, [12.9, 2.5, 2.3], 0.9);
+    lamp(-1, [10.9, 2.5, -4.8], 0.6);
+    lamp(-1, [15.1, 2.5, -4.8], 0.6);
+    lamp(-1, [4.5, 2.5, -3.0], 0.6);
+  }
+
   // A small pool of lights, always the same number (so nothing rebuilds), handed each frame
   // to the lamps nearest the camera on the floors that are showing.
   const pool = new THREE.Group();
@@ -274,10 +284,10 @@ export function decorate(storeys) {
         return l;
       });
     },
-    update(upShowing, focus) {
+    // `floor` is the storey showing on top (-1 basement, 0 downstairs, 1 upstairs).
+    update(floor, focus) {
       if (!lights.length) return;
-      const floors = upShowing ? [1] : [0];
-      const list = lamps.filter((l) => floors.includes(l.floor))
+      const list = lamps.filter((l) => l.floor === floor)
         .map((l) => ({ l, d: near.set(l.at[0], 0, l.at[2]).distanceToSquared(focus) }))
         .sort((a, b) => a.d - b.d);
       lights.forEach((light, i) => {

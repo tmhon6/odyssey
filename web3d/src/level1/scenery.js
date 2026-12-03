@@ -152,6 +152,7 @@ export function shadowCeilings(group) {
     [0, MAIN_W, BACK_Z, FRONT_Z, WALL_H + 0.1],
     [MAIN_W, HOUSE_W, 0.8, FRONT_Z, WALL_H + 0.1],
     [0, MAIN_W, BACK_Z, FRONT_Z, FLOOR_H + WALL_H + 0.1],
+    [0, MAIN_W, BACK_Z, FRONT_Z, -FLOOR_H + WALL_H + 0.1],      // over the basement
   ];
   for (const [x0, x1, z0, z1, y] of rects) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.3, 0.2, z1 - z0 + 0.2), new THREE.MeshBasicMaterial());

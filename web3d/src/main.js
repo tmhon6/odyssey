@@ -49,7 +49,7 @@ async function start() {
   try { day = Number(localStorage.getItem('odyssey-day')) || 0; } catch { /* fine */ }
   if (params.has('day')) day = Number(params.get('day')) || 0;
   const pickLayout = () => layoutForDay(day, params.get('layout'));
-  const DAY_NOTES = { A: 'The house is just as you left it.', mirrored: 'The house is flipped, like in a mirror!', shuffled: 'Things have moved around. Look carefully!' };
+  const DAY_NOTES = { A: 'The house is just as you left it.', mirrored: 'The house is flipped, like in a mirror!', shuffled: 'Rooms and things have moved around. Look carefully!' };
   function showDay(layout) {
     $('daynote').hidden = layout.day === 0 && layout.kind === 'A';
     $('daynote').textContent = `Morning ${layout.day + 1}. ${DAY_NOTES[layout.kind]}`;
@@ -445,7 +445,7 @@ async function start() {
     mode = 'piano';
     view.lv.setSteer(0, 0);
     // sit on the bench, facing the keys
-    view.lv.place(SPOTS.piano.x - 0.5, SPOTS.piano.z, 0);
+    view.lv.place(SPOTS.piano.x - 0.6, SPOTS.piano.z, 0);
     view.lv.minu.face = Math.PI / 2;
     $('piano').hidden = false;
     $('pad').hidden = true;
@@ -498,7 +498,8 @@ async function start() {
     // Keyboard, like the two thumbs on a phone: WASD walks (the left side), the arrow keys turn
     // and tilt the view (the right side).
     const turn = (k('arrowleft', '[') ? 1 : 0) - (k('arrowright', ']') ? 1 : 0);
-    const tilt = (k('arrowup', 'arrowup') ? 1 : 0) - (k('arrowdown', 'arrowdown') ? 1 : 0);
+    // Each arrow moves the view the same way as sliding a thumb that way on the right side.
+    const tilt = (k('arrowdown', 'arrowdown') ? 1 : 0) - (k('arrowup', 'arrowup') ? 1 : 0);
     const yawMax = camMode === 'dollhouse' ? YAW_MAX : Math.PI;
     if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.4, -yawMax, yawMax);
     if (tilt) look.pitchGoal = THREE.MathUtils.clamp(look.pitchGoal + tilt * dt * 0.8, PITCH_MIN, PITCH_MAX);
