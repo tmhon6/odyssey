@@ -126,22 +126,49 @@ export const SPOTS = {
   toaster: { x: 12.8, z: 1.7, floor: 0, label: 'Toaster' },
 };
 
-// Where things start: [id, x, y, z, floor]. y is the height of what they sit on.
+// Where things start: [id, x, y, z, floor, where]. y is the height of what they sit on, and
+// `where` is how Bob describes the place in a hint. On a "shuffled" morning the things swap places.
 export const START_ITEMS = [
-  ['bob', 16.4, 0.62, 2.6, 1],
-  ['socks', 14.6, 0, 5.4, 1],
-  ['cup', 19.1, 0.82, 3.6, 0],
-  ['lunchbox', 15.4, 0, 5.6, 0],
-  ['yellowy', 4.2, 0.55, -6.3, 0],
-  ['homework', 4.2, 0.5, -4.2, 0],
-  ['sneakers', 0.8, 0, 3.1, 0],
+  ['bob', 16.4, 0.62, 2.6, 1, 'on the bunk bed in our bedroom'],
+  ['socks', 14.6, 0, 5.4, 1, 'on our bedroom floor'],
+  ['cup', 19.1, 0.82, 3.6, 0, 'on the kitchen table'],
+  ['lunchbox', 15.4, 0, 5.6, 0, 'on the kitchen floor'],
+  ['yellowy', 4.2, 0.55, -6.3, 0, 'on the living room couch'],
+  ['homework', 4.2, 0.5, -4.2, 0, 'on the living room table'],
+  ['sneakers', 0.8, 0, 3.1, 0, 'by the front door, downstairs in the living room'],
 ];
+
+// A small random number maker that gives the same numbers for the same seed.
+function seeded(seed) {
+  let s = (seed * 2654435761) >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+// Which start place each thing gets: in order, or shuffled by `seed` (always a real change).
+export function itemPlaces(seed = 0) {
+  const order = START_ITEMS.map((_, i) => i);
+  if (!seed) return order;
+  const r = seeded(seed);
+  do {
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  } while (order.every((v, i) => v === i));
+  return order;
+}
 const HOT_WAFFLE_AT = [12.2, 0.95, 1.65, 0];
 // Rhino charges from the far wall of the bedroom, through the laundry, and stops past it.
 export const RHINO = { from: 16.6, hit: 14.0, rest: 12.4, z: 2.6 };
 const RHINO_REST = [RHINO.rest, 0, RHINO.z, 1];
 export const START = { x: 8.8, z: 3.2, floor: 1 };
 
+// Hints for things that can move: `w` says where the thing is this morning.
+const PLACE_HINTS = {
+  socks: (w) => `The dino socks are ${w}.`,
+  sneakers: (w) => `The red sneakers are ${w}.`,
+  lunchbox: (w) => `Jinu's lunchbox is ${w}. Pick it up and put it in the bag.`,
+  homework: (w) => `The homework is ${w}. Put it in the bag.`,
+  bob: (w) => `Don't forget me! I'm ${w}. Put me in the bag.`,
+  yellowy: (w) => `Yellowy is ${w}. Put her in the bag.`,
+  glass: (w) => `Milk is in the fridge in the kitchen. Pour it into the cup ${w}!`,
+};
 const HINTS = {
   glass: 'Milk is in the fridge in the kitchen. Pour it into the cup on the kitchen table!',
   hotwaffle: 'Waffles are in the freezer in the kitchen. Warm one up in the toaster!',
@@ -237,9 +264,16 @@ export function walkable(x, z, floor) {
 }
 
 export class Level1 {
-  constructor() {
+  // `shuffle`: a seed that moves the loose things to each other's places (0 keeps them put).
+  constructor({ shuffle = 0 } = {}) {
     this.minu = { x: START.x, z: START.z, floor: START.floor, face: 0, holding: null, moving: false };
-    this.floor = START_ITEMS.map(([id, x, y, z, floor], i) => ({ uid: i + 1, id, x, y, z, floor }));
+    const places = itemPlaces(shuffle);
+    this.where = {};
+    this.floor = START_ITEMS.map(([id], i) => {
+      const [, x, y, z, floor, where] = START_ITEMS[places[i]];
+      this.where[id] = where;
+      return { uid: i + 1, id, x, y, z, floor };
+    });
     this.nextUid = this.floor.length + 1;
     this.packed = [];
     this.delivered = [];
@@ -681,6 +715,8 @@ export class Level1 {
     if (!needs.length) return "Wait for Jinu's next idea...";
     const n = needs[0];
     if (n === 'shirt' && this.laundry) return 'The shirt is in the dresser, but laundry is in the way. Press A by the pile!';
+    const w = this.where[n === 'glass' ? 'cup' : n];
+    if (PLACE_HINTS[n] && w) return PLACE_HINTS[n](w);
     return HINTS[n];
   }
 

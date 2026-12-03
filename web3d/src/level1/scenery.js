@@ -185,7 +185,9 @@ function corners(w) {
   const x0 = w.x - w.w / 2, x1 = w.x + w.w / 2, y0 = w.y - w.h / 2, y1 = w.y + w.h / 2;
   return [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map((p) => new THREE.Vector3(...p));
 }
-const toFloor = (p) => p.clone().addScaledVector(SUN_DIR, p.y / -SUN_DIR.y);
+// The sun's direction in the house's own coordinates (its x turns round when the house is drawn flipped).
+const sunLocal = SUN_DIR.clone();
+const toFloor = (p) => p.clone().addScaledVector(sunLocal, p.y / -sunLocal.y);
 
 function beamGeometry(w) {
   const near = corners(w);
@@ -254,20 +256,24 @@ function motes(w, count) {
 }
 
 // Beams and dust for every window; `dust` scales how many motes (0 for none).
-export function buildSunbeams(storeys, dust = 1) {
+export function buildSunbeams(storeys, dust = 1, flip = false) {
+  sunLocal.set(flip ? -SUN_DIR.x : SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
   const mat = beamMaterial();
   const dusts = [];
+  const made = [];
   for (const w of WINDOWS) {
     const beam = new THREE.Mesh(beamGeometry(w), mat);
     beam.renderOrder = 2;
     beam.castShadow = false;
     beam.receiveShadow = false;
     storeys[w.floor].add(beam);
+    made.push(beam);
     const n = Math.round(70 * dust * w.w);
     if (n > 0) {
       const d = motes(w, n);
       storeys[w.floor].add(d.mesh);
       dusts.push(d);
+      made.push(d.mesh);
     }
   }
   return {
@@ -277,5 +283,6 @@ export function buildSunbeams(storeys, dust = 1) {
       for (const d of dusts) if (d.mesh.parent?.visible !== false) d.animate(t);
     },
     setDust(on) { for (const d of dusts) d.mesh.visible = on; },
+    dispose() { for (const m of made) { m.removeFromParent(); m.geometry.dispose(); } },
   };
 }

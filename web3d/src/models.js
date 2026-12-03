@@ -66,8 +66,10 @@ const sphereLo = new THREE.SphereGeometry(1, 12, 8);
 const cyl = new THREE.CylinderGeometry(1, 1, 1, 20);
 const cone = new THREE.ConeGeometry(1, 1, 20);
 
-export function mesh(geo, material, { pos, scale, rot, shadow = true } = {}) {
+// `text: true` marks writing, so it can be turned back round when the house is drawn mirrored.
+export function mesh(geo, material, { pos, scale, rot, shadow = true, text = false } = {}) {
   const m = new THREE.Mesh(geo, material);
+  if (text) m.userData.text = true;
   if (pos) m.position.set(...pos);
   if (scale) typeof scale === 'number' ? m.scale.setScalar(scale) : m.scale.set(...scale);
   if (rot) m.rotation.set(...rot);
@@ -249,7 +251,7 @@ export function makeItem(id) {
     }
     case 'milk': {
       const label = texMat(t.milk);
-      g.add(mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), [label, label, mat('#ffffff'), mat('#ffffff'), label, label], { pos: [0, 0.16, 0] }));
+      g.add(mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), [label, label, mat('#ffffff'), mat('#ffffff'), label, label], { pos: [0, 0.16, 0], text: true }));
       g.add(mesh(new THREE.ConeGeometry(0.16, 0.12, 4), mat('#ffffff'), { pos: [0, 0.38, 0], rot: [0, Math.PI / 4, 0] }));
       break;
     }
@@ -263,7 +265,7 @@ export function makeItem(id) {
       g.add(mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.26, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#dff3ff', transparent: true, opacity: 0.35, roughness: 0.05, side: THREE.DoubleSide }), { pos: [0, 0.13, 0], shadow: false }));
       break;
     case 'shirt':
-      g.add(box(texMat(t.shirt), 0.5, 0.08, 0.42, [0, 0.04, 0], { r: 0.03 }));
+      g.add(box(texMat(t.shirt), 0.5, 0.08, 0.42, [0, 0.04, 0], { r: 0.03, text: true }));
       for (const s of [-1, 1]) g.add(box('#f27b2c', 0.12, 0.06, 0.2, [s * 0.28, 0.04, -0.08], { r: 0.03, rot: [0, s * 0.4, 0] }));
       break;
     case 'socks':
@@ -290,7 +292,7 @@ export function makeItem(id) {
       break;
     case 'homework': {
       const paper = texMat(t.homework);
-      g.add(mesh(new THREE.BoxGeometry(0.34, 0.02, 0.44), [mat('#fdfdf6'), mat('#fdfdf6'), paper, mat('#fdfdf6'), mat('#fdfdf6'), mat('#fdfdf6')], { pos: [0, 0.01, 0], rot: [0, 0.2, 0] }));
+      g.add(mesh(new THREE.BoxGeometry(0.34, 0.02, 0.44), [mat('#fdfdf6'), mat('#fdfdf6'), paper, mat('#fdfdf6'), mat('#fdfdf6'), mat('#fdfdf6')], { pos: [0, 0.01, 0], rot: [0, 0.2, 0], text: true }));
       g.add(box('#ffcc33', 0.03, 0.03, 0.3, [0.22, 0.02, 0.05], { r: 0.012, rot: [0, -0.4, 0] }));
       break;
     }

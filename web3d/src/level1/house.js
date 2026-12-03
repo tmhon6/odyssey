@@ -360,7 +360,7 @@ export function buildHouse() {
     fz.rotation.y = -Math.PI / 2;
     fz.add(box(mat('#efeeea', { roughness: 0.4 }), 1.1, 0.9, 0.8, [0, 0.45, 0], { r: 0.06 }));
     fz.add(box(mat('#dcdbd6', { roughness: 0.4 }), 1.12, 0.06, 0.82, [0, 0.9, 0], { r: 0.05 }));
-    fz.add(mesh(new THREE.PlaneGeometry(0.6, 0.24), texMat(T.label('ICE', { bg: '#efeeea', fg: '#4a6f9a' })), { pos: [0, 0.55, 0.43], shadow: false }));
+    fz.add(mesh(new THREE.PlaneGeometry(0.6, 0.24), texMat(T.label('ICE', { bg: '#efeeea', fg: '#4a6f9a' })), { pos: [0, 0.55, 0.43], shadow: false, text: true }));
     spots.freezer = spotGroup('freezer', fz);
     down.add(spots.freezer);
 
@@ -486,7 +486,7 @@ export function buildHouse() {
     up.add(box(fabric('#7a4a3e'), 1.0, 0.015, 1.6, [7.2, 0.01, 3.6], { r: 0.015, shadow: false }));
 
     // the clock on the hall closet
-    up.add(mesh(new THREE.CircleGeometry(0.36, 32), texMat(T.clockFace()), { pos: [8.8, 1.85, 1.84], shadow: false }));
+    up.add(mesh(new THREE.CircleGeometry(0.36, 32), texMat(T.clockFace()), { pos: [8.8, 1.85, 1.84], shadow: false, text: true }));
     up.add(mesh(new THREE.TorusGeometry(0.37, 0.03, 8, 32), mat('#2b2723', { metalness: 0.6, roughness: 0.35 }), { pos: [8.8, 1.85, 1.84] }));
 
     // Jinu's door, on the wall between the hall and the bathroom
@@ -503,7 +503,7 @@ export function buildHouse() {
     panel.add(box(doorPaint, 0.95, 0.8, 0.03, [0.66, 1.65, -0.05], { r: 0.03 }));
     panel.add(box(doorPaint, 0.95, 0.8, 0.03, [0.66, 0.65, -0.05], { r: 0.03 }));
     panel.add(ball('#c9a24a', 0.06, [1.15, 1.1, -0.09], { mat: { metalness: 0.6, roughness: 0.3 } }));
-    panel.add(mesh(new THREE.PlaneGeometry(0.42, 0.16), texMat(T.label('BATH', { bg: '#e9e2d4', fg: '#3f5670' })), { pos: [0.66, 2.0, -0.08], rot: [0, Math.PI, 0], shadow: false }));
+    panel.add(mesh(new THREE.PlaneGeometry(0.42, 0.16), texMat(T.label('BATH', { bg: '#e9e2d4', fg: '#3f5670' })), { pos: [0.66, 2.0, -0.08], rot: [0, Math.PI, 0], shadow: false, text: true }));
     // a light strip under the door: someone is in there!
     panel.add(mesh(new THREE.PlaneGeometry(1.1, 0.04), new THREE.MeshBasicMaterial({ color: '#ffe9a8' }), { pos: [0.66, 0.03, -0.06], rot: [0, Math.PI, 0], shadow: false }));
     hinge.add(panel);

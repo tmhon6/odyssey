@@ -4,6 +4,7 @@
 // to WebGL 2 everywhere else. Add ?webgl to the address to force WebGL 2.
 import * as THREE from 'three/webgpu';
 import { Level1View } from './level1/view.js';
+import { layoutForDay } from './level1/layouts.js';
 import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
 import { createSky, createLights, createPipeline, QUALITY, QUALITY_ORDER } from './render.js';
@@ -42,7 +43,19 @@ async function start() {
   const skyDome = createSky(scene, renderer);
   const lights = createLights(scene);
 
-  const view = new Level1View(scene, camera);
+  // -- which morning it is: each win moves on to the next day, and the next house layout ---------
+  // ?day=N picks a day, ?layout=A|mirrored|shuffled picks a layout.
+  let day = 0;
+  try { day = Number(localStorage.getItem('odyssey-day')) || 0; } catch { /* fine */ }
+  if (params.has('day')) day = Number(params.get('day')) || 0;
+  const pickLayout = () => layoutForDay(day, params.get('layout'));
+  const DAY_NOTES = { A: 'The house is just as you left it.', mirrored: 'The house is flipped, like in a mirror!', shuffled: 'Things have moved around. Look carefully!' };
+  function showDay(layout) {
+    $('daynote').hidden = layout.day === 0 && layout.kind === 'A';
+    $('daynote').textContent = `Morning ${layout.day + 1}. ${DAY_NOTES[layout.kind]}`;
+  }
+  const view = new Level1View(scene, camera, pickLayout());
+  showDay(view.layout);
 
   // -- picture quality: phones start on Medium, computers on High; slow frames step down --------
   const coarse = matchMedia('(pointer: coarse)').matches;
@@ -173,7 +186,7 @@ async function start() {
     if (p && p.y > 0 && p.y < H) {
       ui.bubble.hidden = false;
       set(ui.bubble, 'bubble', `<b>Jinu:</b> ${lv.jinuSay}`, 'innerHTML');
-      ui.bubble.style.left = `${Math.max(90, Math.min(W - 90, p.x))}px`;
+      ui.bubble.style.left = `${Math.max(Math.min(150, W / 2), Math.min(W - Math.min(150, W / 2), p.x))}px`;
       ui.bubble.style.top = `${Math.max(110, p.y)}px`;
     } else {
       ui.bubble.hidden = true;
@@ -223,7 +236,7 @@ async function start() {
     applyQuality(QUALITY_ORDER[(i + 1) % QUALITY_ORDER.length], true);
   };
   $('retry').onclick = () => { view.lv.retry(); mode = 'play'; show(null); audio.music(true); };
-  $('again').onclick = () => { view.reset(); mode = 'play'; show(null); audio.music(true); };
+  $('again').onclick = () => { view.setLayout(pickLayout()); showDay(view.layout); mode = 'play'; show(null); audio.music(true); };
   $('bagclose').onclick = () => { mode = 'play'; show(null); };
   $('drop').onclick = () => { if (mode === 'play') view.lv.drop(); };
   $('pack').onclick = () => {
@@ -365,7 +378,9 @@ async function start() {
     const c = Math.cos(look.yaw), sn = Math.sin(look.yaw);
     const sx = ix * c + iz * sn;
     const sz = -ix * sn + iz * c;
-    if (sx !== view.lv.steer.x || sz !== view.lv.steer.z) view.lv.setSteer(sx, sz);
+    // The rules don't know the house may be drawn flipped, so flip the stick's left and right too.
+    const rx = view.layout.flip ? -sx : sx;
+    if (rx !== view.lv.steer.x || sz !== view.lv.steer.z) view.lv.setSteer(rx, sz);
   }
 
   // -- the loop ------------------------------------------------------------------------
@@ -388,6 +403,8 @@ async function start() {
         $('winstats').textContent = `You made the bus with ${Math.floor(m.l1_time_left / 60)}:${String(m.l1_time_left % 60).padStart(2, '0')} to spare` +
           (m.l1_attempts > 1 ? ` (try ${m.l1_attempts}).` : '!');
         try { sessionStorage.setItem('odyssey-memory', JSON.stringify(m)); } catch { /* fine */ }
+        day += 1;
+        try { localStorage.setItem('odyssey-day', String(day)); } catch { /* fine */ }
       }
     } else if (mode === 'win') {
       view.update(dt, t);
