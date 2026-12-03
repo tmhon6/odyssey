@@ -61,10 +61,11 @@ async function start() {
     post?.dispose();
     post = null;
     if (quality.post) {
-      try { post = createPipeline(renderer, scene, camera, quality.samples); } catch (err) { console.warn('No post effects:', err.message); }
+      try { post = createPipeline(renderer, scene, camera, quality.samples, quality.ao); } catch (err) { console.warn('No post effects:', err.message); }
     }
     lights.setShadowSize(quality.shadow);
     view.beams.setDust(quality.motes > 0);
+    view.outdoors.setLeaves(quality.leaves);
     pixelRatio = Math.min(window.devicePixelRatio || 1, quality.ratio);
     renderer.setPixelRatio(pixelRatio);
     $('quality').textContent = `Picture: ${quality.label}`;

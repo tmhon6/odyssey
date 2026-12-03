@@ -5,18 +5,22 @@
 import * as THREE from 'three/webgpu';
 import {
   pass, uniform, vec3, vec4, float, mix, smoothstep, pow, max, dot, normalize, positionLocal, positionWorldDirection, screenUV, length,
+  mrt, normalView, builtinAOContext, luminance,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
 
 // Toward the sun: low in the morning sky, behind the house and to the left, so it shines in the windows.
 export const SUN_DIR = new THREE.Vector3(0.18, -0.7, 1).normalize();   // the way the light travels
 export const LAYER_SHADOW_ONLY = 1;                                       // casts shadows, never drawn
 
 // Quality levels. Phones start at "medium" and drop to "low" by themselves if frames are slow.
+// `ao` is the size of the ambient-occlusion pass (0 = off): the soft darkening where things meet.
+// `leaves` is how full the trees are.
 export const QUALITY = {
-  high: { label: 'High', ratio: 2, post: true, samples: 4, shadow: 2048, motes: 1 },
-  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 1024, motes: 1 },
-  low: { label: 'Low', ratio: 1, post: false, samples: 0, shadow: 1024, motes: 0 },
+  high: { label: 'High', ratio: 2, post: true, samples: 4, shadow: 2048, motes: 1, ao: 1, leaves: 1 },
+  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 1024, motes: 1, ao: 0.5, leaves: 0.7 },
+  low: { label: 'Low', ratio: 1, post: false, samples: 0, shadow: 1024, motes: 0, ao: 0, leaves: 0.45 },
 };
 export const QUALITY_ORDER = ['high', 'medium', 'low'];
 
@@ -48,7 +52,7 @@ export function createSky(scene, renderer) {
   dome.frustumCulled = false;
   scene.add(dome);
   scene.background = SKY.horizon.clone();
-  scene.fog = new THREE.Fog(new THREE.Color('#f3d2a6'), 32, 100);
+  scene.fog = new THREE.Fog(new THREE.Color('#ead5b8'), 38, 150);
 
   // The same sky, blurred, lights everything a little and gives soft reflections.
   try {
@@ -97,17 +101,33 @@ export function createLights(scene) {
   };
 }
 
-// The post effects: bloom on light brighter than white, a warm grade and a soft vignette.
-export function createPipeline(renderer, scene, camera, samples) {
+// The post effects: ambient occlusion in the corners and under things, bloom on light brighter
+// than white, a gentle warm grade and a soft vignette.
+export function createPipeline(renderer, scene, camera, samples, aoScale = 0) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples });
+  let aoPass = null;
+  if (aoScale > 0) {
+    // A quick pass for depth and facing, then the occlusion, which only dims the soft sky
+    // light (never the sun), as it would in real life.
+    const pre = pass(scene, camera);
+    pre.setMRT(mrt({ output: normalView }));
+    aoPass = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera);
+    aoPass.resolutionScale = aoScale;
+    aoPass.radius.value = 0.6;
+    aoPass.distanceExponent.value = 1.4;
+    aoPass.scale.value = 1.15;
+    aoPass.samples.value = aoScale < 1 ? 12 : 16;
+    scenePass.contextNode = builtinAOContext(aoPass.getTextureNode().sample(screenUV).r);
+  }
   const color = scenePass.getTextureNode('output');
-  const glow = bloom(color, 0.35, 0.55, 1.0);
-  const warmth = uniform(new THREE.Vector3(1.08, 1.0, 0.86));
-  const lit = color.add(glow);
-  const graded = lit.rgb.mul(warmth);
+  const glow = bloom(color, 0.28, 0.5, 1.05);
+  const warmth = uniform(new THREE.Vector3(1.05, 1.0, 0.9));
+  const lit = color.add(glow).rgb;
+  // a touch less colour than the raw render, like film
+  const graded = mix(vec3(luminance(lit)), lit, 0.9).mul(warmth);
   const r = length(screenUV.sub(0.5)).mul(1.35);
-  const vignette = float(1).sub(pow(r, 2.6).mul(0.42));
+  const vignette = float(1).sub(pow(r, 2.6).mul(0.35));
   pipeline.outputNode = vec4(graded.mul(vignette), float(1));
   return { pipeline, render: () => pipeline.render(), dispose: () => pipeline.dispose?.() };
 }

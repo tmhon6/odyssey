@@ -62,11 +62,13 @@ and the pause menu changes it. `?q=high`, `?q=medium` or `?q=low` picks one.
 - `site/index.html`: the start page, where you pick the 3D or 8-bit version.
 - `web3d/src/main.js`: starts three.js, the camera, lights, the stick, buttons and keys, and the on-screen panels.
 - `web3d/src/level1/logic.js`: Level 1's rules, with no drawing, so they can be tested. The rooms, walls and doorways are listed here, and the house is drawn from them.
-- `web3d/src/render.js`: the golden morning look: sky, sun and shadows, bloom, warm grade, quality levels.
+- `web3d/src/render.js`: the golden morning look: sky, sun and shadows, ambient occlusion, bloom, a gentle film grade, quality levels.
   Ideas from [golden-line](https://github.com/StarKnightt/golden-line) (MIT); the code is our own.
 - `web3d/src/level1/house.js`, `view.js`: the 3D house and how Level 1 is drawn.
 - `web3d/src/level1/scenery.js`: the garden, sunbeams through the windows with dust, and the hidden ceilings.
-- `web3d/src/models.js`, `textures.js`, `audio.js`: characters and things, painted textures, sounds.
+- `web3d/src/models.js`, `textures.js`, `audio.js`: characters and things, textures, sounds. The realistic surfaces
+  (brick, oak, plaster, tile, fabric, bark, lawn) are baked in code from noise, with normal and roughness maps.
+- `web3d/src/foliage.js`: trees, shrubs and grass made of branches and leaf cards.
 
 ## What's in this first build
 

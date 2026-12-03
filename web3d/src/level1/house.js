@@ -4,11 +4,28 @@
 // stairs. Upstairs: Mom and Dad's room, the guest room, our bedroom, the hall, two bathrooms.
 // The rooms, walls and doorways come from logic.js, so what you see is what Minu walks in.
 import * as THREE from 'three/webgpu';
-import { mat, texMat, mesh, box, ball, rod } from '../models.js';
+import { mat, texMat, mesh, box as roundBox, ball, rod, pbr } from '../models.js';
 import * as T from '../textures.js';
 import { ROOMS, WALLS, CLOSETS, SPOTS, STAIRS, FLOOR_H, BACK_Z, FRONT_Z, MAIN_W, HOUSE_W, WALL_T } from './logic.js';
 
 export const WALL_H = 3.1;
+// Real furniture has crisp edges: keep the bevels small.
+const box = (c, w, h, d, pos, o = {}) => roundBox(c, w, h, d, pos, { ...o, r: (o.r ?? 0.05) * 0.4 });
+// Baked surfaces are slow to make, so each one is made once.
+const bakes = new Map();
+const baked = (key, make) => { if (!bakes.has(key)) bakes.set(key, make()); return bakes.get(key); };
+const surf = {
+  oak: (c = '#9a6e48') => baked('oak' + c, () => T.woodFloorPBR(c)),
+  plaster: (c) => baked('pl' + c, () => T.plasterPBR(c)),
+  tile: (c, g, o = {}) => baked('tile' + c + g + JSON.stringify(o), () => T.tilePBR(c, g, o)),
+  fabric: (c) => baked('fab' + c, () => T.fabricPBR(c)),
+  wood: (c) => baked('wd' + c, () => T.woodPBR(c)),
+  brick: () => baked('brick', () => T.brickPBR('#8f4f3a', '#c4b8a4', { rows: 32 })),
+};
+const matCache = new Map();
+const cached = (key, make) => { if (!matCache.has(key)) matCache.set(key, make()); return matCache.get(key); };
+export const fabric = (c, o = {}) => cached('f' + c, () => pbr(surf.fabric(c), { repeat: [2, 2], ...o }));
+export const wood = (c, o = {}) => cached('w' + c, () => pbr(surf.wood(c), o));
 const CUT = 1.35;                                  // inside walls that face the camera are cut down to this
 const DOOR_TOP = 2.35;
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -29,53 +46,45 @@ function spotGroup(name, ...children) {
 
 // Windows in the back walls let the low morning sun pour in (see scenery.js).
 export const WINDOWS = [
-  { floor: 0, x: 3.9, y: 1.8, w: 1.2, h: 1.4 },
-  { floor: 0, x: 5.8, y: 1.8, w: 1.2, h: 1.4 },
-  { floor: 1, x: 12.35, y: 1.8, w: 1.4, h: 1.2 },
+  { floor: 0, x: 3.9, y: 1.75, w: 1.2, h: 1.5 },
+  { floor: 0, x: 5.8, y: 1.75, w: 1.2, h: 1.5 },
+  { floor: 0, x: 11.4, y: 1.75, w: 1.2, h: 1.5 },
+  { floor: 0, x: 14.2, y: 1.75, w: 1.2, h: 1.5 },
+  { floor: 1, x: 2.3, y: 1.8, w: 1.1, h: 1.3 },
+  { floor: 1, x: 5.9, y: 1.8, w: 1.1, h: 1.3 },
+  { floor: 1, x: 11.2, y: 1.8, w: 1.2, h: 1.3 },
+  { floor: 1, x: 14.6, y: 1.8, w: 1.2, h: 1.3 },
 ];
-const glass = new THREE.MeshStandardMaterial({ color: '#e6f4ff', transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0, depthWrite: false });
+const glass = new THREE.MeshStandardMaterial({ color: '#dfe9ee', transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0.1, envMapIntensity: 2.5, depthWrite: false });
 
-// How each room looks: wallpaper and floor.
+// How each room looks: the paint (or tile) on the walls and the floor.
 const LOOKS = {
-  'Living room': { wall: ['#86b59a', '#9cc7ad', 'dots'], floor: ['boards', '#a5734a'] },
-  'Dining room': { wall: ['#f2d6a2', '#e9c88c', 'stripes'], floor: ['boards', '#9c6a42'] },
-  Kitchen: { wall: ['#f5ecd0', '#ded2b0', 'tiles'], floor: ['tiles', '#e9e4d8', '#c9c0ac'] },
-  'Front hall': { wall: ['#e9b27c', '#f2c697', 'stripes'], floor: ['boards', '#b07a4a'] },
-  "Mom and Dad's room": { wall: ['#c9d8ef', '#b7c9e6', 'stripes'], floor: ['boards', '#a87a52'] },
-  'Guest room': { wall: ['#efd9e4', '#e6c6d6', 'dots'], floor: ['boards', '#a87a52'] },
-  'Upstairs hall': { wall: ['#e9b27c', '#f2c697', 'stripes'], floor: ['boards', '#b07a4a'] },
-  'Our bedroom': { wall: ['#2f4a7a', '#4b679b', 'stars'], floor: ['plain', '#8f6a9e'] },
-  Bathroom: { wall: ['#cfeef5', '#b5e0ea', 'tiles'], floor: ['tiles', '#d9eef2', '#bcdbe2'] },
-  'Big bathroom': { wall: ['#e8f1f2', '#d3e3e5', 'tiles'], floor: ['tiles', '#eef3f4', '#cfdadc'] },
+  'Living room': { wall: ['plaster', '#e6ddcd'], floor: ['oak', '#b3875a'] },
+  'Dining room': { wall: ['plaster', '#e2d8c4'], floor: ['oak', '#b3875a'] },
+  Kitchen: { wall: ['plaster', '#efe9de'], floor: ['tile', '#d6cdbd', '#a89d8b', { tiles: 6 }] },
+  'Front hall': { wall: ['plaster', '#e4dac8'], floor: ['oak', '#b3875a'] },
+  "Mom and Dad's room": { wall: ['plaster', '#d9dbd3'], floor: ['oak', '#b98f63'] },
+  'Guest room': { wall: ['plaster', '#e7ddd2'], floor: ['oak', '#b98f63'] },
+  'Upstairs hall': { wall: ['plaster', '#e4dac8'], floor: ['oak', '#b98f63'] },
+  'Our bedroom': { wall: ['plaster', '#c8d2d6'], floor: ['oak', '#c09a70'] },
+  Bathroom: { wall: ['tile', '#eceeea', '#c9cbc4', { tiles: 16, aspect: 2, brick: true }], floor: ['tile', '#dfe2df', '#a9aca6', { tiles: 16 }] },
+  'Big bathroom': { wall: ['tile', '#efede6', '#cbc7bc', { tiles: 16, aspect: 2, brick: true }], floor: ['tile', '#d9d4c8', '#a8a294', { tiles: 10 }] },
 };
-const texCache = new Map();
+function surface([kind, a, b, o]) {
+  return kind === 'oak' ? surf.oak(a) : kind === 'plaster' ? surf.plaster(a) : surf.tile(a, b, o);
+}
 function wallTex(name) {
-  const key = 'w' + name;
-  if (!texCache.has(key)) {
-    const [a, b, kind] = LOOKS[name].wall;
-    const t = T.wallpaper(a, b, kind);
-    t.repeat.set(1, 1);
-    texCache.set(key, texMat(t, { roughness: 0.9 }));
-  }
-  return texCache.get(key);
+  return cached('wall' + name, () => pbr(surface(LOOKS[name].wall), { normalScale: 0.6 }));
 }
 function floorMat(name, w, d) {
-  const f = LOOKS[name].floor;
-  if (f[0] === 'plain') return mat(f[1], { roughness: 0.95 });
-  const t = f[0] === 'boards' ? T.floorboards(f[1], [w / 2.4, d / 2.4]) : T.wallpaper(f[1], f[2], 'tiles');
-  if (f[0] === 'tiles') t.repeat.set(w / 1.6, d / 1.6);
-  return texMat(t, { roughness: 0.7 });
+  return pbr(surface(LOOKS[name].floor), { repeat: [w / 2.4, d / 2.4] });
 }
-const paintMat = mat('#fdf6e8', { roughness: 0.9 });
-const capMat = mat('#c98d55', { roughness: 0.7 });
-let brickMat = null;
+const porcelain = mat('#f4f3ef', { roughness: 0.15 });
+const trimMat = mat('#f4f0e8', { roughness: 0.4 });
+const paintMat = mat('#efe9df', { roughness: 0.7 });
+const capMat = mat('#e4ddd0', { roughness: 0.6 });
 function outsideMat() {
-  if (!brickMat) {
-    const t = T.brick('#c9a46a', '#e8dcc0');
-    t.repeat.set(1, 1);
-    brickMat = texMat(t, { roughness: 0.95 });
-  }
-  return brickMat;
+  return cached('brick', () => pbr(surf.brick()));
 }
 
 // A box whose texture is pinned to the world, so wallpaper and brick line up across pieces.
@@ -129,6 +138,13 @@ function buildWall(group, w, floor) {
       const [e0, e1] = [edges[i], edges[i + 1]];
       const mats = matsAt((e0 + e1) / 2);
       group.add(alongX ? wallBox(e0, e1, y0, y1, c - h, c + h, mats) : wallBox(c - h, c + h, y0, y1, e0, e1, mats));
+      // a painted baseboard along the bottom of the wall
+      if (y0 === 0) {
+        const b = h + 0.015, bh = 0.11;
+        const m = alongX ? wallBox(e0, e1, 0, bh, c - b, c + b, trimMat) : wallBox(c - b, c + b, 0, bh, e0, e1, trimMat);
+        m.castShadow = false;
+        group.add(m);
+      }
     }
   };
   const holes = [
@@ -149,7 +165,7 @@ function buildWall(group, w, floor) {
 }
 
 function windowFrame(group, q) {
-  const frame = mat('#fdf6e8');
+  const frame = mat('#f1ece3', { roughness: 0.5 });
   const z = BACK_Z + WALL_T / 2 + 0.01;
   group.add(mesh(new THREE.PlaneGeometry(q.w, q.h), glass, { pos: [q.x, q.y, BACK_Z], shadow: false }));
   group.add(box(frame, q.w + 0.2, 0.12, 0.12, [q.x, q.y + q.h / 2, z + 0.04], { r: 0.03 }));
@@ -162,8 +178,8 @@ function windowFrame(group, q) {
 let skyM = null;
 function skyMat() {
   if (!skyM) {
-    const t = T.sky();
-    skyM = new THREE.MeshStandardMaterial({ map: t, emissive: '#fff2d0', emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.2 });
+    const t = T.outsideView();
+    skyM = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 1.1, roughness: 0.05, envMapIntensity: 1.5 });
   }
   return skyM;
 }
@@ -171,7 +187,7 @@ function sideWindow(group, wallX, z, y, w, h, inward) {
   const x = wallX + inward * (WALL_T / 2 + 0.012);
   const rot = [0, inward > 0 ? Math.PI / 2 : -Math.PI / 2, 0];
   group.add(mesh(new THREE.PlaneGeometry(w, h), skyMat(), { pos: [x, y, z], rot, shadow: false }));
-  const frame = mat('#fdf6e8');
+  const frame = mat('#f1ece3', { roughness: 0.5 });
   const fx = x + inward * 0.04;
   group.add(box(frame, 0.12, 0.12, w + 0.2, [fx, y + h / 2, z], { r: 0.03 }));
   group.add(box(frame, 0.25, 0.12, w + 0.3, [fx + inward * 0.04, y - h / 2, z], { r: 0.03 }));
@@ -195,13 +211,13 @@ function shell(group, floor, floors) {
   if (floor === 0) extra.push(STAIRS.base);
   if (floor === 1) extra.push([6.0, 6.4, 4.9, 7.2]);
   for (const q of extra) {
-    group.add(mesh(new THREE.PlaneGeometry(q[1] - q[0], q[3] - q[2]), mat('#b07a4a', { roughness: 0.8 }), { rot: [-Math.PI / 2, 0, 0], pos: [(q[0] + q[1]) / 2, 0.0005, (q[2] + q[3]) / 2], shadow: false }));
+    group.add(mesh(new THREE.PlaneGeometry(q[1] - q[0], q[3] - q[2]), pbr(surf.oak('#b3875a'), { repeat: [(q[1] - q[0]) / 2.4, (q[3] - q[2]) / 2.4] }), { rot: [-Math.PI / 2, 0, 0], pos: [(q[0] + q[1]) / 2, 0.0005, (q[2] + q[3]) / 2], shadow: false }));
   }
   // Upstairs: the slab between the floors, seen at the cut-away front.
   if (floor === 1) {
     const hole = STAIRS.hole;
     for (const q of [[0, MAIN_W, BACK_Z, hole[2]], [0, hole[0], hole[2], FRONT_Z], [hole[1], MAIN_W, hole[2], FRONT_Z]]) {
-      group.add(box('#e8dcc6', q[1] - q[0], 0.26, q[3] - q[2], [(q[0] + q[1]) / 2, -0.16, (q[2] + q[3]) / 2], { r: 0.02 }));
+      group.add(box('#ddd5c6', q[1] - q[0], 0.26, q[3] - q[2], [(q[0] + q[1]) / 2, -0.16, (q[2] + q[3]) / 2], { r: 0.02 }));
     }
   }
   for (const w of WALLS.filter((q) => q.floor === floor)) buildWall(group, w, floor);
@@ -209,8 +225,8 @@ function shell(group, floor, floors) {
   for (const c of CLOSETS.filter((q) => q.floor === floor)) {
     const [x0, x1, z0, z1] = c.r;
     const hgt = 2.3;
-    group.add(box('#f3e9d6', x1 - x0 - 0.06, hgt, z1 - z0 - 0.06, [(x0 + x1) / 2, hgt / 2, (z0 + z1) / 2], { r: 0.04 }));
-    group.add(box('#e3d3b8', x1 - x0, 0.08, z1 - z0, [(x0 + x1) / 2, hgt + 0.04, (z0 + z1) / 2], { r: 0.02 }));
+    group.add(box(paintMat, x1 - x0 - 0.06, hgt, z1 - z0 - 0.06, [(x0 + x1) / 2, hgt / 2, (z0 + z1) / 2], { r: 0.04 }));
+    group.add(box(capMat, x1 - x0, 0.08, z1 - z0, [(x0 + x1) / 2, hgt + 0.04, (z0 + z1) / 2], { r: 0.02 }));
   }
 }
 
@@ -223,8 +239,8 @@ export function buildHouse() {
   const [down, up] = storeys;
 
   // the foundation the house stands on
-  house.add(box('#d8ccb4', MAIN_W + 0.5, 0.36, FRONT_Z - BACK_Z + 0.4, [MAIN_W / 2, -0.2, 0], { r: 0.06 }));
-  house.add(box('#d8ccb4', HOUSE_W - MAIN_W + 0.3, 0.36, FRONT_Z - 0.8 + 0.2, [(MAIN_W + HOUSE_W) / 2 + 0.1, -0.2, (FRONT_Z + 0.8) / 2], { r: 0.06 }));
+  house.add(box('#a29c90', MAIN_W + 0.5, 0.36, FRONT_Z - BACK_Z + 0.4, [MAIN_W / 2, -0.2, 0], { r: 0.06 }));
+  house.add(box('#a29c90', HOUSE_W - MAIN_W + 0.3, 0.36, FRONT_Z - 0.8 + 0.2, [(MAIN_W + HOUSE_W) / 2 + 0.1, -0.2, (FRONT_Z + 0.8) / 2], { r: 0.06 }));
 
   shell(down, 0, floors);
   shell(up, 1, floors);
@@ -237,27 +253,34 @@ export function buildHouse() {
   {
     const couch = new THREE.Group();
     couch.position.set(4.2, 0, -6.45);
-    couch.add(box('#7a4fa0', 2.8, 0.45, 0.95, [0, 0.25, 0], { r: 0.12 }));
-    couch.add(box('#8e62b5', 2.8, 0.75, 0.3, [0, 0.75, -0.35], { r: 0.14 }));
-    for (const s of [-1, 1]) couch.add(box('#7a4fa0', 0.3, 0.7, 0.95, [s * 1.4, 0.4, 0], { r: 0.14 }));
-    for (const s of [-1, 1]) couch.add(box('#a07ac4', 1.2, 0.14, 0.75, [s * 0.62, 0.5, 0.05], { r: 0.07 }));
+    const sofa = fabric('#6f7780');
+    couch.add(box(sofa, 2.8, 0.3, 0.95, [0, 0.27, 0], { r: 0.1 }));
+    couch.add(box(sofa, 2.6, 0.62, 0.22, [0, 0.72, -0.37], { r: 0.2 }));
+    for (const s of [-1, 1]) couch.add(box(sofa, 0.2, 0.62, 0.95, [s * 1.3, 0.38, 0], { r: 0.15 }));
+    for (const s of [-1, 1]) couch.add(box(sofa, 1.2, 0.16, 0.75, [s * 0.6, 0.5, 0.06], { r: 0.15 }));
+    for (const s of [-1, 1]) couch.add(box(fabric('#b9a98f'), 0.45, 0.4, 0.14, [s * 0.85, 0.75, -0.22], { r: 0.3, rot: [-0.2, 0, s * 0.1] }));
+    for (const a of [-1.3, 1.3]) for (const b of [-0.4, 0.4]) couch.add(rod('#3a2a20', 0.025, 0.12, [a, 0.06, b]));
     down.add(couch);
-    down.add(mesh(new THREE.CircleGeometry(1.5, 40), texMat(T.rug()), { rot: [-Math.PI / 2, 0, 0], pos: [4.2, 0.01, -4.1], scale: [1.3, 1, 1], shadow: false }));
+    down.add(mesh(new THREE.PlaneGeometry(3.6, 2.6), texMat(T.rug(), { roughness: 1 }), { rot: [-Math.PI / 2, 0, 0], pos: [4.2, 0.01, -4.1], shadow: false }));
     const ct = new THREE.Group();
     ct.position.set(4.2, 0, -4.2);
-    ct.add(box('#d39565', 1.5, 0.08, 0.85, [0, 0.44, 0], { r: 0.04 }));
-    for (const a of [-0.65, 0.65]) for (const b of [-0.34, 0.34]) ct.add(rod('#b5764a', 0.04, 0.42, [a, 0.21, b]));
+    ct.add(box(wood('#6b4630'), 1.5, 0.06, 0.85, [0, 0.44, 0], { r: 0.04 }));
+    for (const a of [-0.65, 0.65]) for (const b of [-0.34, 0.34]) ct.add(box(wood('#6b4630'), 0.06, 0.42, 0.06, [a, 0.21, b]));
     down.add(ct);
     // an armchair by the bay window
     const arm = new THREE.Group();
     arm.position.set(1.2, 0, -1.4);
     arm.rotation.y = Math.PI / 2;
-    arm.add(box('#e0a458', 1.0, 0.45, 0.9, [0, 0.25, 0], { r: 0.12 }));
-    arm.add(box('#e9b46a', 1.0, 0.7, 0.25, [0, 0.7, -0.33], { r: 0.12 }));
+    const leather = mat('#7a4a2c', { roughness: 0.45 });
+    arm.add(box(leather, 0.9, 0.3, 0.85, [0, 0.3, 0], { r: 0.15 }));
+    arm.add(box(leather, 0.9, 0.6, 0.18, [0, 0.72, -0.34], { r: 0.2 }));
+    for (const s of [-1, 1]) arm.add(box(leather, 0.14, 0.5, 0.85, [s * 0.45, 0.4, 0], { r: 0.15 }));
+    for (const a of [-0.38, 0.38]) for (const b of [-0.35, 0.35]) arm.add(rod('#3a2a20', 0.025, 0.15, [a, 0.075, b]));
     down.add(arm);
     // floor lamp and plant
-    down.add(rod('#333', 0.03, 1.6, [7.6, 0.8, -6.6]));
-    down.add(mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.36, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#fff2c8', emissive: '#ffcf70', emissiveIntensity: 0.8, side: THREE.DoubleSide }), { pos: [7.6, 1.7, -6.6] }));
+    down.add(rod('#2b2723', 0.015, 1.6, [7.6, 0.8, -6.6], { mat: { metalness: 0.7, roughness: 0.35 } }));
+    down.add(rod('#2b2723', 0.16, 0.03, [7.6, 0.015, -6.6], { mat: { metalness: 0.7, roughness: 0.35 } }));
+    down.add(mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.36, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#f4ead6', emissive: '#ffcf8a', emissiveIntensity: 0.5, roughness: 0.9, side: THREE.DoubleSide }), { pos: [7.6, 1.7, -6.6] }));
     down.add(rod('#c96f4a', 0.22, 0.4, [0.7, 0.2, -6.6]));
     for (let i = 0; i < 6; i++) {
       down.add(ball('#4f9a4a', [0.12, 0.35, 0.06], [0.7 + Math.cos(i) * 0.12, 0.65, -6.6 + Math.sin(i) * 0.12], { rot: [Math.sin(i) * 0.5, i, Math.cos(i) * 0.5], lo: true }));
@@ -267,34 +290,34 @@ export function buildHouse() {
     // the front door, with a little arched window
     const fd = new THREE.Group();
     fd.position.set(0.12, 0, 3.1);
-    fd.add(box('#8a3b2a', 0.1, 2.3, 1.25, [0, 1.15, 0], { r: 0.04 }));
+    fd.add(box(mat('#4f2620', { roughness: 0.45 }), 0.1, 2.3, 1.25, [0, 1.15, 0], { r: 0.04 }));
     fd.add(mesh(new THREE.CircleGeometry(0.28, 20, 0, Math.PI), skyMat(), { pos: [0.06, 1.75, 0], rot: [0, Math.PI / 2, 0], shadow: false }));
-    fd.add(ball('#ffd23f', 0.07, [0.1, 1.1, -0.45], { mat: { metalness: 0.6, roughness: 0.3 } }));
+    fd.add(ball('#c9a24a', 0.06, [0.1, 1.1, -0.45], { mat: { metalness: 0.6, roughness: 0.3 } }));
     down.add(fd);
-    down.add(box('#8a6a4a', 0.8, 0.03, 1.3, [0.6, 0.015, 3.1], { r: 0.015, shadow: false }));
+    down.add(box(fabric('#5d5448'), 0.8, 0.02, 1.3, [0.6, 0.015, 3.1], { r: 0.015, shadow: false }));
   }
 
   // -- Dining room: the table, a sideboard, and glass doors out to the deck --
   {
     const table = new THREE.Group();
     table.position.set(12.8, 0, -3.2);
-    table.add(box('#9c6a42', 2.8, 0.1, 1.3, [0, 0.78, 0], { r: 0.04 }));
-    for (const a of [-1.2, 1.2]) for (const b of [-0.5, 0.5]) table.add(rod('#7a5236', 0.05, 0.76, [a, 0.38, b]));
+    table.add(box(wood('#5e3d28'), 2.8, 0.06, 1.3, [0, 0.76, 0], { r: 0.03 }));
+    for (const a of [-1.25, 1.25]) for (const b of [-0.55, 0.55]) table.add(box(wood('#5e3d28'), 0.08, 0.74, 0.08, [a, 0.37, b]));
     down.add(table);
     for (const [x, z, ry] of [[11.9, -4.3, 0], [13.7, -4.3, 0], [11.9, -2.1, Math.PI], [13.7, -2.1, Math.PI], [10.9, -3.2, Math.PI / 2], [14.7, -3.2, -Math.PI / 2]]) {
       const ch = new THREE.Group();
       ch.position.set(x, 0, z);
       ch.rotation.y = ry;
-      ch.add(box('#c98d55', 0.5, 0.08, 0.5, [0, 0.48, 0], { r: 0.03 }));
-      ch.add(box('#c98d55', 0.5, 0.6, 0.08, [0, 0.8, -0.22], { r: 0.03 }));
-      for (const a of [-0.18, 0.18]) for (const b of [-0.18, 0.18]) ch.add(rod('#7a5236', 0.03, 0.46, [a, 0.23, b]));
+      ch.add(box(fabric('#a79c8a'), 0.46, 0.07, 0.46, [0, 0.47, 0], { r: 0.06 }));
+      ch.add(box(wood('#5e3d28'), 0.46, 0.5, 0.04, [0, 0.76, -0.21], { r: 0.03 }));
+      for (const a of [-0.19, 0.19]) for (const b of [-0.19, 0.19]) ch.add(box(wood('#5e3d28'), 0.04, 0.45, 0.04, [a, 0.22, b]));
       down.add(ch);
     }
-    down.add(box('#7a5236', 2.2, 0.9, 0.5, [12.8, 0.45, -6.8], { r: 0.05 }));
-    down.add(ball('#f2f2f2', [0.18, 0.25, 0.18], [12.3, 1.12, -6.8]));
-    for (let i = 0; i < 5; i++) down.add(ball(['#e85d5d', '#ffd23f', '#ff8fb1'][i % 3], 0.08, [12.3 + Math.cos(i * 1.3) * 0.1, 1.42 + (i % 2) * 0.06, -6.8 + Math.sin(i * 1.3) * 0.1], { lo: true }));
+    down.add(box(wood('#4e3324'), 2.2, 0.85, 0.48, [12.8, 0.45, -6.8], { r: 0.03 }));
+    down.add(ball(mat('#e9e6df', { roughness: 0.25 }), [0.12, 0.2, 0.12], [12.3, 1.12, -6.8]));
+    for (let i = 0; i < 5; i++) down.add(ball(['#c9584a', '#e0b54a', '#e7a0a8'][i % 3], 0.08, [12.3 + Math.cos(i * 1.3) * 0.1, 1.42 + (i % 2) * 0.06, -6.8 + Math.sin(i * 1.3) * 0.1], { lo: true }));
     // glass doors to the deck
-    const fr = mat('#fdf6e8');
+    const fr = mat('#f1ece3', { roughness: 0.5 });
     for (const z of [-3.62, -2.08]) {
       down.add(box(fr, 0.08, 2.3, 1.5, [MAIN_W - 0.05, 1.15, z], { r: 0.02 }));
       down.add(mesh(new THREE.PlaneGeometry(1.2, 1.9), skyMat(), { pos: [MAIN_W - 0.1, 1.2, z], rot: [0, -Math.PI / 2, 0], shadow: false }));
@@ -303,26 +326,31 @@ export function buildHouse() {
 
   // -- Kitchen: counters along the back, the fridge in its nook, a table in the addition --
   {
-    down.add(box('#7fd3e8', 4.8, 0.9, 0.8, [14.0, 0.45, 1.75], { r: 0.05 }));
-    down.add(box('#fdf6e8', 4.9, 0.08, 0.9, [14.0, 0.92, 1.77], { r: 0.03 }));
+    const cab = mat('#e9e6de', { roughness: 0.55 }), top = wood('#a87a4c');
+    down.add(box(cab, 4.8, 0.88, 0.62, [14.0, 0.46, 1.65], { r: 0.02 }));
+    down.add(box('#2f2c29', 4.8, 0.1, 0.56, [14.0, 0.05, 1.62], { r: 0.01 }));
+    for (let i = 0; i < 8; i++) down.add(box(cab, 0.56, 0.7, 0.03, [11.95 + i * 0.6, 0.5, 1.97], { r: 0.02 }));
+    for (let i = 0; i < 8; i++) down.add(box('#8c8880', 0.1, 0.015, 0.02, [11.95 + i * 0.6, 0.78, 2.0], { r: 0.005, mat: { metalness: 0.8, roughness: 0.3 }, shadow: false }));
+    down.add(box(top, 4.9, 0.05, 0.68, [14.0, 0.92, 1.68], { r: 0.01 }));
     // the stove
-    down.add(box('#e9eef2', 1.0, 0.9, 0.8, [14.9, 0.45, 1.75], { r: 0.04, mat: { metalness: 0.4, roughness: 0.35 } }));
-    for (const [a, b] of [[-0.22, -0.18], [0.22, -0.18], [-0.22, 0.18], [0.22, 0.18]]) down.add(rod('#333', 0.12, 0.02, [14.9 + a, 0.92, 1.75 + b]));
+    down.add(box('#c9ccce', 0.76, 0.92, 0.66, [14.9, 0.46, 1.66], { r: 0.02, mat: { metalness: 0.75, roughness: 0.3 } }));
+    down.add(box('#1d1c1b', 0.7, 0.02, 0.6, [14.9, 0.93, 1.66], { r: 0.005, mat: { roughness: 0.15 }, shadow: false }));
+    for (const [a, b] of [[-0.22, -0.18], [0.22, -0.18], [-0.22, 0.18], [0.22, 0.18]]) down.add(rod('#3a3836', 0.09, 0.02, [14.9 + a * 0.8, 0.945, 1.66 + b], { mat: { metalness: 0.5, roughness: 0.5 } }));
     // the sink counter at the front
-    down.add(box('#7fd3e8', 3.3, 0.9, 0.7, [14.75, 0.45, 6.75], { r: 0.05 }));
-    down.add(box('#fdf6e8', 3.4, 0.08, 0.8, [14.75, 0.92, 6.75], { r: 0.03 }));
+    down.add(box(cab, 3.3, 0.88, 0.62, [14.75, 0.46, 6.8], { r: 0.02 }));
+    down.add(box(top, 3.4, 0.05, 0.7, [14.75, 0.92, 6.78], { r: 0.01 }));
     down.add(box('#c9ced6', 1.2, 0.05, 0.5, [14.75, 0.95, 6.7], { r: 0.03, mat: { metalness: 0.7, roughness: 0.25 }, shadow: false }));
     down.add(rod('#c9ced6', 0.03, 0.35, [14.75, 1.12, 7.0], { mat: { metalness: 0.7, roughness: 0.25 } }));
 
     const fr = new THREE.Group();
     fr.position.set(9.05, 0, SPOTS.fridge.z);
     fr.rotation.y = Math.PI / 2;
-    fr.add(box('#fbfbf8', 1.05, 2.3, 0.8, [0, 1.15, 0], { r: 0.1 }));
-    fr.add(box('#dcdcd8', 1.0, 0.03, 0.02, [0, 1.45, 0.41], { r: 0.01, shadow: false }));
+    fr.add(box(mat('#c6cacd', { metalness: 0.7, roughness: 0.32 }), 1.0, 2.2, 0.76, [0, 1.1, 0], { r: 0.06 }));
+    fr.add(box('#77797c', 0.98, 0.012, 0.02, [0, 1.45, 0.41], { r: 0.01, shadow: false }));
     fr.add(box('#9aa3ad', 0.06, 0.45, 0.06, [0.38, 1.8, 0.44], { r: 0.03 }));
     fr.add(box('#9aa3ad', 0.06, 0.6, 0.06, [0.38, 0.95, 0.44], { r: 0.03 }));
-    for (const [c, x, y] of [['#e85d5d', -0.2, 1.9], ['#3d7fd9', 0.05, 1.7], ['#ffd23f', -0.25, 1.1]]) {
-      fr.add(box(c, 0.2, 0.2, 0.03, [x, y, 0.41], { r: 0.02, shadow: false }));
+    for (const [c, x, y] of [['#c9584a', -0.2, 1.9], ['#4a6f9a', 0.05, 1.7], ['#e0b54a', -0.25, 1.1]]) {
+      fr.add(box(c, 0.12, 0.12, 0.015, [x, y, 0.41], { r: 0.02, shadow: false }));
     }
     spots.fridge = spotGroup('fridge', fr);
     down.add(spots.fridge);
@@ -330,35 +358,35 @@ export function buildHouse() {
     const fz = new THREE.Group();
     fz.position.set(SPOTS.freezer.x + 0.2, 0, SPOTS.freezer.z);
     fz.rotation.y = -Math.PI / 2;
-    fz.add(box('#e9f4fb', 1.1, 0.9, 0.85, [0, 0.45, 0], { r: 0.08 }));
-    fz.add(box('#bfe3f5', 1.14, 0.12, 0.89, [0, 0.9, 0], { r: 0.05 }));
-    fz.add(mesh(new THREE.PlaneGeometry(0.6, 0.24), texMat(T.label('ICE', { bg: '#e9f4fb', fg: '#3d7fd9' })), { pos: [0, 0.55, 0.43], shadow: false }));
+    fz.add(box(mat('#efeeea', { roughness: 0.4 }), 1.1, 0.9, 0.8, [0, 0.45, 0], { r: 0.06 }));
+    fz.add(box(mat('#dcdbd6', { roughness: 0.4 }), 1.12, 0.06, 0.82, [0, 0.9, 0], { r: 0.05 }));
+    fz.add(mesh(new THREE.PlaneGeometry(0.6, 0.24), texMat(T.label('ICE', { bg: '#efeeea', fg: '#4a6f9a' })), { pos: [0, 0.55, 0.43], shadow: false }));
     spots.freezer = spotGroup('freezer', fz);
     down.add(spots.freezer);
 
     const table = new THREE.Group();
     table.position.set(19.1, 0, 3.6);
-    table.add(rod('#d39565', 0.75, 0.08, [0, 0.78, 0]));
-    table.add(rod('#b5764a', 0.08, 0.76, [0, 0.38, 0]));
-    table.add(rod('#b5764a', 0.35, 0.04, [0, 0.02, 0]));
+    table.add(mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.05, 40), wood('#b08458'), { pos: [0, 0.76, 0] }));
+    table.add(rod('#2d2a27', 0.05, 0.74, [0, 0.37, 0]));
+    table.add(rod('#2d2a27', 0.3, 0.03, [0, 0.015, 0]));
     down.add(table);
     for (const s of [-1, 1]) {
       const ch = new THREE.Group();
       ch.position.set(19.1, 0, 3.6 + s * 1.15);
-      ch.add(box('#e85d5d', 0.5, 0.08, 0.5, [0, 0.48, 0], { r: 0.03 }));
-      ch.add(box('#e85d5d', 0.5, 0.6, 0.08, [0, 0.8, s * 0.22], { r: 0.03 }));
-      for (const a of [-0.18, 0.18]) for (const b of [-0.18, 0.18]) ch.add(rod('#b5764a', 0.03, 0.46, [a, 0.23, b]));
+      ch.add(box(wood('#b08458'), 0.44, 0.04, 0.44, [0, 0.46, 0], { r: 0.03 }));
+      ch.add(box(wood('#b08458'), 0.44, 0.4, 0.03, [0, 0.72, s * 0.2], { r: 0.03 }));
+      for (const a of [-0.18, 0.18]) for (const b of [-0.18, 0.18]) ch.add(rod('#2d2a27', 0.015, 0.45, [a, 0.225, b]));
       down.add(ch);
     }
     sideWindow(down, HOUSE_W, 3.6, 1.8, 1.4, 1.2, -1);
     // the back door of the addition
-    down.add(box('#fdf6e8', 1.3, 2.3, 0.08, [18.8, 1.15, 0.85], { r: 0.03 }));
+    down.add(box(paintMat, 1.3, 2.3, 0.08, [18.8, 1.15, 0.85], { r: 0.03 }));
     down.add(mesh(new THREE.PlaneGeometry(0.8, 0.9), skyMat(), { pos: [18.8, 1.6, 0.9], shadow: false }));
 
     const toaster = new THREE.Group();
     toaster.position.set(SPOTS.toaster.x, 0.96, SPOTS.toaster.z);
     toaster.add(box('#c9ced6', 0.55, 0.36, 0.34, [0, 0.18, 0], { r: 0.1, mat: { metalness: 0.6, roughness: 0.3 } }));
-    for (const s of [-1, 1]) toaster.add(box('#333', 0.2, 0.02, 0.06, [s * 0.12, 0.365, 0], { r: 0.01, shadow: false }));
+    for (const s of [-1, 1]) toaster.add(box('#222', 0.2, 0.02, 0.06, [s * 0.12, 0.365, 0], { r: 0.01, shadow: false }));
     const lever = box('#333', 0.06, 0.06, 0.06, [0.3, 0.26, 0], { r: 0.02 });
     toaster.add(lever);
     const glow = mesh(new THREE.BoxGeometry(0.42, 0.02, 0.05), new THREE.MeshBasicMaterial({ color: '#ff6a2a' }), { pos: [0, 0.37, 0], shadow: false });
@@ -378,8 +406,8 @@ export function buildHouse() {
     const zc = (STAIRS.z0 + STAIRS.z1) / 2;
     for (let i = 0; i < n; i++) {
       const h = ((i + 1) * FLOOR_H) / n;
-      down.add(box('#c98d55', run + 0.01, h, depth, [STAIRS.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 }));
-      down.add(box('#8a5a34', run + 0.02, 0.05, depth + 0.02, [STAIRS.x0 + run * (i + 0.5), h, zc], { r: 0.01, shadow: false }));
+      down.add(box(paintMat, run + 0.01, h, depth, [STAIRS.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 }));
+      down.add(box(pbr(surf.oak('#b3875a'), { repeat: [0.3, 1] }), run + 0.04, 0.04, depth + 0.02, [STAIRS.x0 + run * (i + 0.5), h, zc], { r: 0.01, shadow: false }));
     }
     // banister along the room side of the stairs
     const len = Math.hypot(STAIRS.x1 - STAIRS.x0, FLOOR_H);
@@ -392,13 +420,13 @@ export function buildHouse() {
       const h = ((i + 1) * FLOOR_H) / n;
       down.add(rod('#fdf6e8', 0.025, 0.85, [x, h + 0.42, STAIRS.z0 - 0.05]));
     }
-    down.add(rod('#b5764a', 0.07, 1.0, [STAIRS.x0 - 0.05, 0.5, STAIRS.z0 - 0.05]));
+    down.add(box(wood('#5e3d28'), 0.09, 1.0, 0.09, [STAIRS.x0 - 0.05, 0.5, STAIRS.z0 - 0.05]));
     // the basement steps, going down into the dark
     down.add(box('#3a2c22', 11.5 - STAIRS.x1 - 0.1, 0.02, 2.2, [(11.5 + STAIRS.x1) / 2, 0.012, 5.95], { r: 0.01, shadow: false }));
-    down.add(box('#c95b7a', 1.6, 0.03, 1.4, [4.4, 0.015, 5.95], { r: 0.015, shadow: false }));
+    down.add(box(fabric('#7a4a3e'), 1.6, 0.015, 1.0, [4.4, 0.01, 5.95], { r: 0.015, shadow: false }));
     // coat hooks on the closet
-    for (let i = 0; i < 3; i++) down.add(rod('#c98d55', 0.03, 0.2, [2.95, 1.7, 5.4 + i * 0.5], { rot: [0, 0, Math.PI / 2] }));
-    down.add(box('#e85d5d', 0.12, 0.7, 0.4, [3.02, 1.3, 5.4], { r: 0.1 }));
+    for (let i = 0; i < 3; i++) down.add(rod('#8c8880', 0.015, 0.15, [2.95, 1.7, 5.4 + i * 0.5], { rot: [0, 0, Math.PI / 2], mat: { metalness: 0.8, roughness: 0.3 } }));
+    down.add(box(fabric('#9c3b32'), 0.12, 0.75, 0.42, [3.02, 1.28, 5.4], { r: 0.15 }));
   }
 
   // == Upstairs ================================================================
@@ -407,44 +435,45 @@ export function buildHouse() {
     const bed = new THREE.Group();
     bed.position.set(16.35, 0, 2.6);
     bed.rotation.y = Math.PI / 2;
-    for (const sx of [-1.05, 1.05]) for (const sz of [-0.55, 0.55]) bed.add(box('#c98d55', 0.14, 2.6, 0.14, [sx, 1.3, sz], { r: 0.04 }));
-    for (const [y, blanket] of [[0.45, '#e85d5d'], [1.65, '#3d7fd9']]) {
-      bed.add(box('#c98d55', 2.3, 0.14, 1.2, [0, y - 0.05, 0], { r: 0.04 }));
-      bed.add(box('#fdfdf6', 2.1, 0.16, 1.05, [0, y + 0.08, 0], { r: 0.07 }));
-      bed.add(box(blanket, 1.5, 0.08, 1.1, [-0.3, y + 0.17, 0], { r: 0.04 }));
-      bed.add(box('#ffffff', 0.45, 0.14, 0.7, [0.78, y + 0.22, 0], { r: 0.07 }));
+    const pine = wood('#b8936a');
+    for (const sx of [-1.05, 1.05]) for (const sz of [-0.55, 0.55]) bed.add(box(pine, 0.1, 2.6, 0.1, [sx, 1.3, sz], { r: 0.04 }));
+    for (const [y, blanket] of [[0.45, '#9c4a3a'], [1.65, '#3f5670']]) {
+      bed.add(box(pine, 2.2, 0.12, 1.15, [0, y - 0.05, 0], { r: 0.04 }));
+      bed.add(box(fabric('#ebe7df'), 2.1, 0.16, 1.05, [0, y + 0.08, 0], { r: 0.07 }));
+      bed.add(box(fabric(blanket), 1.5, 0.06, 1.1, [-0.3, y + 0.17, 0], { r: 0.1 }));
+      bed.add(box(fabric('#f1eee8'), 0.42, 0.12, 0.66, [0.78, y + 0.22, 0], { r: 0.25 }));
     }
-    bed.add(box('#c98d55', 2.3, 0.14, 0.1, [0, 2.0, -0.55], { r: 0.04 }));
-    for (let i = 0; i < 4; i++) bed.add(box('#c98d55', 0.5, 0.06, 0.08, [-0.85, 0.5 + i * 0.35, -0.62], { r: 0.02 }));
+    bed.add(box(pine, 2.2, 0.1, 0.06, [0, 2.0, -0.55], { r: 0.04 }));
+    for (let i = 0; i < 4; i++) bed.add(box(pine, 0.5, 0.05, 0.06, [-0.85, 0.5 + i * 0.35, -0.62], { r: 0.02 }));
     up.add(bed);
 
     const dresser = new THREE.Group();
     dresser.position.set(SPOTS.dresser.x, 0, 1.25);
-    dresser.add(box('#b5764a', 1.5, 1.15, 0.7, [0, 0.6, 0], { r: 0.06 }));
+    dresser.add(box(wood('#7a5638'), 1.5, 1.1, 0.6, [0, 0.6, 0], { r: 0.03 }));
     for (let i = 0; i < 3; i++) {
-      dresser.add(box('#d39565', 1.32, 0.3, 0.06, [0, 0.27 + i * 0.35, 0.36], { r: 0.04 }));
-      dresser.add(ball('#ffd23f', 0.05, [0, 0.27 + i * 0.35, 0.41], { mat: { metalness: 0.5, roughness: 0.3 } }));
+      dresser.add(box(wood('#86603f'), 1.38, 0.3, 0.03, [0, 0.27 + i * 0.35, 0.36], { r: 0.04 }));
+      dresser.add(ball('#c9a24a', 0.03, [0, 0.27 + i * 0.35, 0.33], { mat: { metalness: 0.8, roughness: 0.3 } }));
     }
-    dresser.add(box('#3d7fd9', 0.3, 0.4, 0.3, [-0.45, 1.38, 0], { r: 0.12 }));
-    dresser.add(ball('#ffd23f', 0.13, [0.45, 1.32, 0], { mat: { emissive: '#ffb800', emissiveIntensity: 0.3 } }));
+    dresser.add(box('#4a6f9a', 0.24, 0.32, 0.18, [-0.45, 1.31, 0], { r: 0.1 }));
+    dresser.add(ball('#f0e2b8', 0.11, [0.45, 1.27, 0], { mat: { emissive: '#ffcf80', emissiveIntensity: 0.4 } }));
     spots.dresser = spotGroup('dresser', dresser);
     up.add(spots.dresser);
 
     const pile = new THREE.Group();
     pile.position.set(SPOTS.laundry.x, 0, SPOTS.laundry.z);
-    const cloth = ['#3d7fd9', '#e85d5d', '#6cc070', '#ffffff', '#ffd23f', '#c78ad9', '#f27b2c', '#7fd3e8'];
+    const cloth = ['#4a6f9a', '#a8483c', '#6f8f5a', '#ebe7df', '#d6b24c', '#7d6a8f', '#c8692f', '#8fb3bf'];
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4, rr = 0.15 + (i % 5) * 0.12;
-      pile.add(ball(cloth[i % cloth.length], [0.32, 0.13, 0.24], [Math.cos(a) * rr, 0.1 + (i / 16) * 0.55 * (1 - rr), Math.sin(a) * rr * 0.6], { rot: [0, a, 0.2 * Math.sin(i)], lo: true }));
+      pile.add(ball(fabric(cloth[i % cloth.length]), [0.32, 0.13, 0.24], [Math.cos(a) * rr, 0.1 + (i / 16) * 0.55 * (1 - rr), Math.sin(a) * rr * 0.6], { rot: [0, a, 0.2 * Math.sin(i)], lo: true }));
     }
     spots.laundry = spotGroup('laundry', pile);
     parts.laundryPieces = [...pile.children];
     up.add(spots.laundry);
-    up.add(mesh(new THREE.CircleGeometry(1.1, 32), texMat(T.rug()), { rot: [-Math.PI / 2, 0, 0], pos: [14.2, 0.01, 4.6], shadow: false }));
+    up.add(mesh(new THREE.PlaneGeometry(2.4, 1.7), texMat(T.rug('#5d6f7d', '#d9cdb4'), { roughness: 1 }), { rot: [-Math.PI / 2, 0, 0], pos: [14.2, 0.01, 4.6], shadow: false }));
     sideWindow(up, MAIN_W, 5.3, 1.8, 1.2, 1.2, -1);
     // a little desk by the front
-    up.add(box('#d39565', 1.4, 0.08, 0.7, [13.0, 0.75, 6.5], { r: 0.03 }));
-    for (const a of [-0.6, 0.6]) up.add(box('#b5764a', 0.06, 0.74, 0.6, [13.0 + a, 0.37, 6.5], { r: 0.02 }));
+    up.add(box(wood('#b8936a'), 1.4, 0.04, 0.65, [13.0, 0.74, 6.5], { r: 0.03 }));
+    for (const a of [-0.6, 0.6]) up.add(box(wood('#b8936a'), 0.04, 0.72, 0.6, [13.0 + a, 0.37, 6.5], { r: 0.02 }));
   }
 
   // -- Upstairs hall: the stairwell, a clock, and Jinu's door --
@@ -452,13 +481,13 @@ export function buildHouse() {
     const [h0, h1, hz0] = STAIRS.hole;
     up.add(box('#fdf6e8', h1 - h0, 0.08, 0.08, [(h0 + h1) / 2, 0.9, hz0], { r: 0.03 }));
     for (let x = h0 + 0.3; x < h1; x += 0.45) up.add(rod('#fdf6e8', 0.025, 0.9, [x, 0.45, hz0]));
-    up.add(rod('#b5764a', 0.07, 1.0, [h1, 0.5, hz0]));
-    up.add(rod('#b5764a', 0.07, 1.0, [h0, 0.5, hz0]));
-    up.add(box('#c95b7a', 1.0, 0.03, 1.6, [7.2, 0.015, 3.6], { r: 0.015, shadow: false }));
+    up.add(box(wood('#5e3d28'), 0.09, 1.0, 0.09, [h1, 0.5, hz0]));
+    up.add(box(wood('#5e3d28'), 0.09, 1.0, 0.09, [h0, 0.5, hz0]));
+    up.add(box(fabric('#7a4a3e'), 1.0, 0.015, 1.6, [7.2, 0.01, 3.6], { r: 0.015, shadow: false }));
 
     // the clock on the hall closet
     up.add(mesh(new THREE.CircleGeometry(0.36, 32), texMat(T.clockFace()), { pos: [8.8, 1.85, 1.84], shadow: false }));
-    up.add(mesh(new THREE.TorusGeometry(0.37, 0.05, 8, 32), mat('#3d7fd9'), { pos: [8.8, 1.85, 1.84] }));
+    up.add(mesh(new THREE.TorusGeometry(0.37, 0.03, 8, 32), mat('#2b2723', { metalness: 0.6, roughness: 0.35 }), { pos: [8.8, 1.85, 1.84] }));
 
     // Jinu's door, on the wall between the hall and the bathroom
     const dx = SPOTS.door.x;
@@ -469,11 +498,12 @@ export function buildHouse() {
     hinge.position.set(dx + 0.06, 0, d0 + 0.08);
     hinge.rotation.y = -Math.PI / 2;
     const panel = new THREE.Group();
-    panel.add(box('#b5764a', 1.32, 2.3, 0.09, [0.66, 1.16, 0], { r: 0.03 }));
-    panel.add(box('#c98d55', 0.95, 0.8, 0.05, [0.66, 1.65, -0.05], { r: 0.03 }));
-    panel.add(box('#c98d55', 0.95, 0.8, 0.05, [0.66, 0.65, -0.05], { r: 0.03 }));
-    panel.add(ball('#ffd23f', 0.07, [1.15, 1.1, -0.09], { mat: { metalness: 0.6, roughness: 0.3 } }));
-    panel.add(mesh(new THREE.PlaneGeometry(0.6, 0.22), texMat(T.label('BATH', { bg: '#7fd3e8', fg: '#1b3d5c' })), { pos: [0.66, 2.0, -0.08], rot: [0, Math.PI, 0], shadow: false }));
+    const doorPaint = mat('#ece6dc', { roughness: 0.45 });
+    panel.add(box(doorPaint, 1.32, 2.3, 0.05, [0.66, 1.16, 0], { r: 0.02 }));
+    panel.add(box(doorPaint, 0.95, 0.8, 0.03, [0.66, 1.65, -0.05], { r: 0.03 }));
+    panel.add(box(doorPaint, 0.95, 0.8, 0.03, [0.66, 0.65, -0.05], { r: 0.03 }));
+    panel.add(ball('#c9a24a', 0.06, [1.15, 1.1, -0.09], { mat: { metalness: 0.6, roughness: 0.3 } }));
+    panel.add(mesh(new THREE.PlaneGeometry(0.42, 0.16), texMat(T.label('BATH', { bg: '#e9e2d4', fg: '#3f5670' })), { pos: [0.66, 2.0, -0.08], rot: [0, Math.PI, 0], shadow: false }));
     // a light strip under the door: someone is in there!
     panel.add(mesh(new THREE.PlaneGeometry(1.1, 0.04), new THREE.MeshBasicMaterial({ color: '#ffe9a8' }), { pos: [0.66, 0.03, -0.06], rot: [0, Math.PI, 0], shadow: false }));
     hinge.add(panel);
@@ -488,29 +518,29 @@ export function buildHouse() {
   {
     const tub = new THREE.Group();
     tub.position.set(4.4, 0, 3.15);
-    tub.add(box('#ffffff', 2.4, 0.7, 1.1, [0, 0.35, 0], { r: 0.2 }));
-    tub.add(box('#bfe9f5', 2.1, 0.05, 0.85, [0, 0.62, 0], { r: 0.02, shadow: false }));
+    tub.add(box(porcelain, 2.4, 0.6, 1.1, [0, 0.3, 0], { r: 0.25 }));
+    tub.add(box(mat('#bcd3d6', { roughness: 0.05, transparent: true, opacity: 0.8 }), 2.1, 0.03, 0.85, [0, 0.55, 0], { r: 0.02, shadow: false }));
     tub.add(rod('#c9ced6', 0.04, 0.3, [-1.0, 0.85, -0.3], { mat: { metalness: 0.6, roughness: 0.3 } }));
-    for (let i = 0; i < 5; i++) tub.add(ball('#ffffff', 0.12 + (i % 2) * 0.05, [-0.6 + i * 0.3, 0.68, (i % 3) * 0.15 - 0.15], { lo: true, shadow: false }));
+    for (let i = 0; i < 5; i++) tub.add(ball('#ffffff', 0.12 + (i % 2) * 0.05, [-0.6 + i * 0.3, 0.6, (i % 3) * 0.15 - 0.15], { lo: true, shadow: false }));
     tub.add(ball('#ffd23f', [0.12, 0.1, 0.1], [0.5, 0.72, 0.1]));
     up.add(tub);
     const sink = new THREE.Group();
     sink.position.set(3.25, 0, 5.6);
     sink.rotation.y = Math.PI / 2;
-    sink.add(box('#fdf6e8', 0.9, 0.85, 0.6, [0, 0.43, 0], { r: 0.06 }));
-    sink.add(box('#ffffff', 0.7, 0.08, 0.5, [0, 0.88, 0.02], { r: 0.04 }));
-    sink.add(box('#c9ced6', 0.6, 0.8, 0.05, [0, 1.75, -0.22], { r: 0.03, mat: { metalness: 0.8, roughness: 0.1 } }));
+    sink.add(box(wood('#6e5542'), 0.9, 0.82, 0.55, [0, 0.42, 0], { r: 0.03 }));
+    sink.add(box(porcelain, 0.92, 0.05, 0.58, [0, 0.855, 0.0], { r: 0.03 }));
+    sink.add(box(mat('#dfe6e8', { metalness: 1, roughness: 0.03 }), 0.6, 0.8, 0.02, [0, 1.6, -0.27], { r: 0.01 }));
     sink.add(rod('#3d7fd9', 0.03, 0.18, [0.25, 1.0, 0.05]));
     sink.add(rod('#6cc070', 0.03, 0.18, [0.32, 1.0, 0.05]));
     up.add(sink);
     const loo = new THREE.Group();
     loo.position.set(5.4, 0, 6.6);
     loo.rotation.y = Math.PI;
-    loo.add(rod('#ffffff', 0.25, 0.42, [0, 0.21, 0.15]));
-    loo.add(box('#ffffff', 0.55, 0.6, 0.25, [0, 0.6, -0.15], { r: 0.06 }));
-    loo.add(rod('#ffffff', 0.27, 0.05, [0, 0.44, 0.15]));
+    loo.add(rod(porcelain, 0.25, 0.42, [0, 0.21, 0.15]));
+    loo.add(box(porcelain, 0.55, 0.6, 0.25, [0, 0.6, -0.15], { r: 0.06 }));
+    loo.add(rod(porcelain, 0.27, 0.05, [0, 0.44, 0.15]));
     up.add(loo);
-    up.add(box('#7fd3e8', 1.4, 0.03, 0.9, [4.4, 0.015, 4.8], { r: 0.015, shadow: false }));
+    up.add(box(fabric('#9fb0b3'), 1.2, 0.015, 0.7, [4.4, 0.01, 4.8], { r: 0.015, shadow: false }));
   }
 
   // -- The big bathroom, Mom and Dad's room, the guest room --
@@ -518,42 +548,42 @@ export function buildHouse() {
     const loo = new THREE.Group();
     loo.position.set(0.45, 0, 4.4);
     loo.rotation.y = Math.PI / 2;
-    loo.add(rod('#ffffff', 0.25, 0.42, [0, 0.21, 0.15]));
-    loo.add(box('#ffffff', 0.55, 0.6, 0.25, [0, 0.6, -0.15], { r: 0.06 }));
+    loo.add(rod(porcelain, 0.25, 0.42, [0, 0.21, 0.15]));
+    loo.add(box(porcelain, 0.55, 0.6, 0.25, [0, 0.6, -0.15], { r: 0.06 }));
     up.add(loo);
-    up.add(box('#fdf6e8', 0.6, 0.85, 0.9, [0.45, 0.43, 3.2], { r: 0.06 }));
-    up.add(box('#d8eef3', 2.4, 0.08, 1.6, [1.4, 0.05, 6.3], { r: 0.03 }));
-    up.add(box('#e6f4ff', 0.05, 2.0, 1.6, [2.6, 1.0, 6.3], { r: 0.01, mat: { transparent: true, opacity: 0.35 }, shadow: false }));
+    up.add(box(wood('#6e5542'), 0.55, 0.82, 0.9, [0.45, 0.42, 3.2], { r: 0.03 }));
+    up.add(box(porcelain, 2.4, 0.08, 1.6, [1.4, 0.05, 6.3], { r: 0.03 }));
+    up.add(box(glass, 0.02, 2.0, 1.6, [2.6, 1.0, 6.3], { r: 0.01, shadow: false }));
     sideWindow(up, 0, 4.6, 1.9, 0.9, 0.8, 1);
 
     const big = new THREE.Group();
     big.position.set(4.0, 0, -5.6);
-    big.add(box('#c98d55', 2.6, 1.1, 0.14, [0, 0.55, -1.25], { r: 0.05 }));
-    big.add(box('#c98d55', 2.5, 0.3, 2.4, [0, 0.2, 0], { r: 0.05 }));
-    big.add(box('#fdfdf6', 2.4, 0.22, 2.3, [0, 0.45, 0], { r: 0.09 }));
-    big.add(box('#7aa0d9', 2.45, 0.1, 1.5, [0, 0.58, 0.4], { r: 0.05 }));
-    for (const s of [-1, 1]) big.add(box('#ffffff', 0.9, 0.16, 0.5, [s * 0.6, 0.62, -0.85], { r: 0.08 }));
-    for (const s of [-1, 1]) big.add(box('#b5764a', 0.6, 0.6, 0.5, [s * 1.7, 0.3, -1.0], { r: 0.05 }));
+    big.add(box(fabric('#8c8478'), 2.6, 1.1, 0.12, [0, 0.55, -1.25], { r: 0.1 }));
+    big.add(box(fabric('#8c8478'), 2.5, 0.3, 2.4, [0, 0.2, 0], { r: 0.05 }));
+    big.add(box(fabric('#efebe4'), 2.4, 0.22, 2.3, [0, 0.45, 0], { r: 0.2 }));
+    big.add(box(fabric('#7f8c96'), 2.46, 0.08, 1.5, [0, 0.58, 0.4], { r: 0.15 }));
+    for (const s of [-1, 1]) big.add(box(fabric('#f1eee8'), 0.9, 0.16, 0.5, [s * 0.6, 0.62, -0.85], { r: 0.3 }));
+    for (const s of [-1, 1]) big.add(box(wood('#5e3d28'), 0.6, 0.6, 0.5, [s * 1.7, 0.3, -1.0], { r: 0.03 }));
     up.add(big);
-    up.add(mesh(new THREE.CircleGeometry(1.3, 32), texMat(T.rug()), { rot: [-Math.PI / 2, 0, 0], pos: [4.0, 0.01, -2.9], shadow: false }));
+    up.add(mesh(new THREE.PlaneGeometry(3.0, 2.0), texMat(T.rug('#8a7a66', '#e2d8c4'), { roughness: 1 }), { rot: [-Math.PI / 2, 0, 0], pos: [4.0, 0.01, -2.9], shadow: false }));
     sideWindow(up, 0, -3.0, 1.8, 1.3, 1.3, 1);
     sideWindow(up, 0, -0.2, 1.8, 1.0, 1.2, 1);
 
     const guest = new THREE.Group();
     guest.position.set(14.6, 0, -5.4);
-    guest.add(box('#e0a458', 2.0, 0.9, 0.14, [0, 0.45, -1.15], { r: 0.05 }));
-    guest.add(box('#fdfdf6', 1.9, 0.4, 2.2, [0, 0.25, 0], { r: 0.08 }));
-    guest.add(box('#e6a0b8', 1.95, 0.1, 1.4, [0, 0.47, 0.35], { r: 0.05 }));
-    guest.add(box('#ffffff', 0.9, 0.16, 0.45, [0, 0.52, -0.75], { r: 0.08 }));
+    guest.add(box(wood('#86603f'), 2.0, 0.9, 0.08, [0, 0.45, -1.15], { r: 0.03 }));
+    guest.add(box(fabric('#efebe4'), 1.9, 0.4, 2.2, [0, 0.25, 0], { r: 0.15 }));
+    guest.add(box(fabric('#b89a88'), 1.96, 0.08, 1.4, [0, 0.47, 0.35], { r: 0.15 }));
+    guest.add(box(fabric('#f1eee8'), 0.9, 0.16, 0.45, [0, 0.52, -0.75], { r: 0.3 }));
     up.add(guest);
-    up.add(box('#b5764a', 1.3, 1.0, 0.55, [10.0, 0.5, -6.8], { r: 0.05 }));
+    up.add(box(wood('#7a5638'), 1.3, 1.0, 0.5, [10.0, 0.5, -6.8], { r: 0.03 }));
     sideWindow(up, MAIN_W, -3.4, 1.8, 1.3, 1.3, -1);
   }
 
   // -- the roof over the kitchen addition (part of the upstairs, so it hides with it) --
   {
     const w = HOUSE_W - MAIN_W + 0.4, d = FRONT_Z - 0.8 + 0.4;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), mat('#5b5f6b', { roughness: 0.9 }));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), mat('#4d4f55', { roughness: 0.85 }));
     roof.rotation.y = Math.PI / 4;
     roof.scale.set(w, 1.1, d);
     roof.position.set((MAIN_W + HOUSE_W) / 2, 0.55 - (FLOOR_H - WALL_H), (FRONT_Z + 0.8) / 2);
