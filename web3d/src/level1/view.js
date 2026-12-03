@@ -40,7 +40,7 @@ export class Level1View {
 
     this.minu = makeKid({ shirt: '#3f6aa0', pants: '#3a4150', hair: '#1f1712', shoes: '#b8362f' });
     this.root.add(this.minu);
-    this.jinu = makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', scale: 0.86 });
+    this.jinu = makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', style: 'jinu', scale: 0.86 });
     this.root.add(this.jinu);
 
     this.guideStar = makeGuideStar();
