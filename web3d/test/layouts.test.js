@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, walkable, DEMANDS, PACK, SPOTS, START_ITEMS, itemPlaces } from '../src/level1/logic.js';
+import { Level1, walkable, DEMANDS, PACK, SPOTS, START_ITEMS, ROOMS, FURNITURE, roomAt, itemPlaces } from '../src/level1/logic.js';
 import { layoutForDay, LAYOUTS } from '../src/level1/layouts.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
@@ -76,4 +76,53 @@ test('Bob\'s hints say where things are this morning', () => {
   lv.active = [];
   lv.delivered = DEMANDS.map((_, i) => i);
   assert.match(lv.makeHint(), new RegExp(slot[5]));
+});
+
+test('shuffled mornings swap rooms: downstairs, upstairs, or both', () => {
+  const seen = new Set();
+  for (const day of [2, 5, 8, 11]) { const r = layoutForDay(day).rooms; seen.add(`${r.down}${r.up}`); }
+  assert.ok(seen.has('truetrue') && seen.has('truefalse') && seen.has('falsetrue'));
+  assert.deepEqual(layoutForDay(0).rooms, { down: false, up: false });
+  assert.deepEqual(layoutForDay(1).rooms, { down: false, up: false });
+});
+
+test('with the rooms swapped, the couch is in the old dining room and every morning can be won', () => {
+  for (const rooms of [{ down: true, up: true }, { down: true }, { up: true }]) {
+    for (const shuffle of [0, 3, 9]) {
+      const lv = new Level1({ shuffle, rooms });
+      if (rooms.down) {
+        assert.equal(ROOMS[roomAt(12, -5, 0)].name, 'Living room');
+        assert.equal(ROOMS[roomAt(4, -3, 0)].name, 'Dining room');
+        const couch = FURNITURE.find((f) => f.name === 'couch');
+        assert.ok(couch.r[0] > 8.5, 'the couch moved');
+      }
+      if (rooms.up) assert.equal(ROOMS[roomAt(14, -3, 1)].name, 'Our bedroom');
+      playMorning(lv);
+    }
+  }
+  const lv = new Level1();
+  assert.equal(ROOMS[roomAt(4, -3, 0)].name, 'Living room', 'a plain morning puts the rooms back');
+  assert.equal(SPOTS.dresser.z, 1.3);
+});
+
+test('with the rooms swapped, each floor is still one connected space', () => {
+  new Level1({ rooms: { down: true, up: true } });
+  const step = 0.1;
+  for (const floor of [0, 1]) {
+    const key = (i, j) => `${i},${j}`;
+    const cells = [];
+    for (let x = -1; x < 22; x += step) for (let z = -8; z < 8; z += step) if (walkable(x, z, floor)) cells.push([Math.round(x / step), Math.round(z / step)]);
+    const set = new Set(cells.map(([i, j]) => key(i, j)));
+    const seen = new Set([key(...cells[0])]);
+    const q = [cells[0]];
+    while (q.length) {
+      const [i, j] = q.pop();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = key(i + a, j + b);
+        if (set.has(k) && !seen.has(k)) { seen.add(k); q.push([i + a, j + b]); }
+      }
+    }
+    assert.equal(seen.size, set.size, `floor ${floor}: ${set.size - seen.size} places can't be walked to`);
+  }
+  new Level1();
 });

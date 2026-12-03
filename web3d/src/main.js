@@ -49,7 +49,7 @@ async function start() {
   try { day = Number(localStorage.getItem('odyssey-day')) || 0; } catch { /* fine */ }
   if (params.has('day')) day = Number(params.get('day')) || 0;
   const pickLayout = () => layoutForDay(day, params.get('layout'));
-  const DAY_NOTES = { A: 'The house is just as you left it.', mirrored: 'The house is flipped, like in a mirror!', shuffled: 'Things have moved around. Look carefully!' };
+  const DAY_NOTES = { A: 'The house is just as you left it.', mirrored: 'The house is flipped, like in a mirror!', shuffled: 'Rooms and things have moved around. Look carefully!' };
   function showDay(layout) {
     $('daynote').hidden = layout.day === 0 && layout.kind === 'A';
     $('daynote').textContent = `Morning ${layout.day + 1}. ${DAY_NOTES[layout.kind]}`;
