@@ -131,7 +131,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 /* action buttons, bottom right */
 #pad {
   position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(18px + var(--safe-b));
-  width: 190px; height: 170px;
+  width: 230px; height: 170px;
 }
 .btn {
   position: absolute; border: 0; border-radius: 50%; font-weight: bold; color: #fff;
@@ -148,6 +148,8 @@ button { font: inherit; cursor: pointer; color: inherit; }
 @keyframes pulse { to { transform: scale(1.1); background: #fff07a; } }
 .btn.c { right: 96px; top: -10px; width: 54px; height: 54px; background: #6a6f90; font-size: 18px; }
 .btn.c[disabled] { opacity: 0.35; }
+.btn.d { right: 160px; top: -6px; width: 56px; height: 56px; background: #e0a32a; color: #3a2a10; font-size: 22px; }
+#edge { pointer-events: auto; cursor: pointer; }
 #doing {
   position: absolute; right: 0; bottom: 100%; margin-bottom: 6px; white-space: nowrap;
   background: #fff; color: var(--ink); font-weight: bold; font-size: 14px; padding: 6px 12px;
