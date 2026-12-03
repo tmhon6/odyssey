@@ -43,13 +43,20 @@ shows what to do next.
 
 | Keyboard | |
 |---|---|
-| Arrows / WASD | Walk |
+| WASD | Walk (the left thumb) |
+| Arrow keys | Turn and tilt the view (the right thumb) |
 | Space / Z | A: use |
 | B | Bag |
 | X | Drop |
-| E / F | Turn the view |
+| 1–5 | Cameras: dollhouse, close up, over the shoulder, bird's-eye, movie |
 | R | Reset the view |
+| ? | Show the keys |
 | P / Enter / Esc | Pause |
+
+There is a piano in the living room. Press **A** by it to sit down and play,
+with the middle row of letters (A S D F G H J K L ; ') for the white keys and the
+row above (W E T Y U O P) for the black keys, or by tapping the keys on screen.
+Esc stands up.
 
 ```sh
 cd web3d

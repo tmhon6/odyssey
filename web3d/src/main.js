@@ -106,20 +106,63 @@ async function start() {
   const topView = params.has('top') ? Number(params.get('top')) || 0 : null;
   if (topView !== null) { view.forceUp = topView; camera.far = 400; scene.fog = null; }
   if (params.has('wide')) view.forceUp = 0;
+  // Camera views, picked with the number keys 1 to 5 (like the train game).
+  const CAMERAS = ['dollhouse', 'close', 'shoulder', 'above', 'movie'];
+  const CAMERA_NAMES = { dollhouse: '1  Dollhouse', close: '2  Close up', shoulder: '3  Over the shoulder', above: "4  Bird's-eye", movie: '5  Movie' };
+  let camMode = 'dollhouse';
+  const camSmooth = { pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, fresh: true };
+  let camYaw = 0;                       // which way the camera faces, so the stick walks "away from the camera"
+  const minuAt = new THREE.Vector3(), minuDir = new THREE.Vector3();
+  function setCamera(name) {
+    if (!CAMERAS.includes(name)) return;
+    camMode = name;
+    camSmooth.fresh = true;
+    look.yawGoal = 0; look.pitchGoal = 0;
+    flashLabel(CAMERA_NAMES[name]);
+  }
   function placeCamera(dt) {
     look.yaw += (look.yawGoal - look.yaw) * Math.min(1, dt * 12);
     look.pitch += (look.pitchGoal - look.pitch) * Math.min(1, dt * 12);
-    // Look down a little more on a tall phone screen, so the floor fills it.
-    const elev = Math.atan(camera.aspect < 1 ? 0.8 : 0.5) + look.pitch;
-    dir.set(Math.sin(look.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(look.yaw) * Math.cos(elev));
     const { x, y, z } = view.cameraFocus(dt, viewW);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const dW = viewW / 2 / Math.tan(hfov / 2);
-    const dH = (camera.aspect < 1 ? 4.2 : 3.3) / Math.tan(vfov / 2);
-    const d = Math.max(dW, dH);
-    const target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), z);
-    camera.position.copy(target).addScaledVector(dir, d);
+    let target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), z);
+    if (camMode === 'dollhouse') {
+      // Look down a little more on a tall phone screen, so the floor fills it.
+      const elev = Math.atan(camera.aspect < 1 ? 0.8 : 0.5) + look.pitch;
+      dir.set(Math.sin(look.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(look.yaw) * Math.cos(elev));
+      const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+      const dW = viewW / 2 / Math.tan(hfov / 2);
+      const dH = (camera.aspect < 1 ? 4.2 : 3.3) / Math.tan(vfov / 2);
+      camera.position.copy(target).addScaledVector(dir, Math.max(dW, dH));
+      camYaw = look.yaw;
+    } else {
+      view.minu.getWorldPosition(minuAt);
+      view.minu.getWorldDirection(minuDir);
+      const facing = Math.atan2(minuDir.x, minuDir.z);
+      let yaw = look.yaw, elev = 0.5, d = 7, lift = 1.1;
+      if (camMode === 'shoulder') {
+        // behind Minu, turning (slowly) with the way Minu faces
+        let dy = facing + Math.PI - camSmooth.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        camSmooth.yaw += dy * Math.min(1, dt * (view.lv.minu.moving ? 1.6 : 0.6));
+        yaw = camSmooth.yaw + look.yaw; elev = 0.32; d = 2.7; lift = 1.25;
+      } else if (camMode === 'above') { elev = 1.32; d = 15; lift = 0.5; }
+      else if (camMode === 'movie') { yaw = look.yaw + Math.sin(performance.now() / 9000) * 0.9; elev = 0.42 + Math.sin(performance.now() / 7000) * 0.12; d = 9; }
+      elev += look.pitch;
+      target = minuAt.clone().add(new THREE.Vector3(0, lift, 0));
+      dir.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev));
+      const want = target.clone().addScaledVector(dir, d);
+      if (camSmooth.fresh) { camSmooth.pos.copy(want); camSmooth.at.copy(target); camSmooth.fresh = false; }
+      camSmooth.pos.lerp(want, Math.min(1, dt * 5));
+      camSmooth.at.lerp(target, Math.min(1, dt * 8));
+      camera.position.copy(camSmooth.pos);
+      target = camSmooth.at;
+      camYaw = Math.atan2(camera.position.x - target.x, camera.position.z - target.z);
+    }
+    if (camMode !== 'shoulder') {
+      view.minu.getWorldDirection(minuDir);
+      camSmooth.yaw = Math.atan2(minuDir.x, minuDir.z) + Math.PI;
+    }
     camera.lookAt(target);
     // On a phone held upright the controls take the bottom of the screen, so lift the picture.
     if (camera.aspect < 1) camera.setViewOffset(W, H, 0, H * 0.16, W, H);
@@ -217,6 +260,7 @@ async function start() {
   $('gfx').textContent = `Graphics: ${gpuName}`;
 
   function begin() {
+    if (!coarse) setTimeout(showKeys, 1200);
     goFull();
     audio.unlock();
     audio.music(true);
@@ -328,7 +372,8 @@ async function start() {
     const dx = e.clientX - looking.x, dy = e.clientY - looking.y;
     if (Math.hypot(dx, dy) > 6) looking.moved = true;
     const k = 2.2 / Math.max(320, Math.min(W, H) * 1.6);
-    look.yawGoal = THREE.MathUtils.clamp(looking.yaw - dx * k, -YAW_MAX, YAW_MAX);
+    const yawMax = camMode === 'dollhouse' ? YAW_MAX : Math.PI;
+    look.yawGoal = THREE.MathUtils.clamp(looking.yaw - dx * k, -yawMax, yawMax);
     look.pitchGoal = THREE.MathUtils.clamp(looking.pitch + dy * k * 0.7, PITCH_MIN, PITCH_MAX);
   });
   const endLook = (e) => {
@@ -344,9 +389,87 @@ async function start() {
   lookZone.addEventListener('pointerup', endLook);
   lookZone.addEventListener('pointercancel', endLook);
 
+  // -- the key help strip and camera names (like the train game) -----------------------------------
+  const keyhint = $('keyhint');
+  let keyTimer = 0;
+  function flashLabel(text, secs = 2.5, withKeys = false) {
+    keyhint.querySelector('.label').textContent = text;
+    keyhint.classList.toggle('keys', withKeys);
+    keyhint.classList.add('show');
+    clearTimeout(keyTimer);
+    keyTimer = setTimeout(() => keyhint.classList.remove('show'), secs * 1000);
+  }
+  const KEYS_TEXT = keyhint.querySelector('.keys').textContent;
+  function showKeys() {
+    keyhint.querySelector('.keys').textContent = mode === 'piano'
+      ? 'Play: A S D F G H J K L ; \' (white keys) · W E T Y U O P (black keys) · Esc stand up'
+      : KEYS_TEXT;
+    flashLabel('', 7, true);
+  }
+
+  // -- the piano --------------------------------------------------------------------------------------
+  // White keys on the middle letter row, black keys on the row above, like a real keyboard.
+  const NOTES = [
+    ['a', 60, 'w'], ['w', 61, 'b'], ['s', 62, 'w'], ['e', 63, 'b'], ['d', 64, 'w'], ['f', 65, 'w'], ['t', 66, 'b'],
+    ['g', 67, 'w'], ['y', 68, 'b'], ['h', 69, 'w'], ['u', 70, 'b'], ['j', 71, 'w'], ['k', 72, 'w'], ['o', 73, 'b'],
+    ['l', 74, 'w'], ['p', 75, 'b'], [';', 76, 'w'], ["'", 77, 'w'],
+  ];
+  const keyEls = new Map();
+  {
+    const box = $('pianokeys');
+    let whites = 0;
+    for (const [key, midi, kind] of NOTES) {
+      const el = document.createElement('div');
+      el.className = kind;
+      el.textContent = key.toUpperCase();
+      if (kind === 'b') el.style.left = `calc(${whites} * min(52px, 7.6vw) - min(16px, 2.4vw))`;
+      else whites++;
+      box.appendChild(el);
+      keyEls.set(key, el);
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); playNote(key); });
+    }
+  }
+  function playNote(key) {
+    const n = NOTES.find((q) => q[0] === key);
+    if (!n) return;
+    audio.unlock();
+    audio.piano(440 * Math.pow(2, (n[1] - 69) / 12));
+    const el = keyEls.get(key);
+    el.classList.add('on');
+    setTimeout(() => el.classList.remove('on'), 160);
+  }
+  function enterPiano() {
+    if (mode !== 'play') return;
+    mode = 'piano';
+    view.lv.setSteer(0, 0);
+    // sit on the bench, facing the keys
+    view.lv.place(SPOTS.piano.x - 0.5, SPOTS.piano.z, 0);
+    view.lv.minu.face = Math.PI / 2;
+    $('piano').hidden = false;
+    $('pad').hidden = true;
+    if (!coarse) flashLabel('Play with A S D F G H J K L (and W E T Y U O P)', 4);
+    audio.music(false);
+  }
+  function leavePiano() {
+    if (mode !== 'piano') return;
+    mode = 'play';
+    $('piano').hidden = true;
+    $('pad').hidden = false;
+    audio.music(true);
+  }
+  view.onPiano = enterPiano;
+  $('pianoexit').onclick = leavePiano;
+
   const keys = new Set();
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (mode === 'piano') {
+      if (k === 'escape' || k === 'enter') { leavePiano(); return; }
+      if (k === '?') { showKeys(); return; }
+      if (!e.repeat) playNote(k);
+      e.preventDefault();
+      return;
+    }
     if (e.repeat && !k.startsWith('arrow')) return;
     keys.add(k);
     if (mode === 'title' && (k === 'enter' || k === ' ')) { begin(); return; }
@@ -355,7 +478,10 @@ async function start() {
     if (mode === 'bag' && ['b', 'z', 'j', 'escape', 'enter', ' ', 'x'].includes(k)) { $('bagclose').click(); return; }
     if (mode === 'paused' && ['enter', 'p', 'escape'].includes(k)) { $('resume').click(); return; }
     if (mode !== 'play') return;
-    if ([' ', 'z', 'k'].includes(k)) { audio.unlock(); view.lv.actNearest(); e.preventDefault(); }
+    if (k.startsWith('arrow') || k === ' ') e.preventDefault();
+    if (k === '?' || k === '/' || k === 'h') { showKeys(); return; }
+    if (k >= '1' && k <= '5') { setCamera(CAMERAS[Number(k) - 1]); return; }
+    if ([' ', 'z', 'k', 'e'].includes(k)) { audio.unlock(); view.lv.actNearest(); }
     if (['b', 'j'].includes(k)) $('pack').click();
     if (['x', 'q'].includes(k)) view.lv.drop();
     if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
@@ -367,15 +493,19 @@ async function start() {
 
   function steer(dt) {
     const k = (a, b) => keys.has(a) || keys.has(b);
-    // Keyboard: E and F (or [ and ]) turn the view.
-    const turn = (k('e', '[') ? 1 : 0) - (k('f', ']') ? 1 : 0);
-    if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.2, -YAW_MAX, YAW_MAX);
-    const x = (k('arrowright', 'd') ? 1 : 0) - (k('arrowleft', 'a') ? 1 : 0);
-    const z = (k('arrowdown', 's') ? 1 : 0) - (k('arrowup', 'w') ? 1 : 0);
+    // Keyboard, like the two thumbs on a phone: WASD walks (the left side), the arrow keys turn
+    // and tilt the view (the right side).
+    const turn = (k('arrowleft', '[') ? 1 : 0) - (k('arrowright', ']') ? 1 : 0);
+    const tilt = (k('arrowup', 'arrowup') ? 1 : 0) - (k('arrowdown', 'arrowdown') ? 1 : 0);
+    const yawMax = camMode === 'dollhouse' ? YAW_MAX : Math.PI;
+    if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.4, -yawMax, yawMax);
+    if (tilt) look.pitchGoal = THREE.MathUtils.clamp(look.pitchGoal + tilt * dt * 0.8, PITCH_MIN, PITCH_MAX);
+    const x = (k('d', 'd') ? 1 : 0) - (k('a', 'a') ? 1 : 0);
+    const z = (k('s', 's') ? 1 : 0) - (k('w', 'w') ? 1 : 0);
     const ix = x || z ? x : stickVec.x;
     const iz = x || z ? z : stickVec.z;
     // "Up" on the stick always walks away from the camera, however the view is turned.
-    const c = Math.cos(look.yaw), sn = Math.sin(look.yaw);
+    const c = Math.cos(camYaw), sn = Math.sin(camYaw);
     const sx = ix * c + iz * sn;
     const sz = -ix * sn + iz * c;
     // The rules don't know the house may be drawn flipped, so flip the stick's left and right too.
@@ -391,9 +521,10 @@ async function start() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     t += dt;
-    if (mode === 'play') {
-      steer(dt);
+    if (mode === 'play' || mode === 'piano') {
+      if (mode === 'play') steer(dt);
       view.update(dt, t);
+      if (mode === 'piano' && view.lv.state !== 'play') leavePiano();
       const st = view.lv.state;
       if (st === 'honk') { mode = 'honk'; audio.music(false); setTimeout(() => show('honk'), 600); }
       if (st === 'win') {

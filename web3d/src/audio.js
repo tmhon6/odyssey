@@ -108,3 +108,32 @@ export function music(on) {
     if (ctx.currentTime > next - 2) bar();
   }, 500);
 }
+
+// A piano-like note: a few harmonics that ring and fade, brighter at first, a little detuned.
+export function piano(freq) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime;
+  const out = ctx.createGain();
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(Math.min(9000, freq * 9), t);
+  lp.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 2), t + 1.2);
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.5, t + 0.006);
+  out.gain.exponentialRampToValueAtTime(0.18, t + 0.35);
+  out.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  lp.connect(out).connect(master);
+  [[1, 1], [2, 0.45], [3, 0.22], [4, 0.12], [5, 0.06]].forEach(([h, a], i) => {
+    for (const det of [-1.5, 1.5]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = i === 0 ? 'triangle' : 'sine';
+      o.frequency.value = freq * h;
+      o.detune.value = det + h * 0.6;
+      g.gain.value = a * 0.25;
+      o.connect(g).connect(lp);
+      o.start(t);
+      o.stop(t + 2.5);
+    }
+  });
+}

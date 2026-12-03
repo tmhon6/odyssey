@@ -285,6 +285,28 @@ export function buildHouse() {
     for (let i = 0; i < 6; i++) {
       down.add(ball('#4f9a4a', [0.12, 0.35, 0.06], [0.7 + Math.cos(i) * 0.12, 0.65, -6.6 + Math.sin(i) * 0.12], { rot: [Math.sin(i) * 0.5, i, Math.cos(i) * 0.5], lo: true }));
     }
+    // the upright piano, against the long wall next to the dining room
+    {
+      const pn = new THREE.Group();
+      pn.position.set(8.5 - 0.1, 0, SPOTS.piano.z);
+      pn.rotation.y = -Math.PI / 2;                 // the keys face into the living room (-x)
+      const lacquer = mat('#1b1412', { roughness: 0.18, metalness: 0.05 });
+      pn.add(box(lacquer, 1.52, 1.28, 0.56, [0, 0.64, 0.28], { r: 0.02 }));
+      pn.add(box(lacquer, 1.52, 0.1, 0.32, [0, 0.66, 0.72], { r: 0.01 }));           // the key bed
+      pn.add(box('#f6f2ea', 1.36, 0.03, 0.15, [0, 0.725, 0.78], { r: 0.005, mat: { roughness: 0.3 } }));
+      for (let i = 0; i < 36; i++) {
+        if ([1, 2, 4, 5, 6].includes(i % 7) && i < 35) pn.add(box('#111', 0.022, 0.025, 0.09, [-0.68 + (i + 0.5) * (1.36 / 36) + 0.0, 0.75, 0.75], { r: 0.003, shadow: false }));
+      }
+      pn.add(box(lacquer, 0.08, 0.5, 0.32, [-0.72, 0.5, 0.71], { r: 0.01 }));         // cheek blocks and legs
+      pn.add(box(lacquer, 0.08, 0.5, 0.32, [0.72, 0.5, 0.71], { r: 0.01 }));
+      pn.add(box(lacquer, 0.9, 0.3, 0.02, [0, 1.02, 0.58], { r: 0.005, rot: [-0.2, 0, 0] }));   // music stand
+      pn.add(mesh(new THREE.PlaneGeometry(0.5, 0.26), texMat(T.label('♪ ♫ ♪', { bg: '#f4efe2', fg: '#333', w: 192, h: 96, font: 'bold 48px' })), { pos: [0, 1.04, 0.6], rot: [-0.2, 0, 0], shadow: false, text: true }));
+      for (const s of [-0.3, 0.3]) pn.add(rod('#c9a24a', 0.015, 0.02, [s, 0.06, 0.62], { rot: [Math.PI / 2, 0, 0], mat: { metalness: 0.9, roughness: 0.3 } }));   // pedals
+      pn.add(box(lacquer, 0.85, 0.06, 0.36, [0, 0.48, 1.25], { r: 0.02 }));           // the bench
+      for (const a of [-0.36, 0.36]) for (const b of [1.1, 1.4]) pn.add(box(lacquer, 0.05, 0.46, 0.05, [a, 0.23, b]));
+      spots.piano = spotGroup('piano', pn);
+      down.add(spots.piano);
+    }
     // the bay window on the street side
     sideWindow(down, 0, -3.0, 1.7, 1.8, 1.5, 1);
     // the front door, with a little arched window
