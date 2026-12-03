@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f4a7a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Odyssey 3D</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <div class="top">
+      <div id="bus" class="pill">🚌 5:00</div>
+      <div id="room" class="pill">Hallway</div>
+      <div id="jinu" class="pill">Jinu 0/5</div>
+      <button id="pause" class="round" aria-label="Pause">❚❚</button>
+    </div>
+    <div id="toast" hidden></div>
+    <div id="bubble" hidden></div>
+    <div id="edge" hidden></div>
+    <div id="hint" hidden><span class="bob" aria-hidden="true"></span><span id="hinttext"></span></div>
+    <div class="bottom">
+      <div class="panel">
+        <div><b>Hands:</b> <span id="hands">empty</span></div>
+        <div id="wants"></div>
+        <div id="bag" aria-label="Backpack"></div>
+      </div>
+      <div class="buttons">
+        <button id="drop" class="act" hidden>Put down</button>
+        <button id="pack" class="act big">🎒<span>Backpack</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="card">
+      <div class="kicker">Odyssey · smooth 3D preview</div>
+      <h1>Level 1<br /><small>Telemachus · 7:30 am</small></h1>
+      <p>Jinu is locked in the bathroom! Bring him what he asks for and pack the backpack before the bus comes.</p>
+      <ul class="how">
+        <li><b>Tap the floor</b> to walk.</li>
+        <li><b>Tap a thing</b> to walk over and use it.</li>
+        <li><b>🎒 Backpack</b> packs what you're holding.</li>
+        <li>Follow the <b>floating star</b> if you're stuck.</li>
+      </ul>
+      <button id="play" class="go">Play</button>
+      <p class="small">Keyboard: arrows to walk, Space to use, B for backpack.</p>
+      <p class="small"><a href="../">Play the 8-bit version</a></p>
+      <p class="copy">© 2026 Tae. All rights reserved. Free to play for personal use.</p>
+    </div>
+  </div>
+
+  <div id="paused" class="screen" hidden>
+    <div class="card">
+      <h2>Paused</h2>
+      <button id="resume" class="go">Keep playing</button>
+      <button id="sound" class="plain">Sound: on</button>
+      <button id="restart" class="plain">Start the morning over</button>
+      <p class="small" id="gfx"></p>
+    </div>
+  </div>
+
+  <div id="bag-open" class="screen" hidden>
+    <div class="card">
+      <h2>🎒 Backpack</h2>
+      <ul id="baglist"></ul>
+      <button id="bagclose" class="go">Close</button>
+    </div>
+  </div>
+
+  <div id="honk" class="screen" hidden>
+    <div class="card">
+      <h1>HONK HONK!</h1>
+      <p>The bus had to go. Let's try that morning again!</p>
+      <button id="retry" class="go">Try again</button>
+    </div>
+  </div>
+
+  <div id="win" class="screen" hidden>
+    <div class="card">
+      <div class="kicker">Morning done!</div>
+      <h1>"Ready! Let's go, Minu!"</h1>
+      <p id="winstats"></p>
+      <button id="again" class="go">Play again</button>
+      <p class="small">Levels 12, 17 and 18 come to 3D next. <a href="../">Play them in 8-bit</a>.</p>
+    </div>
+  </div>
+
+  <div id="fail" class="screen" hidden>
+    <div class="card"><h2>Oops</h2><p id="failmsg"></p></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

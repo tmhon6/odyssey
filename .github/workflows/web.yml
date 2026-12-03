@@ -29,6 +29,19 @@ jobs:
         run: python -m pytest tests -q
       - name: Build the web version with pygbag
         run: python -m pygbag --build --title Odyssey --cdn https://pygame-web.github.io/archives/0.9/ .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web3d/package-lock.json
+      - name: Test and build the 3D version
+        working-directory: web3d
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Put the 3D version at /3d/
+        run: cp -r web3d/dist build/web/3d
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

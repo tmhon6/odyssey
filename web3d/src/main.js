@@ -1,0 +1,286 @@
+// Odyssey in smooth 3D. © 2026 Tae. All rights reserved. Free to play for personal use.
+//
+// three.js draws with WebGPU where the phone or browser has it, and falls back
+// to WebGL 2 everywhere else. Add ?webgl to the address to force WebGL 2.
+import * as THREE from 'three/webgpu';
+import { Level1View } from './level1/view.js';
+import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOM_W } from './level1/logic.js';
+import * as audio from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const canvas = $('view');
+
+const EMOJI = { lunchbox: '🍱', homework: '📄', bob: '🐱', yellowy: '⭐', rhino: '🦏' };
+
+async function start() {
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: params.has('webgl') });
+  // If WebGPU stops working (some phones and older drivers), start again with WebGL 2.
+  const fallBack = () => {
+    if (params.has('webgl')) return;
+    params.set('webgl', '1');
+    location.replace(`${location.pathname}?${params}`);
+  };
+  renderer.onDeviceLost = fallBack;
+  await renderer.init();
+  if (renderer.backend.isWebGPUBackend) {
+    renderer.backend.device?.addEventListener?.('uncapturederror', (e) => {
+      console.warn('WebGPU error, switching to WebGL 2:', e.error?.message);
+      fallBack();
+    });
+  }
+  const gpuName = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, params.has('low') ? 1 : 2);
+  renderer.setPixelRatio(pixelRatio);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#9ccbff');
+  scene.fog = new THREE.Fog('#9ccbff', 26, 60);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
+
+  // Soft morning light: sky and ground fill, plus a warm sun with soft shadows.
+  scene.add(new THREE.HemisphereLight('#fff4e0', '#8a6a5a', 1.4));
+  const sun = new THREE.DirectionalLight('#ffe2b0', 2.6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -9; sun.shadow.camera.right = 9;
+  sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -7;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 40;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.radius = 4;
+  scene.add(sun, sun.target);
+  const fill = new THREE.DirectionalLight('#b8d4ff', 0.5);
+  fill.position.set(10, 6, 10);
+  scene.add(fill);
+
+  const view = new Level1View(scene, camera);
+
+  // -- sizing and camera ------------------------------------------------------
+  let W = 1, H = 1, viewW = 10;
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    // Show about one room across on a phone held upright, a bit more on wide screens.
+    viewW = camera.aspect < 1 ? ROOM_W - 0.6 : Math.min(ROOM_W * 1.6, 9 + camera.aspect * 2);
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const dir = new THREE.Vector3();
+  function placeCamera(dt) {
+    // Look down a little more on a tall phone screen, so the floor fills it.
+    dir.set(0, camera.aspect < 1 ? 0.8 : 0.5, 1).normalize();
+    const x = view.cameraFocus(dt, viewW);
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    const dW = viewW / 2 / Math.tan(hfov / 2);
+    const dH = (camera.aspect < 1 ? 4.2 : 3.3) / Math.tan(vfov / 2);
+    const d = Math.max(dW, dH);
+    const target = new THREE.Vector3(x, camera.aspect < 1 ? 1.1 : 1.3, -0.4);
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.lookAt(target);
+    sun.position.set(x - 6, 12, 10);
+    sun.target.position.set(x, 0, -0.5);
+  }
+
+  // -- HUD ----------------------------------------------------------------------
+  const ui = {
+    bus: $('bus'), room: $('room'), jinu: $('jinu'), toast: $('toast'), bubble: $('bubble'),
+    hint: $('hint'), hinttext: $('hinttext'), hands: $('hands'), wants: $('wants'), bag: $('bag'),
+    drop: $('drop'), pack: $('pack'), edge: $('edge'),
+  };
+  ui.bag.innerHTML = PACK.map((p) => `<span data-id="${p}" title="${ITEMS[p]}">${EMOJI[p]}</span>`).join('');
+  const cache = {};
+  const set = (el, key, val, prop = 'textContent') => {
+    if (cache[key] !== val) { cache[key] = val; el[prop] = val; }
+  };
+
+  function updateHud() {
+    const lv = view.lv;
+    const secs = Math.ceil(lv.clock);
+    set(ui.bus, 'bus', `🚌 ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
+    ui.bus.classList.toggle('warn', secs <= 30 && lv.state === 'play');
+    set(ui.room, 'room', view.roomName);
+    set(ui.jinu, 'jinu', `Jinu ${lv.delivered.length}/5`);
+    set(ui.hands, 'hands', lv.minu.holding ? ITEMS[lv.minu.holding] : 'empty');
+    const wants = lv.active.map((i) => DEMAND_SHORT[DEMANDS[i][0]]).join(', ');
+    set(ui.wants, 'wants', `Jinu wants: ${wants || 'nothing right now'}`);
+    for (const s of ui.bag.children) s.classList.toggle('in', lv.packed.includes(s.dataset.id));
+    ui.drop.hidden = !lv.minu.holding;
+    ui.pack.classList.toggle('pulse', PACK.includes(lv.minu.holding));
+
+    ui.toast.hidden = !(lv.msgT > 0 && lv.msg);
+    if (!ui.toast.hidden) set(ui.toast, 'toast', lv.msg);
+    ui.hint.hidden = !(lv.hintT > 0 && lv.hint);
+    if (!ui.hint.hidden) set(ui.hinttext, 'hint', `Bob: ${lv.hint}`);
+
+    // Jinu's voice, from behind the bathroom door.
+    const talking = lv.jinuT > 0 && lv.state !== 'win';
+    const p = talking ? view.screenOf(12, 3.0, -2.9, W, H) : null;
+    if (p && p.on) {
+      ui.bubble.hidden = false;
+      set(ui.bubble, 'bubble', `<b>Jinu:</b> ${lv.jinuSay}`, 'innerHTML');
+      ui.bubble.style.left = `${Math.max(90, Math.min(W - 90, p.x))}px`;
+      ui.bubble.style.top = `${Math.max(110, p.y)}px`;
+    } else {
+      ui.bubble.hidden = true;
+    }
+
+    // When the next thing to do is in another room, point the way.
+    const tg = view.guideTarget;
+    const gp = tg && !tg.pack ? view.screenOf(tg.x, 1, tg.z, W, H) : null;
+    if (gp && !gp.on && lv.state === 'play') {
+      const right = gp.x > W / 2;
+      ui.edge.hidden = false;
+      ui.edge.className = right ? 'right' : 'left';
+      const roomName = ['Bedroom', 'Hallway', 'Kitchen', 'Living room'][Math.floor(tg.x / ROOM_W)];
+      set(ui.edge, 'edge', right ? `${roomName} ▶` : `◀ ${roomName}`);
+    } else {
+      ui.edge.hidden = true;
+    }
+  }
+
+  // -- screens ----------------------------------------------------------------------
+  let mode = 'title';    // title, play, paused, bag, honk, win
+  const screens = ['title', 'paused', 'bag-open', 'honk', 'win'];
+  function show(id) {
+    for (const s of screens) $(s).hidden = s !== id;
+    $('hud').hidden = id === 'title';
+  }
+  show('title');
+  $('gfx').textContent = `Graphics: ${gpuName}`;
+
+  function begin() {
+    audio.unlock();
+    audio.music(true);
+    mode = 'play';
+    show(null);
+  }
+  $('play').onclick = begin;
+  $('pause').onclick = () => { if (mode === 'play') { mode = 'paused'; show('paused'); audio.music(false); } };
+  $('resume').onclick = () => { mode = 'play'; show(null); audio.music(true); };
+  $('restart').onclick = () => { view.reset(); mode = 'play'; show(null); audio.music(true); };
+  $('sound').onclick = () => {
+    audio.setMuted(!audio.isMuted());
+    $('sound').textContent = `Sound: ${audio.isMuted() ? 'off' : 'on'}`;
+  };
+  $('retry').onclick = () => { view.lv.retry(); mode = 'play'; show(null); audio.music(true); };
+  $('again').onclick = () => { view.reset(); mode = 'play'; show(null); audio.music(true); };
+  $('bagclose').onclick = () => { mode = 'play'; show(null); };
+  $('drop').onclick = () => { if (mode === 'play') view.lv.drop(); };
+  $('pack').onclick = () => {
+    if (mode !== 'play') return;
+    if (view.lv.pack() === 'open') openBag();
+  };
+  function openBag() {
+    const lv = view.lv;
+    $('baglist').innerHTML = PACK.map((p) => {
+      const ok = lv.packed.includes(p);
+      return `<li>${EMOJI[p]} ${ITEMS[p]}<span class="st ${ok ? 'yes' : 'no'}">${ok ? 'packed' : 'missing'}</span></li>`;
+    }).join('');
+    audio.play('blip');
+    mode = 'bag';
+    show('bag-open');
+  }
+
+  // -- taps and keys ------------------------------------------------------------------
+  let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || mode !== 'play') return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    down = null;
+    if (moved > 20) return;
+    view.tap((e.clientX / W) * 2 - 1, -(e.clientY / H) * 2 + 1);
+  });
+
+  const keys = new Set();
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (e.repeat && !k.startsWith('arrow')) return;
+    keys.add(k);
+    if (mode === 'title' && (k === 'enter' || k === ' ')) { begin(); return; }
+    if (mode === 'honk' && (k === 'enter' || k === ' ' || k === 'x')) { $('retry').click(); return; }
+    if (mode === 'win' && (k === 'enter' || k === ' ')) { $('again').click(); return; }
+    if (mode === 'bag' && ['b', 'z', 'j', 'escape', 'enter', ' ', 'x'].includes(k)) { $('bagclose').click(); return; }
+    if (mode === 'paused' && ['enter', 'p', 'escape'].includes(k)) { $('resume').click(); return; }
+    if (mode !== 'play') return;
+    if ([' ', 'x', 'k'].includes(k)) { audio.unlock(); view.lv.actNearest(); e.preventDefault(); }
+    if (['b', 'z', 'j'].includes(k)) $('pack').click();
+    if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') $('pause').click(); });
+
+  function steer() {
+    const k = (a, b) => keys.has(a) || keys.has(b);
+    const x = (k('arrowright', 'd') ? 1 : 0) - (k('arrowleft', 'a') ? 1 : 0);
+    const z = (k('arrowdown', 's') ? 1 : 0) - (k('arrowup', 'w') ? 1 : 0);
+    if (x !== view.lv.steer.x || z !== view.lv.steer.z) view.lv.setSteer(x, z);
+  }
+
+  // -- the loop ------------------------------------------------------------------------
+  let last = performance.now();
+  let t = 0;
+  let slow = 0, frames = 0, checkT = 0, gpuErrors = 0;
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    t += dt;
+    if (mode === 'play') {
+      steer();
+      view.update(dt, t);
+      const st = view.lv.state;
+      if (st === 'honk') { mode = 'honk'; audio.music(false); setTimeout(() => show('honk'), 600); }
+      if (st === 'win') {
+        mode = 'win';
+        audio.music(false);
+        const m = view.lv.memory();
+        $('winstats').textContent = `You made the bus with ${Math.floor(m.l1_time_left / 60)}:${String(m.l1_time_left % 60).padStart(2, '0')} to spare` +
+          (m.l1_attempts > 1 ? ` (try ${m.l1_attempts}).` : '!');
+        try { sessionStorage.setItem('odyssey-memory', JSON.stringify(m)); } catch { /* fine */ }
+      }
+    } else if (mode === 'win') {
+      view.update(dt, t);
+      if (view.winT > 3.2 && $('win').hidden) show('win');
+    } else if (mode === 'title') {
+      view.update(0, t);
+    }
+    placeCamera(dt);
+    updateHud();
+    try {
+      renderer.render(scene, camera);
+    } catch (err) {
+      console.error(err);
+      if (renderer.backend.isWebGPUBackend && ++gpuErrors > 2) fallBack();
+    }
+
+    // If the phone struggles, draw fewer pixels.
+    frames++; checkT += dt;
+    if (dt > 0.024) slow++;
+    if (checkT > 3) {
+      if (slow / frames > 0.4 && pixelRatio > 1) {
+        pixelRatio = Math.max(1, pixelRatio - 0.25);
+        renderer.setPixelRatio(pixelRatio);
+        resize();
+      }
+      slow = frames = checkT = 0;
+    }
+  });
+  window.__odyssey = { view, renderer, gpuName, begin };
+}
+
+start().catch((err) => {
+  console.error(err);
+  $('title').hidden = true;
+  $('fail').hidden = false;
+  $('failmsg').textContent = `This browser could not start the 3D view (${err.message}). Try updating it, or play the 8-bit version.`;
+});
