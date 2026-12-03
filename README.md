@@ -7,7 +7,37 @@ classic kind of game.
 **Play it:** https://tmhon6.github.io/odyssey/ (works best on a phone; tap
 "Ready to start!" once to begin).
 
+**Smooth 3D preview (Level 1):** https://tmhon6.github.io/odyssey/3d/
+
 © 2026 Tae. All rights reserved. Free to play for personal use.
+
+## Smooth 3D version (in progress)
+
+The game is moving from 8-bit to smooth 3D, drawn with
+[three.js](https://threejs.org/) (MIT license). It uses WebGPU where the
+browser has it and falls back to WebGL 2 everywhere else, so it runs on
+phones. Everything (the house, Minu, Jinu, the stuffed animals, the sounds and
+the music) is made in code, with no model or image files.
+
+Level 1 is the first level in 3D. Tap the floor to walk, tap a thing to walk
+over and use it, and tap the backpack to pack what you're holding. A floating
+star shows what to do next. Levels 12, 17 and 18 still play in the 8-bit
+version for now.
+
+```sh
+cd web3d
+npm install
+npm run dev        # play at the address it prints; open it on a phone on the same Wi-Fi
+npm test           # check the Level 1 rules
+npm run build      # makes web3d/dist
+```
+
+Add `?webgl` to the address to force WebGL 2, or `?low` to draw fewer pixels.
+
+- `web3d/src/main.js`: starts three.js, the camera, lights, taps and keys, and the on-screen panels.
+- `web3d/src/level1/logic.js`: Level 1's rules, with no drawing, so they can be tested.
+- `web3d/src/level1/house.js`, `view.js`: the 3D house and how Level 1 is drawn.
+- `web3d/src/models.js`, `textures.js`, `audio.js`: characters and things, painted textures, sounds.
 
 ## What's in this first build
 
