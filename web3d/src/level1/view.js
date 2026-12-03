@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
+import { decorate } from './decor.js';
 import { layoutForDay } from './layouts.js';
 import { makeKid, animateKid, makeItem, makeGuideStar, makeRhino, ball } from '../models.js';
 import * as audio from '../audio.js';
@@ -25,6 +26,8 @@ export class Level1View {
     scene.add(this.root);
     const { house, spots, parts } = buildHouse();
     this.root.add(house);
+    this.decor = decorate(parts.storeys, parts.basement);        // curtains, paintings, lamps (looks only)
+    this.root.add(this.decor.group);
     this.spots = spots;
     this.parts = parts;
     this.outdoors = buildOutdoors();
@@ -135,6 +138,7 @@ export class Level1View {
     // the garden hide, and the earth around the basement shows instead.
     const vf = this.forceUp ?? (lv.state === 'win' || y > FLOOR_H * 0.5 ? 1 : y < -FLOOR_H * 0.5 ? -1 : 0);
     this.parts.storeys[1].visible = vf === 1;
+    this.decor.update(vf, this.minu.position);
     this.parts.storeys[0].visible = vf >= 0;
     this.parts.foundation.visible = vf >= 0;
     this.parts.basement.visible = vf === -1;

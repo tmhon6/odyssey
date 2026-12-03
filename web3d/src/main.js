@@ -33,7 +33,7 @@ async function start() {
   }
   const gpuName = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -55,6 +55,7 @@ async function start() {
     $('daynote').textContent = `Morning ${layout.day + 1}. ${DAY_NOTES[layout.kind]}`;
   }
   const view = new Level1View(scene, camera, pickLayout());
+  if (params.has('shots')) window.__odyssey = { view };   // for screenshot tools
   showDay(view.layout);
 
   // -- picture quality: phones start on Medium, computers on High; slow frames step down --------
@@ -79,6 +80,7 @@ async function start() {
     lights.setShadowSize(quality.shadow);
     view.beams.setDust(quality.motes > 0);
     view.outdoors.setLeaves(quality.leaves);
+    view.decor.setLamps(quality.lamps);
     pixelRatio = Math.min(window.devicePixelRatio || 1, quality.ratio);
     renderer.setPixelRatio(pixelRatio);
     $('quality').textContent = `Picture: ${quality.label}`;

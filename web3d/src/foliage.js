@@ -6,6 +6,7 @@
 import * as THREE from 'three/webgpu';
 import * as T from './textures.js';
 import { pbr } from './models.js';
+import { uv, vec3, mix, pow, sin, time, positionLocal, positionWorld } from 'three/tsl';
 
 function rng(seed) {
   let s = (seed * 2654435761) >>> 0;
@@ -246,38 +247,92 @@ export function setLeafAmount(meshes, f) {
   for (const m of meshes) m.geometry.setDrawRange(0, Math.max(12, Math.round(m.userData.cards * f)) * 12);
 }
 
-// Grass tufts: crossed cards of blades, scattered where the lawn shows.
+// Grass: clumps of real blades (thin curved strips, not pictures), each clump a little different,
+// swaying in the breeze. Darker and cooler at the roots, warm and bright at the sunlit tips, and a
+// little light comes through a blade when the sun is behind it. Scattered where the lawn shows.
+// The clumps are scattered nearest-first in each area, so showing fewer (setGrassAmount) thins
+// them evenly. Idea from golden-line's grass (MIT, © StarKnightt); the code here is our own.
+function clumpGeometry(seed) {
+  const r = rng(seed);
+  const pos = [], uv = [], idx = [];
+  const BLADES = 7, SEG = 3;
+  for (let b = 0; b < BLADES; b++) {
+    const a = r() * Math.PI * 2, d = r() * 0.09;
+    const bx = Math.cos(a) * d, bz = Math.sin(a) * d;
+    const h = 0.08 + r() * 0.1, w = 0.01 + r() * 0.007;
+    const face = r() * Math.PI, lean = 0.25 + r() * 0.5, la = r() * Math.PI * 2;
+    const fx = Math.cos(face), fz = Math.sin(face);
+    const base = pos.length / 3;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG, bend = lean * t * t * h;
+      const cx = bx + Math.cos(la) * bend, cz = bz + Math.sin(la) * bend, y = h * t * (1 - 0.15 * t * lean);
+      const ww = w * (1 - t * 0.92);
+      pos.push(cx - fx * ww, y, cz - fz * ww, cx + fx * ww, y, cz + fz * ww);
+      uv.push(0, t, 1, t);
+    }
+    for (let i = 0; i < SEG; i++) {
+      const q = base + i * 2;
+      idx.push(q, q + 1, q + 3, q, q + 3, q + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  // Light the blades as if they stood up out of the ground: normals mostly up, a little outward.
+  const nor = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    const l = Math.hypot(pos[i], pos[i + 2]) || 1;
+    nor.push((pos[i] / l) * 0.35, 1, (pos[i + 2] / l) * 0.35);
+  }
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.normalizeNormals();
+  return g;
+}
+
 export function grassTufts(areas, count, seed = 5, y = 0) {
   const r = rng(seed);
-  const tex = T.grassBlades();
-  const material = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 0.95, color: '#ffffff' });
-  const geo = new THREE.BufferGeometry();
-  const pos = [], uv = [], nor = [], idx = [];
-  for (let k = 0; k < 2; k++) {
-    const a = k * Math.PI / 2, cx = Math.cos(a) * 0.16, cz = Math.sin(a) * 0.16, b = pos.length / 3;
-    pos.push(-cx, 0, -cz, cx, 0, cz, cx, 0.2, cz, -cx, 0.2, -cz);
-    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
-    nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b + 2, b + 1, b, b + 3, b + 2, b);   // both sides, both lit from above
-  }
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
+  const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+  const t = uv().y;
+  const root = vec3(0.03, 0.055, 0.018), tip = vec3(0.16, 0.25, 0.06);
+  material.colorNode = mix(root, tip, pow(t, 0.8));   // (each clump's own tint is multiplied in by three.js)
+  // the breeze: a slow wave across the lawn, bending only the upper blade
+  const wp = positionWorld;
+  const wave = sin(time.mul(1.3).add(wp.x.mul(0.45)).add(wp.z.mul(0.3))).mul(0.6)
+    .add(sin(time.mul(2.7).add(wp.x.mul(1.7)).sub(wp.z.mul(1.1))).mul(0.25));
+  const bend = t.mul(t).mul(wave).mul(0.035);
+  material.positionNode = positionLocal.add(vec3(bend, 0, bend.mul(0.5)));
+  // light through the blade toward a low sun behind it
+  material.emissiveNode = vec3(0.05, 0.06, 0.012).mul(t.mul(t));
+  const geo = clumpGeometry(seed);
   const m = new THREE.InstancedMesh(geo, material, count);
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
   const dummy = new THREE.Object3D();
-  const total = areas.reduce((t, q) => t + (q[1] - q[0]) * (q[3] - q[2]), 0);
+  const total = areas.reduce((acc, q) => acc + (q[1] - q[0]) * (q[3] - q[2]), 0);
   const col = new THREE.Color();
   for (let i = 0; i < count; i++) {
     let pick = r() * total, q = areas[0];
     for (const a of areas) { const ar = (a[1] - a[0]) * (a[3] - a[2]); if (pick < ar) { q = a; break; } pick -= ar; }
     dummy.position.set(q[0] + r() * (q[1] - q[0]), y, q[2] + r() * (q[3] - q[2]));
-    dummy.rotation.set(0, r() * Math.PI, 0);
-    dummy.scale.setScalar(0.7 + r() * 0.8);
+    dummy.rotation.set(0, r() * Math.PI * 2, 0);
+    const s = 0.8 + r() * 0.9;
+    dummy.scale.set(s, s * (0.8 + r() * 0.5), s);
     dummy.updateMatrix();
     m.setMatrixAt(i, dummy.matrix);
-    m.setColorAt(i, col.setHSL(0.19 + r() * 0.04, 0.28, 0.62 + r() * 0.12));
+    // most clumps green; some dry and straw-coloured, some deep
+    const k = r();
+    if (k < 0.08) col.setRGB(1.3, 1.05, 0.7);
+    else if (k < 0.3) col.setRGB(0.75, 0.85, 0.75);
+    else col.setRGB(0.9 + r() * 0.25, 0.95 + r() * 0.2, 0.85 + r() * 0.2);
+    m.setColorAt(i, col);
   }
   m.receiveShadow = true;
+  m.castShadow = false;
+  m.userData.full = count;
   return m;
+}
+
+// Show part of the grass (1 = all of it).
+export function setGrassAmount(m, f) {
+  m.count = Math.max(1, Math.round(m.userData.full * f));
 }
