@@ -33,7 +33,7 @@ async function start() {
   }
   const gpuName = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 

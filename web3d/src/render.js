@@ -177,7 +177,7 @@ export function createSky(scene, renderer) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const target = pmrem.fromScene(envScene, 0, 0.1, 50, { size: 128 });
     scene.environment = target.texture;
-    scene.environmentIntensity = 0.42;
+    scene.environmentIntensity = 0.62;
   } catch (err) {
     console.warn('No sky light:', err.message);
   }
@@ -185,8 +185,9 @@ export function createSky(scene, renderer) {
 }
 
 export function createLights(scene) {
-  // Soft light from the sky (cool) and back up from the floor (warm): kept low, so the shade is shade.
-  const hemi = new THREE.HemisphereLight('#c4d2ec', '#7a5a3c', 0.32);
+  // Soft light from the sky (cool) and back up from the floor (warm): enough that kids can see into
+  // every corner, while the sun still makes clear shadows.
+  const hemi = new THREE.HemisphereLight('#d2dcef', '#8a6a48', 0.62);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(ATMOS.sun, 7.0);
   sun.castShadow = true;
@@ -199,7 +200,7 @@ export function createLights(scene) {
   sun.shadow.camera.layers.enable(LAYER_SHADOW_ONLY);
   scene.add(sun, sun.target);
   // A faint warm light from where we stand, so faces are never lost in the dark.
-  const fill = new THREE.DirectionalLight('#ffe6cc', 0.22);
+  const fill = new THREE.DirectionalLight('#ffe6cc', 0.45);
   scene.add(fill, fill.target);
   return {
     sun, hemi, fill,
@@ -243,16 +244,16 @@ export function createPipeline(renderer, scene, camera, samples, aoScale = 0) {
     const lit = color.add(glow).rgb;
     // contrast around middle grey, in linear light
     const mid = float(0.18);
-    const c = pow(max(lit.div(mid), 0), vec3(1.1)).mul(mid).toVar();
+    const c = pow(max(lit.div(mid), 0), vec3(1.04)).mul(mid).toVar();
     // split toning: shadows lean blue-teal, highlights lean warm
     const l = luminance(c);
-    const shadowTint = vec3(0.93, 0.98, 1.08), highTint = vec3(1.06, 1.0, 0.9);
+    const shadowTint = vec3(0.97, 0.99, 1.04), highTint = vec3(1.05, 1.0, 0.92);
     const k = smoothstep(0.02, 0.6, l);
     c.assign(c.mul(mix(shadowTint, highTint, k)));
     // a touch more colour in the middle tones
     c.assign(mix(vec3(luminance(c)), c, 1.12));
     const r = length(screenUV.sub(0.5)).mul(1.3);
-    return max(c.mul(float(1).sub(pow(r, 2.4).mul(0.42))), 0);
+    return max(c.mul(float(1).sub(pow(r, 2.4).mul(0.22))), 0);
   });
   pipeline.outputNode = vec4(grade(), float(1));
   return { pipeline, render: () => pipeline.render(), dispose: () => pipeline.dispose?.() };
