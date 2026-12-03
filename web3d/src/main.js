@@ -38,7 +38,8 @@ async function start() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 140);
+  // A fairly wide lens close in, so near things loom and far things shrink: the rooms feel deep.
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 140);
   // A golden morning: the sky (which also lights the rooms a little), a low warm sun behind the house.
   const skyDome = createSky(scene, renderer);
   const lights = createLights(scene);
@@ -75,7 +76,7 @@ async function start() {
     post?.dispose();
     post = null;
     if (quality.post) {
-      try { post = createPipeline(renderer, scene, camera, quality.samples, quality.ao); } catch (err) { console.warn('No post effects:', err.message); }
+      try { post = createPipeline(renderer, scene, camera, quality.samples, quality.ao, quality.dof); } catch (err) { console.warn('No post effects:', err.message); }
     }
     lights.setShadowSize(quality.shadow);
     view.beams.setDust(quality.motes > 0);
@@ -94,7 +95,7 @@ async function start() {
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     // Show about one room across on a phone held upright, a bit more on wide screens.
-    viewW = camera.aspect < 1 ? 7.4 : Math.min(12.8, 9 + camera.aspect * 2);
+    viewW = camera.aspect < 1 ? 6.8 : Math.min(11.2, 8 + camera.aspect * 1.6);
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -154,7 +155,7 @@ async function start() {
     let target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), z);
     if (camMode === 'dollhouse') {
       // Look down a little more on a tall phone screen, so the floor fills it.
-      const elev = Math.atan(camera.aspect < 1 ? 0.8 : 0.5) + look.pitch;
+      const elev = Math.atan(camera.aspect < 1 ? 0.72 : 0.42) + look.pitch;
       dir.set(Math.sin(look.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(look.yaw) * Math.cos(elev));
       const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
       const dW = viewW / 2 / Math.tan(hfov / 2);
@@ -191,6 +192,7 @@ async function start() {
       camSmooth.yaw = Math.atan2(minuDir.x, minuDir.z) + Math.PI;
     }
     camera.lookAt(target);
+    post?.setFocus?.(camera.position.distanceTo(target));
     // On a phone held upright the controls take the bottom of the screen, so lift the picture.
     if (camera.aspect < 1) camera.setViewOffset(W, H, 0, H * 0.16, W, H);
     else camera.clearViewOffset();

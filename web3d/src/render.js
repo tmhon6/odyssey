@@ -15,6 +15,7 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 
 // The way the sunlight travels: low in the morning sky, behind the house and a little to the left,
 // so it pours in through the back windows and lays long patches across the floors.
@@ -25,8 +26,8 @@ export const LAYER_SHADOW_ONLY = 1;                                       // cas
 // `ao` is the size of the ambient-occlusion pass (0 = off): the soft darkening where things meet.
 // `leaves` is how full the trees are. `lamps` is how many lamps really light the room around them.
 export const QUALITY = {
-  high: { label: 'High', ratio: 2, post: true, samples: 4, shadow: 4096, motes: 1, ao: 1, leaves: 1, lamps: 6 },
-  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 2048, motes: 1, ao: 0.5, leaves: 0.7, lamps: 3 },
+  high: { label: 'High', ratio: 2, post: true, samples: 4, shadow: 4096, motes: 1, ao: 1, leaves: 1, lamps: 6, dof: true },
+  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 2048, motes: 1, ao: 0.5, leaves: 0.7, lamps: 3, dof: true },
   low: { label: 'Low', ratio: 1, post: false, samples: 0, shadow: 1024, motes: 0, ao: 0, leaves: 0.45, lamps: 0 },
 };
 export const QUALITY_ORDER = ['high', 'medium', 'low'];
@@ -222,7 +223,7 @@ export function createLights(scene) {
 // The post effects: ambient occlusion in corners and under things, bloom on light brighter than
 // white, then the grade: a gentle contrast curve, cool shadows and warm highlights, a little more
 // colour, and a soft vignette. (The tone mapping comes after this, in the renderer.)
-export function createPipeline(renderer, scene, camera, samples, aoScale = 0) {
+export function createPipeline(renderer, scene, camera, samples, aoScale = 0, depthOfField = false) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples });
   if (aoScale > 0) {
@@ -238,7 +239,10 @@ export function createPipeline(renderer, scene, camera, samples, aoScale = 0) {
     aoPass.samples.value = aoScale < 1 ? 12 : 16;
     scenePass.contextNode = builtinAOContext(aoPass.getTextureNode().sample(screenUV).r);
   }
-  const color = scenePass.getTextureNode('output');
+  let color = scenePass.getTextureNode('output');
+  // A soft blur on what is far from the focus (Minu), like a real lens: it gives the rooms depth.
+  const focus = uniform(12), range = uniform(9);
+  if (depthOfField) color = dof(color, scenePass.getViewZNode(), focus, range, uniform(0.9));
   const glow = bloom(color, 0.22, 0.55, 1.2);
   const grade = Fn(() => {
     const lit = color.add(glow).rgb;
@@ -256,5 +260,9 @@ export function createPipeline(renderer, scene, camera, samples, aoScale = 0) {
     return max(c.mul(float(1).sub(pow(r, 2.4).mul(0.22))), 0);
   });
   pipeline.outputNode = vec4(grade(), float(1));
-  return { pipeline, render: () => pipeline.render(), dispose: () => pipeline.dispose?.() };
+  return {
+    pipeline, render: () => pipeline.render(), dispose: () => pipeline.dispose?.(),
+    // how far the camera is from what it looks at
+    setFocus(d) { focus.value = d; range.value = Math.max(8, d * 1.6); },
+  };
 }
