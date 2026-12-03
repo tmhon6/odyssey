@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f4a7a" />
+  <title>Odyssey</title>
+  <style>
+    :root {
+      --ink: #1f2340; --paper: #fffaf0; --sun: #ffd23f; --blue: #3d7fd9; --green: #4caf6a;
+      --night: #2f4a7a; --font: "Trebuchet MS", "Avenir Next Rounded", ui-rounded, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { background: #ffb070; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: var(--font); color: var(--ink);
+      background: linear-gradient(180deg, #7fb6ff 0%, #ffd9a0 62%, #ffb070 100%) fixed;
+      display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+      padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    }
+    .sun {
+      position: fixed; right: 12%; top: 58%; width: 120px; height: 120px; border-radius: 50%;
+      background: #fff6c0; box-shadow: 0 0 60px 20px rgba(255, 240, 170, 0.7); z-index: -1;
+    }
+    header { text-align: center; margin: 10px 0 18px; }
+    h1 {
+      margin: 0; font-size: clamp(44px, 12vw, 76px); letter-spacing: 0.06em; color: #fff;
+      text-shadow: 0 4px 0 var(--night), 0 8px 18px rgba(0,0,0,0.25);
+    }
+    .tag { margin: 6px 0 0; font-size: 17px; color: var(--night); font-weight: bold; }
+    main { width: 100%; max-width: 720px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 640px) { main { grid-template-columns: 1fr 1fr; } }
+    .ver {
+      display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--ink);
+      background: var(--paper); border-radius: 24px; padding: 20px; position: relative;
+      box-shadow: 0 6px 0 rgba(31,35,64,0.25), 0 12px 28px rgba(0,0,0,0.18);
+      transition: transform 0.12s ease;
+    }
+    .ver:hover { transform: translateY(-3px); }
+    .ver:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(31,35,64,0.25); }
+    .badge {
+      position: absolute; top: -10px; right: 16px; background: var(--sun); font-size: 12px; font-weight: bold;
+      padding: 4px 10px; border-radius: 999px; box-shadow: 0 2px 0 rgba(0,0,0,0.2); letter-spacing: 0.05em;
+    }
+    .art { height: 120px; border-radius: 16px; position: relative; overflow: hidden; }
+    .art.smooth { background: linear-gradient(180deg, #2f4a7a, #4b679b 60%, #8f6a9e 60%); }
+    .art.smooth .room {
+      position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%) perspective(260px) rotateX(18deg);
+      width: 78%; height: 78px; background: #e9b27c; border-radius: 10px;
+      box-shadow: inset 0 -26px 0 #b07a4a, 0 10px 20px rgba(0,0,0,0.3);
+    }
+    .art.smooth .kid {
+      position: absolute; left: 44%; bottom: 22px; width: 26px; height: 46px; border-radius: 13px 13px 6px 6px;
+      background: linear-gradient(#2a1d16 0 30%, #f2c9a0 30% 48%, #3d7fd9 48% 82%, #2f3e66 82%);
+      box-shadow: 0 6px 8px rgba(0,0,0,0.3);
+    }
+    .art.smooth .star { position: absolute; left: 62%; bottom: 66px; font-size: 26px; filter: drop-shadow(0 0 8px #ffb800); }
+    .art.pixel {
+      background: #5c94fc; image-rendering: pixelated;
+      background-image:
+        linear-gradient(90deg, rgba(0,0,0,0.08) 1px, transparent 1px),
+        linear-gradient(rgba(0,0,0,0.08) 1px, transparent 1px);
+      background-size: 8px 8px;
+    }
+    .art.pixel .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: #c84c0c; box-shadow: inset 0 6px 0 #fc9838; }
+    .art.pixel .px {
+      position: absolute; left: 40%; bottom: 28px; width: 24px; height: 40px;
+      background: linear-gradient(#000 0 20%, #fcbcb0 20% 45%, #0058f8 45% 80%, #000 80%);
+      box-shadow: 4px 0 0 #000;
+    }
+    .art.pixel .glove { position: absolute; left: 62%; bottom: 40px; width: 20px; height: 20px; background: #f83800; box-shadow: 0 0 0 3px #000; }
+    .name { font-size: 26px; font-weight: bold; margin-top: 4px; }
+    .what { margin: 0; line-height: 1.45; font-size: 15px; }
+    .go {
+      margin-top: auto; align-self: stretch; text-align: center; font-weight: bold; font-size: 20px; color: #fff;
+      background: var(--green); border-radius: 14px; padding: 12px; box-shadow: 0 4px 0 #2f7d3a;
+    }
+    .ver.old .go { background: var(--blue); box-shadow: 0 4px 0 #24569e; }
+    .tip { max-width: 720px; text-align: center; font-size: 14px; color: var(--night); margin: 18px 0 4px; line-height: 1.5; }
+    footer { margin-top: auto; padding-top: 18px; font-size: 12px; color: rgba(31,35,64,0.7); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="sun" aria-hidden="true"></div>
+  <header>
+    <h1>ODYSSEY</h1>
+    <p class="tag">One day with Minu and Jinu</p>
+  </header>
+
+  <main>
+    <a class="ver" href="3d/">
+      <span class="badge">NEW</span>
+      <div class="art smooth" aria-hidden="true"><div class="room"></div><div class="kid"></div><div class="star">⭐</div></div>
+      <div class="name">Smooth 3D</div>
+      <p class="what">The new look. Level 1 so far: get Jinu ready for the bus! Best on a phone held sideways.</p>
+      <span class="go">Play in 3D</span>
+    </a>
+    <a class="ver old" href="8bit/">
+      <div class="art pixel" aria-hidden="true"><div class="ground"></div><div class="px"></div><div class="glove"></div></div>
+      <div class="name">8-bit</div>
+      <p class="what">The first build: Levels 1, 12, 17 and 18, with boxing for up to 3 players on separate phones.</p>
+      <span class="go">Play in 8-bit</span>
+    </a>
+  </main>
+
+  <p class="tip">On an iPhone, tap Share, then Add to Home Screen, to play full screen.</p>
+  <footer>© 2026 Tae. All rights reserved. Free to play for personal use.</footer>
+</body>
+</html>
