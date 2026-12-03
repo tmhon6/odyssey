@@ -71,17 +71,18 @@ export const CLOSETS = [
 ];
 
 // Furniture Minu can't walk through: footprints [x0, x1, z0, z1]. Minu slides along them.
+// `mod` names the room's set of furniture it belongs to, which can move to another room.
 export const FURNITURE = [
   // living room
-  { floor: 0, name: 'couch', r: [2.8, 5.6, -6.93, -5.97] },
-  { floor: 0, name: 'coffee table', r: [3.45, 4.95, -4.63, -3.78] },
-  { floor: 0, name: 'armchair', r: [0.78, 1.62, -1.85, -0.95] },
-  { floor: 0, name: 'lamp', r: [7.45, 7.75, -6.75, -6.45] },
-  { floor: 0, name: 'plant', r: [0.48, 0.92, -6.82, -6.38] },
+  { floor: 0, name: 'couch', mod: 'living', r: [2.8, 5.6, -6.93, -5.97] },
+  { floor: 0, name: 'coffee table', mod: 'living', r: [3.45, 4.95, -4.63, -3.78] },
+  { floor: 0, name: 'armchair', mod: 'living', r: [0.78, 1.62, -1.85, -0.95] },
+  { floor: 0, name: 'lamp', mod: 'living', r: [7.45, 7.75, -6.75, -6.45] },
+  { floor: 0, name: 'plant', mod: 'living', r: [0.48, 0.92, -6.82, -6.38] },
   { floor: 0, name: 'piano', r: [7.52, 8.4, 0.84, 2.36] },
   // dining room
-  { floor: 0, name: 'dining table', r: [10.7, 14.9, -4.55, -1.85] },
-  { floor: 0, name: 'sideboard', r: [11.7, 13.9, -7.2, -6.56] },
+  { floor: 0, name: 'dining table', mod: 'dining', r: [10.7, 14.9, -4.55, -1.85] },
+  { floor: 0, name: 'sideboard', mod: 'dining', r: [11.7, 13.9, -7.2, -6.56] },
   // kitchen
   { floor: 0, name: 'back counter', r: [11.6, 16.4, 1.34, 1.96] },
   { floor: 0, name: 'sink counter', r: [13.1, 16.4, 6.49, 7.11] },
@@ -89,12 +90,12 @@ export const FURNITURE = [
   { floor: 0, name: 'freezer', r: [20.0, 20.8, 5.45, 6.55] },
   { floor: 0, name: 'kitchen table', r: [18.35, 19.85, 2.2, 5.0] },
   // upstairs
-  { floor: 1, name: 'bunk bed', r: [15.75, 16.95, 1.45, 3.75] },
-  { floor: 1, name: 'dresser', r: [12.85, 14.35, 0.95, 1.55] },
-  { floor: 1, name: 'desk', r: [12.3, 13.7, 6.17, 6.83] },
+  { floor: 1, name: 'bunk bed', mod: 'bedroom', r: [15.75, 16.95, 1.45, 3.75] },
+  { floor: 1, name: 'dresser', mod: 'bedroom', r: [12.85, 14.35, 0.95, 1.55] },
+  { floor: 1, name: 'desk', mod: 'bedroom', r: [12.3, 13.7, 6.17, 6.83] },
   { floor: 1, name: 'big bed', r: [2.0, 6.0, -7.2, -4.4] },
-  { floor: 1, name: 'guest bed', r: [13.65, 15.55, -7.2, -4.3] },
-  { floor: 1, name: 'guest dresser', r: [9.35, 10.65, -7.05, -6.55] },
+  { floor: 1, name: 'guest bed', mod: 'guest', r: [13.65, 15.55, -7.2, -4.3] },
+  { floor: 1, name: 'guest dresser', mod: 'guest', r: [9.35, 10.65, -7.05, -6.55] },
 ];
 
 // The stairs run along the driveway side, from the front hall up to the upstairs hall.
@@ -184,7 +185,6 @@ export function itemPlaces(seed = 0) {
 const HOT_WAFFLE_AT = [12.2, 0.95, 1.65, 0];
 // Rhino charges from the far wall of the bedroom, through the laundry, and stops past it.
 export const RHINO = { from: 16.6, hit: 14.0, rest: 12.4, z: 2.6 };
-const RHINO_REST = [RHINO.rest, 0, RHINO.z, 1];
 export const START = { x: 8.8, z: 3.2, floor: 1 };
 
 // Hints for things that can move: `w` says where the thing is this morning.
@@ -283,7 +283,68 @@ function makeWalk(floor) {
   }
   return out;
 }
-const WALK_GRID = [makeWalk(0), makeWalk(1)];
+let WALK_GRID = [makeWalk(0), makeWalk(1)];
+
+// -- swapping rooms ------------------------------------------------------------------
+// A shuffled morning can also swap what two rooms are used for. Downstairs the living room
+// things (couch, coffee table, armchair, lamp, plant) trade places with the dining room ones,
+// and upstairs our bedroom (bunk bed, dresser, laundry, desk) trades with the guest room.
+// The room names go with the things, so "the living room" is wherever the couch is.
+// The piano stays put. Each set moves by a fixed offset [dx, dz].
+export const ROOM_SWAPS = {
+  down: { names: ['Living room', 'Dining room'], moves: { living: [8.6, 0], dining: [-8.6, 0] } },
+  up: { names: ['Our bedroom', 'Guest room'], moves: { bedroom: [0, -8], guest: [0, 8] } },
+};
+// Things that get their own place instead of shifting with the rest (they'd block a doorway
+// or end up outside the room): where their middle goes.
+export const SWAP_SPOTS = { armchair: [16.5, -0.6], 'guest dresser': [15.6, 6.85] };
+const ITEM_MOD = { bob: 'bedroom', socks: 'bedroom', yellowy: 'living', homework: 'living' };
+const SPOT_MOD = { dresser: 'bedroom', laundry: 'bedroom' };
+const BASE = {
+  furn: FURNITURE.map((f) => [...f.r]),
+  items: START_ITEMS.map((it) => [...it]),
+  spots: Object.fromEntries(Object.keys(SPOT_MOD).map((k) => [k, { ...SPOTS[k] }])),
+  rhino: { ...RHINO },
+  names: ROOMS.map((r) => r.name),
+};
+let arranged = { down: false, up: false };
+export const arrangement = () => ({ ...arranged });
+
+// Lay out the rooms: `rooms` is { down, up }, true where that floor's two rooms swap.
+export function arrange(rooms = {}) {
+  const want = { down: !!rooms.down, up: !!rooms.up };
+  if (want.down === arranged.down && want.up === arranged.up) return;
+  arranged = want;
+  const shift = {};
+  for (const [k, sw] of Object.entries(ROOM_SWAPS)) if (want[k]) Object.assign(shift, sw.moves);
+  const by = (mod) => shift[mod] || [0, 0];
+  FURNITURE.forEach((f, i) => {
+    const b = BASE.furn[i];
+    const [dx, dz] = by(f.mod);
+    if ((dx || dz) && SWAP_SPOTS[f.name]) {
+      const [cx, cz] = SWAP_SPOTS[f.name], hw = (b[1] - b[0]) / 2, hd = (b[3] - b[2]) / 2;
+      f.r = [cx - hw, cx + hw, cz - hd, cz + hd];
+    } else f.r = [b[0] + dx, b[1] + dx, b[2] + dz, b[3] + dz];
+  });
+  START_ITEMS.forEach((it, i) => {
+    const b = BASE.items[i];
+    const [dx, dz] = by(ITEM_MOD[it[0]]);
+    it[1] = b[1] + dx; it[3] = b[3] + dz;
+  });
+  for (const [k, mod] of Object.entries(SPOT_MOD)) {
+    const [dx, dz] = by(mod);
+    SPOTS[k].x = BASE.spots[k].x + dx; SPOTS[k].z = BASE.spots[k].z + dz;
+  }
+  const [rx, rz] = by('bedroom');
+  Object.assign(RHINO, { from: BASE.rhino.from + rx, hit: BASE.rhino.hit + rx, rest: BASE.rhino.rest + rx, z: BASE.rhino.z + rz });
+  ROOMS.forEach((r, i) => { r.name = BASE.names[i]; });
+  for (const [k, sw] of Object.entries(ROOM_SWAPS)) {
+    if (!want[k]) continue;
+    const [a, b] = sw.names.map((n) => BASE.names.indexOf(n));
+    [ROOMS[a].name, ROOMS[b].name] = [BASE.names[b], BASE.names[a]];
+  }
+  WALK_GRID = [makeWalk(0), makeWalk(1)];
+}
 
 // Can Minu stand here?
 export function walkable(x, z, floor) {
@@ -294,7 +355,9 @@ export function walkable(x, z, floor) {
 
 export class Level1 {
   // `shuffle`: a seed that moves the loose things to each other's places (0 keeps them put).
-  constructor({ shuffle = 0 } = {}) {
+  // `rooms`: which floors swap their rooms, { down, up } (see arrange).
+  constructor({ shuffle = 0, rooms = null } = {}) {
+    arrange(rooms || {});
     this.minu = { x: START.x, z: START.z, floor: START.floor, face: 0, holding: null, moving: false };
     const places = itemPlaces(shuffle);
     this.where = {};
@@ -475,7 +538,7 @@ export class Level1 {
         this.emit('laundry');
       }
       if (this.rhinoRun <= RHINO.rest) {
-        this.addItem('rhino', ...RHINO_REST);
+        this.addItem('rhino', RHINO.rest, 0, RHINO.z, 1);
         this.rhinoRun = null;
         this.say('Rhino cleared the way!');
       }

@@ -1,6 +1,6 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H } from './logic.js';
+import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { layoutForDay } from './layouts.js';
@@ -76,8 +76,26 @@ export class Level1View {
   // From the rules' coordinates to the world's (they differ only when the house is flipped).
   worldX(x) { return this.layout.flip ? HOUSE_W - x : x; }
 
+  // Move each room's furniture to match the rules (see arrange in logic.js).
+  arrangeRooms() {
+    const r = this.layout.rooms || {};
+    const { rooms, armchair, guestDresser } = this.parts;
+    const move = (g, on, [dx, dz]) => g.position.set(on ? dx : 0, 0, on ? dz : 0);
+    for (const [floor, sw] of Object.entries(ROOM_SWAPS)) {
+      for (const [mod, d] of Object.entries(sw.moves)) move(rooms[mod], r[floor], d);
+    }
+    // The armchair and the guest dresser get their own places (in their group's coordinates).
+    const [lx] = ROOM_SWAPS.down.moves.living, [, gz] = ROOM_SWAPS.up.moves.guest;
+    if (r.down) { armchair.position.set(SWAP_SPOTS.armchair[0] - lx, 0, SWAP_SPOTS.armchair[1]); armchair.rotation.y = -Math.PI / 2; }
+    else { armchair.position.set(1.2, 0, -1.4); armchair.rotation.y = Math.PI / 2; }
+    const [gx, gzz] = SWAP_SPOTS['guest dresser'];
+    if (r.up) guestDresser.position.set(gx, 0.5, gzz - gz);
+    else guestDresser.position.set(10.0, 0.5, -6.8);
+  }
+
   reset() {
-    this.lv = new Level1({ shuffle: this.layout.shuffle });
+    this.lv = new Level1({ shuffle: this.layout.shuffle, rooms: this.layout.rooms });
+    this.arrangeRooms();
     for (const g of this.itemGroups.values()) this.root.remove(g);
     this.itemGroups.clear();
     if (this.held) this.minu.userData.hands.remove(this.held.group);

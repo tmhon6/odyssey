@@ -27,7 +27,10 @@ Jinu's bedroom, the hall, and the bathroom where Jinu is locked in. Outside are
 the street with its big trees, the porch, the driveway, the deck and the garage.
 Each time you win, the next morning starts in a different layout of the house.
 Layout A comes first, then the mirror image, then a shuffled morning where the
-loose things have swapped places. `?layout=A`, `?layout=mirrored` or
+loose things have swapped places and rooms have swapped too: the living room
+and dining room trade furniture downstairs, and our bedroom and the guest room
+upstairs (one floor or both, in turn). Big furniture is solid, so Minu walks
+around it. `?layout=A`, `?layout=mirrored` or
 `?layout=shuffled` picks one, and `?day=N` picks a morning.
 Levels 12, 17 and 18 still play in the 8-bit version for now.
 
