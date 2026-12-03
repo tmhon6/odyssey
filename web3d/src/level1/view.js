@@ -24,6 +24,9 @@ export class Level1View {
     this.root = new THREE.Group();
     scene.add(this.root);
     const { house, spots, parts } = buildHouse();
+    this.walls = [];
+    house.traverse((o) => { if (o.userData.wall) this.walls.push(o); });
+    this.ray = new THREE.Raycaster();
     this.root.add(house);
     this.spots = spots;
     this.parts = parts;
@@ -91,6 +94,17 @@ export class Level1View {
     const [gx, gzz] = SWAP_SPOTS['guest dresser'];
     if (r.up) guestDresser.position.set(gx, 0.5, gzz - gz);
     else guestDresser.position.set(10.0, 0.5, -6.8);
+  }
+
+  // Is there a wall (on a floor that's showing) between these two points?
+  blocked(from, to) {
+    const d = to.clone().sub(from);
+    const far = d.length();
+    this.ray.set(from, d.normalize());
+    this.ray.near = 0.05;
+    this.ray.far = far;
+    const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    return this.ray.intersectObjects(this.walls.filter(shown), false).length > 0;
   }
 
   reset() {

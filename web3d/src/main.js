@@ -120,6 +120,30 @@ async function start() {
     look.yawGoal = 0; look.pitchGoal = 0;
     flashLabel(CAMERA_NAMES[name]);
   }
+  // When a wall hides Minu, the camera rises up and over (around what it looks at) until Minu
+  // shows again, in every camera, then settles back down once the way is clear.
+  const hover = { lift: 0 };
+  const eye = new THREE.Vector3(), probe = new THREE.Vector3(), off = new THREE.Vector3();
+  function liftOverWalls(target, dt) {
+    view.minu.getWorldPosition(eye);
+    eye.y += 1.0;
+    off.copy(camera.position).sub(target);
+    const d = off.length();
+    const yaw = Math.atan2(off.x, off.z);
+    const elev0 = Math.asin(THREE.MathUtils.clamp(off.y / d, -1, 1));
+    const top = Math.max(elev0, 1.5);
+    const at = (e) => {
+      const el = Math.min(top, elev0 + e);
+      return probe.set(target.x + Math.sin(yaw) * Math.cos(el) * d, target.y + Math.sin(el) * d, target.z + Math.cos(yaw) * Math.cos(el) * d);
+    };
+    let need = 0;
+    if (view.blocked(eye, at(0))) {
+      need = top - elev0;
+      for (let e = 0.15; e < top - elev0; e += 0.15) if (!view.blocked(eye, at(e))) { need = e + 0.1; break; }
+    }
+    hover.lift += (need - hover.lift) * Math.min(1, dt * (need > hover.lift ? 6 : 1.5));
+    if (hover.lift > 0.005) camera.position.copy(at(hover.lift));
+  }
   function placeCamera(dt) {
     look.yaw += (look.yawGoal - look.yaw) * Math.min(1, dt * 12);
     look.pitch += (look.pitchGoal - look.pitch) * Math.min(1, dt * 12);
@@ -159,6 +183,7 @@ async function start() {
       target = camSmooth.at;
       camYaw = Math.atan2(camera.position.x - target.x, camera.position.z - target.z);
     }
+    if (topView === null) liftOverWalls(target, dt);
     if (camMode !== 'shoulder') {
       view.minu.getWorldDirection(minuDir);
       camSmooth.yaw = Math.atan2(minuDir.x, minuDir.z) + Math.PI;
@@ -570,7 +595,7 @@ async function start() {
       slow = frames = checkT = 0;
     }
   });
-  window.__odyssey = { view, renderer, gpuName, begin, look, lights, scene, quality: () => qName };
+  window.__odyssey = { view, renderer, gpuName, begin, look, lights, scene, hover, camera, quality: () => qName };
 }
 
 start().catch((err) => {
