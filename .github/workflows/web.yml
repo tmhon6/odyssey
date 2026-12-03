@@ -40,11 +40,15 @@ jobs:
           npm ci
           npm test
           npm run build
-      - name: Put the 3D version at /3d/
-        run: cp -r web3d/dist build/web/3d
+      - name: Put the start page at /, the 8-bit version at /8bit/ and the 3D version at /3d/
+        run: |
+          mkdir -p build/site
+          cp site/index.html build/site/
+          cp -r build/web build/site/8bit
+          cp -r web3d/dist build/site/3d
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web
+          path: build/site
 
   deploy:
     # Publishes to https://tmhon6.github.io/odyssey/ after changes land on main.
