@@ -219,6 +219,7 @@ export class Level1View {
 
   onEvent(e) {
     if (e.type === 'sound') audio.play(e.name);
+    if (e.type === 'piano') this.onPiano?.();
     if (e.type === 'laundry') {
       for (const p of this.parts.laundryPieces) {
         const w = p.getWorldPosition(new THREE.Vector3());

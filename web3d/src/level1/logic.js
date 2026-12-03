@@ -124,6 +124,7 @@ export const SPOTS = {
   freezer: { x: 20.2, z: 6.0, floor: 0, label: 'Freezer' },
   fridge: { x: 9.3, z: 3.9, floor: 0, label: 'Fridge' },
   toaster: { x: 12.8, z: 1.7, floor: 0, label: 'Toaster' },
+  piano: { x: 7.65, z: 1.6, floor: 0, label: 'Piano' },
 };
 
 // Where things start: [id, x, y, z, floor, where]. y is the height of what they sit on, and
@@ -514,6 +515,7 @@ export class Level1 {
     const s = t.name;
     if (s === 'door') return h ? 'Give to Jinu' : 'Knock';
     if (s === 'laundry') return 'Call Rhino!';
+    if (s === 'piano') return 'Play piano';
     if (s === 'toaster') return h === 'frozen' ? 'Toast it' : 'Look';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
     return `Open ${SPOTS[s].label.toLowerCase()}`;
@@ -552,6 +554,12 @@ export class Level1 {
   useSpot(kind) {
     const m = this.minu;
     const h = m.holding;
+    if (kind === 'piano') {
+      if (h) { this.say('Put it down first, then play!'); return false; }
+      m.moving = false;
+      this.emit('piano');
+      return true;
+    }
     if (kind === 'laundry') {
       if (!this.laundry) return false;
       this.rhinoRun = RHINO.from;

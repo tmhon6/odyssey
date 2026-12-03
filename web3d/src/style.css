@@ -211,3 +211,42 @@ button { font: inherit; cursor: pointer; color: inherit; }
   .card h1 { font-size: 24px; }
   .how { display: none; }
 }
+
+/* The keyboard help strip and camera names, like the train game's. */
+#keyhint {
+  position: absolute; left: 50%; bottom: calc(14px + var(--safe-b, 0px)); transform: translate(-50%, 8px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0;
+  transition: opacity 0.35s, transform 0.35s; pointer-events: none; max-width: min(92vw, 760px);
+}
+#keyhint.show { opacity: 1; transform: translate(-50%, 0); }
+#keyhint .label {
+  background: rgba(20, 22, 34, 0.62); color: #fff; font-weight: bold; padding: 6px 14px; border-radius: 999px;
+  letter-spacing: 0.04em; backdrop-filter: blur(6px); white-space: pre;
+}
+#keyhint .label:empty { display: none; }
+#keyhint .keys {
+  display: none; background: rgba(20, 22, 34, 0.55); color: rgba(255, 255, 255, 0.92); font-size: 13px;
+  padding: 6px 14px; border-radius: 10px; text-align: center; backdrop-filter: blur(6px);
+}
+#keyhint.keys .keys { display: block; }
+
+/* The piano, played with the keyboard or by tapping. */
+#piano {
+  position: absolute; left: 50%; bottom: calc(12px + var(--safe-b, 0px)); transform: translateX(-50%);
+  pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: rgba(20, 22, 34, 0.6); padding: 10px 12px; border-radius: 16px; backdrop-filter: blur(6px);
+}
+#pianokeys { position: relative; display: flex; height: min(150px, 30vh); touch-action: none; user-select: none; }
+#pianokeys .w {
+  width: min(52px, 7.6vw); height: 100%; background: linear-gradient(#fdfcf8, #ebe7de); border: 1px solid #555;
+  border-radius: 0 0 6px 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  font-size: 12px; color: #555; font-weight: bold;
+}
+#pianokeys .b {
+  position: absolute; top: 0; width: min(32px, 4.8vw); height: 60%; background: linear-gradient(#333, #111);
+  border-radius: 0 0 4px 4px; z-index: 2; color: #ddd; font-size: 11px; display: flex; align-items: flex-end;
+  justify-content: center; padding-bottom: 4px; font-weight: bold;
+}
+#pianokeys .on { filter: brightness(0.8); background: #ffd98a; }
+#pianokeys .b.on { background: #a7803a; }
+#pianoexit { font-size: 15px; padding: 6px 16px; }
