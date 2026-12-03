@@ -4,7 +4,7 @@
 // to WebGL 2 everywhere else. Add ?webgl to the address to force WebGL 2.
 import * as THREE from 'three/webgpu';
 import { Level1View } from './level1/view.js';
-import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOM_W } from './level1/logic.js';
+import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,7 +67,7 @@ async function start() {
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     // Show about one room across on a phone held upright, a bit more on wide screens.
-    viewW = camera.aspect < 1 ? ROOM_W - 0.6 : Math.min(ROOM_W * 1.6, 9 + camera.aspect * 2);
+    viewW = camera.aspect < 1 ? 7.4 : Math.min(12.8, 9 + camera.aspect * 2);
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -77,24 +77,27 @@ async function start() {
   function placeCamera(dt) {
     // Look down a little more on a tall phone screen, so the floor fills it.
     dir.set(0, camera.aspect < 1 ? 0.8 : 0.5, 1).normalize();
-    const x = view.cameraFocus(dt, viewW);
+    const { x, y } = view.cameraFocus(dt, viewW);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dW = viewW / 2 / Math.tan(hfov / 2);
     const dH = (camera.aspect < 1 ? 4.2 : 3.3) / Math.tan(vfov / 2);
     const d = Math.max(dW, dH);
-    const target = new THREE.Vector3(x, camera.aspect < 1 ? 1.1 : 1.3, -0.4);
+    const target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), -0.4);
     camera.position.copy(target).addScaledVector(dir, d);
     camera.lookAt(target);
-    sun.position.set(x - 6, 12, 10);
-    sun.target.position.set(x, 0, -0.5);
+    // On a phone held upright the controls take the bottom of the screen, so lift the picture.
+    if (camera.aspect < 1) camera.setViewOffset(W, H, 0, H * 0.16, W, H);
+    else camera.clearViewOffset();
+    sun.position.set(x - 6, y + 12, 10);
+    sun.target.position.set(x, y, -0.5);
   }
 
   // -- HUD ----------------------------------------------------------------------
   const ui = {
     bus: $('bus'), room: $('room'), jinu: $('jinu'), toast: $('toast'), bubble: $('bubble'),
     hint: $('hint'), hinttext: $('hinttext'), hands: $('hands'), wants: $('wants'), bag: $('bag'),
-    drop: $('drop'), pack: $('pack'), edge: $('edge'),
+    drop: $('drop'), pack: $('pack'), edge: $('edge'), use: $('use'), doing: $('doing'),
   };
   ui.bag.innerHTML = PACK.map((p) => `<span data-id="${p}" title="${ITEMS[p]}">${EMOJI[p]}</span>`).join('');
   const cache = {};
@@ -113,8 +116,13 @@ async function start() {
     const wants = lv.active.map((i) => DEMAND_SHORT[DEMANDS[i][0]]).join(', ');
     set(ui.wants, 'wants', `Jinu wants: ${wants || 'nothing right now'}`);
     for (const s of ui.bag.children) s.classList.toggle('in', lv.packed.includes(s.dataset.id));
-    ui.drop.hidden = !lv.minu.holding;
+    ui.drop.disabled = !lv.minu.holding;
     ui.pack.classList.toggle('pulse', PACK.includes(lv.minu.holding));
+    // Say what A will do, so it's clear what is close enough to use.
+    const word = lv.busy() ? null : lv.actionWord();
+    ui.doing.hidden = !word;
+    if (word) set(ui.doing, 'doing', word);
+    ui.use.classList.toggle('ready', !!word && !!lv.nearest());
 
     ui.toast.hidden = !(lv.msgT > 0 && lv.msg);
     if (!ui.toast.hidden) set(ui.toast, 'toast', lv.msg);
@@ -122,9 +130,9 @@ async function start() {
     if (!ui.hint.hidden) set(ui.hinttext, 'hint', `Bob: ${lv.hint}`);
 
     // Jinu's voice, from behind the bathroom door.
-    const talking = lv.jinuT > 0 && lv.state !== 'win';
-    const p = talking ? view.screenOf(12, 3.0, -2.9, W, H) : null;
-    if (p && p.on) {
+    const talking = lv.jinuT > 0 && lv.state !== 'win' && view.parts.storeys[1].visible;
+    const p = talking ? view.screenOf(view.jinu.position.x, FLOOR_H + 1.75, view.jinu.position.z, W, H) : null;
+    if (p && p.y > 0 && p.y < H) {
       ui.bubble.hidden = false;
       set(ui.bubble, 'bubble', `<b>Jinu:</b> ${lv.jinuSay}`, 'innerHTML');
       ui.bubble.style.left = `${Math.max(90, Math.min(W - 90, p.x))}px`;
@@ -135,13 +143,13 @@ async function start() {
 
     // When the next thing to do is in another room, point the way.
     const tg = view.guideTarget;
-    const gp = tg && !tg.pack ? view.screenOf(tg.x, 1, tg.z, W, H) : null;
+    const gp = tg && !tg.pack ? view.screenOf(tg.x, tg.floor * FLOOR_H + 1, tg.z, W, H) : null;
     if (gp && !gp.on && lv.state === 'play') {
       const right = gp.x > W / 2;
       ui.edge.hidden = false;
       ui.edge.className = right ? 'right' : 'left';
-      const roomName = ['Bedroom', 'Hallway', 'Kitchen', 'Living room'][Math.floor(tg.x / ROOM_W)];
-      set(ui.edge, 'edge', right ? `${roomName} ▶` : `◀ ${roomName}`);
+      const name = tg.stairs ? `Stairs ${tg.stairs === 'up' ? '⬆' : '⬇'}` : ROOMS[roomAt(tg.x, tg.floor)].name;
+      set(ui.edge, 'edge', right ? `${name} ▶` : `◀ ${name}`);
     } else {
       ui.edge.hidden = true;
     }
@@ -158,6 +166,7 @@ async function start() {
   $('gfx').textContent = `Graphics: ${gpuName}`;
 
   function begin() {
+    goFull();
     audio.unlock();
     audio.music(true);
     mode = 'play';
@@ -190,16 +199,64 @@ async function start() {
     show('bag-open');
   }
 
-  // -- taps and keys ------------------------------------------------------------------
-  let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!down || mode !== 'play') return;
-    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    down = null;
-    if (moved > 20) return;
-    view.tap((e.clientX / W) * 2 - 1, -(e.clientY / H) * 2 + 1);
+  $('use').onclick = () => { if (mode === 'play') view.lv.actNearest(); };
+
+  // -- full screen, like Legend of Octo: the first tap asks for it, ⛶ toggles it -------------
+  const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (!canFull) $('full').hidden = true;     // iPhone: use Share > Add to Home Screen instead
+  function goFull() {
+    if (!canFull || document.fullscreenElement || !matchMedia('(pointer: coarse)').matches) return;
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    Promise.resolve(req.call(el)).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+  }
+  $('full').onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else if (canFull) {
+      const el = document.documentElement;
+      (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    }
+  };
+
+  // -- the walking stick: a thumb anywhere on the left half, drag to walk ---------------------
+  const STICK_R = 50;                 // how far the knob can travel, in CSS pixels
+  const zone = $('stickzone'), stickEl = $('stick'), knob = $('knob');
+  let stick = null;                   // { id, bx, by } where the thumb landed (it follows a long drag)
+  const stickVec = { x: 0, z: 0 };
+  zone.addEventListener('pointerdown', (e) => {
+    if (mode !== 'play' || stick) return;
+    audio.unlock();
+    zone.setPointerCapture?.(e.pointerId);
+    stick = { id: e.pointerId, bx: e.clientX, by: e.clientY };
+    stickEl.hidden = false;
+    $('stickhint').hidden = true;
+    moveStick(e);
   });
+  zone.addEventListener('pointermove', (e) => { if (stick && e.pointerId === stick.id) moveStick(e); });
+  const endStick = (e) => {
+    if (!stick || e.pointerId !== stick.id) return;
+    stick = null;
+    stickEl.hidden = true;
+    stickVec.x = stickVec.z = 0;
+  };
+  zone.addEventListener('pointerup', endStick);
+  zone.addEventListener('pointercancel', endStick);
+  function moveStick(e) {
+    let vx = e.clientX - stick.bx, vy = e.clientY - stick.by;
+    let d = Math.hypot(vx, vy);
+    if (d > STICK_R) {                // dragged past the rim: the base follows the thumb
+      stick.bx = e.clientX - (vx / d) * STICK_R;
+      stick.by = e.clientY - (vy / d) * STICK_R;
+      vx = (vx / d) * STICK_R; vy = (vy / d) * STICK_R; d = STICK_R;
+    }
+    stickEl.style.left = `${stick.bx}px`;
+    stickEl.style.top = `${stick.by}px`;
+    knob.style.transform = `translate(${vx}px, ${vy}px)`;
+    if (d < 6) { stickVec.x = stickVec.z = 0; return; }
+    const k = Math.min(1, Math.max(0.45, d / STICK_R));   // a light push still walks at a fair pace
+    stickVec.x = (vx / d) * k;
+    stickVec.z = (vy / d) * k;
+  }
 
   const keys = new Set();
   window.addEventListener('keydown', (e) => {
@@ -212,8 +269,9 @@ async function start() {
     if (mode === 'bag' && ['b', 'z', 'j', 'escape', 'enter', ' ', 'x'].includes(k)) { $('bagclose').click(); return; }
     if (mode === 'paused' && ['enter', 'p', 'escape'].includes(k)) { $('resume').click(); return; }
     if (mode !== 'play') return;
-    if ([' ', 'x', 'k'].includes(k)) { audio.unlock(); view.lv.actNearest(); e.preventDefault(); }
-    if (['b', 'z', 'j'].includes(k)) $('pack').click();
+    if ([' ', 'z', 'k'].includes(k)) { audio.unlock(); view.lv.actNearest(); e.preventDefault(); }
+    if (['b', 'j'].includes(k)) $('pack').click();
+    if (['x', 'q'].includes(k)) view.lv.drop();
     if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -224,7 +282,9 @@ async function start() {
     const k = (a, b) => keys.has(a) || keys.has(b);
     const x = (k('arrowright', 'd') ? 1 : 0) - (k('arrowleft', 'a') ? 1 : 0);
     const z = (k('arrowdown', 's') ? 1 : 0) - (k('arrowup', 'w') ? 1 : 0);
-    if (x !== view.lv.steer.x || z !== view.lv.steer.z) view.lv.setSteer(x, z);
+    const sx = x || z ? x : stickVec.x;
+    const sz = x || z ? z : stickVec.z;
+    if (sx !== view.lv.steer.x || sz !== view.lv.steer.z) view.lv.setSteer(sx, sz);
   }
 
   // -- the loop ------------------------------------------------------------------------
