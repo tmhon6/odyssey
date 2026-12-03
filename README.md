@@ -23,7 +23,10 @@ Level 1 is the first level in 3D: a made-up two-storey brick house on a
 tree-lined street, seen from the driveway side like a dollhouse. Downstairs are
 the living room with the front door, the dining room, the kitchen and the front
 hall with the stairs. Upstairs are Mom and Dad's room, the guest room, Minu and
-Jinu's bedroom, the hall, and the bathroom where Jinu is locked in. Outside are
+Jinu's bedroom, the hall, and the bathroom where Jinu is locked in. Down the
+steps from the kitchen is the basement: a den with a sofa and TV, the laundry
+room, a pantry, a storage closet and an unfinished part with boxes and an old
+bike. Outside are
 the street with its big trees, the porch, the driveway, the deck and the garage.
 Each time you win, the next morning starts in a different layout of the house.
 Layout A comes first, then the mirror image, then a shuffled morning where the
@@ -36,7 +39,8 @@ Levels 12, 17 and 18 still play in the 8-bit version for now.
 
 The controls work like Legend of Octo's. On a phone (best held sideways), put
 your thumb anywhere on the left half of the screen and drag to walk; push
-further to go faster. Walk onto the stairs to go up or down. Walk up to a thing
+further to go faster. Walk onto the stairs to go up or down (the basement steps start at the doorway
+in the kitchen). Walk up to a thing
 and press **A** to use it (a ring shows what A will use, and a label says
 what it will do). **BAG** packs what you're holding, and **DROP** puts it down.
 Drag anywhere on the right half (away from the buttons) to turn and tilt the
@@ -78,7 +82,7 @@ and the pause menu changes it. `?q=high`, `?q=medium` or `?q=low` picks one.
 - `web3d/src/level1/logic.js`: Level 1's rules, with no drawing, so they can be tested. The rooms, walls and doorways are listed here, and the house is drawn from them.
 - `web3d/src/render.js`: the golden morning look: sky, sun and shadows, ambient occlusion, bloom, a gentle film grade, quality levels.
   Ideas from [golden-line](https://github.com/StarKnightt/golden-line) (MIT); the code is our own.
-- `web3d/src/level1/house.js`, `view.js`: the 3D house and how Level 1 is drawn.
+- `web3d/src/level1/house.js`, `view.js`: the 3D house (with the basement) and how Level 1 is drawn.
 - `web3d/src/level1/layouts.js`: the house layouts and which one each morning uses.
 - `web3d/src/level1/scenery.js`: the garden, sunbeams through the windows with dust, and the hidden ceilings.
 - `web3d/src/models.js`, `textures.js`, `audio.js`: characters and things, textures, sounds. The realistic surfaces

@@ -8,7 +8,7 @@
 // own. The house is a made-up two-storey brick house, seen from the driveway
 // side like a dollhouse with that side cut away.
 // x runs left to right (the street is off to the left), z from the back wall
-// (-7.2) to the cut-away front (+7.2), y is up. Floor 0 is downstairs, 1 upstairs.
+// (-7.2) to the cut-away front (+7.2), y is up. Floor 0 is downstairs, 1 upstairs, -1 the basement.
 
 export const FLOOR_H = 3.4;          // height of one storey
 export const HOUSE_W = 21;           // the main house is 0..17.2, the kitchen addition reaches 21
@@ -31,6 +31,12 @@ export const ROOMS = [
   { name: 'Our bedroom', floor: 1, rects: [[11.6, 17.2, 0.8, 7.2]], open: true },
   { name: 'Bathroom', floor: 1, rects: [[2.75, 6.0, 2.5, 7.2]], open: false },
   { name: 'Big bathroom', floor: 1, rects: [[0, 2.75, 2.5, 7.2]], open: false },
+  // the basement (floor -1), down the steps from the kitchen
+  { name: 'Laundry room', floor: -1, rects: [[8.65, 17.2, -2.45, 7.2]], open: true },
+  { name: 'Pantry', floor: -1, rects: [[13.1, 17.2, -7.2, -2.45]], open: true },
+  { name: 'Storage closet', floor: -1, rects: [[8.65, 13.1, -7.2, -2.45]], open: true },
+  { name: 'Basement den', floor: -1, rects: [[3.1, 8.65, 0.7, 7.2]], open: true },
+  { name: 'Unfinished basement', floor: -1, rects: [[0, 8.65, -7.2, 0.7], [0, 3.1, 0.7, 2.9]], open: true },
 ];
 
 // Walls: [x0, z0, x1, z1] along x or along z. "ext" walls are the outside of the house.
@@ -47,7 +53,7 @@ export const WALLS = [
   { floor: 0, a: [0, 4.7], b: [8.5, 4.7], open: [[2.95, 5.8]] },
   { floor: 0, a: [8.5, 4.7], b: [11.5, 4.7] },
   { floor: 0, a: [2.8, 4.7], b: [2.8, 7.2] },
-  { floor: 0, a: [11.5, 4.7], b: [11.5, 7.2], shut: [[5.3, 6.6]] },                         // down to the basement
+  { floor: 0, a: [11.5, 4.7], b: [11.5, 7.2], open: [[5.3, 6.6]] },                         // down to the basement
   // upstairs
   { floor: 1, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
   { floor: 1, ext: true, a: [0, -7.2], b: [0, 7.2] },
@@ -61,6 +67,13 @@ export const WALLS = [
   { floor: 1, a: [0, 2.5], b: [6.0, 2.5], shut: [[0.9, 2.1]] },
   { floor: 1, a: [6.0, 2.5], b: [6.0, 7.2], shut: [[3.15, 4.65]] },                          // Jinu's door
   { floor: 1, a: [2.75, 2.5], b: [2.75, 7.2] },
+  // basement
+  { floor: -1, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
+  { floor: -1, ext: true, a: [0, -7.2], b: [0, 7.2] },
+  { floor: -1, ext: true, a: [17.2, -7.2], b: [17.2, 7.2] },
+  { floor: -1, a: [8.65, -7.2], b: [8.65, 4.7], open: [[1.9, 3.4]] },
+  { floor: -1, a: [8.65, -2.45], b: [17.2, -2.45], open: [[9.9, 11.5], [14.5, 15.9]] },
+  { floor: -1, a: [13.1, -7.2], b: [13.1, -2.45] },
 ];
 
 // Built-in closets: solid blocks [x0, x1, z0, z1].
@@ -68,6 +81,7 @@ export const CLOSETS = [
   { floor: 0, r: [0, 2.8, 4.7, 7.2] },
   { floor: 1, r: [8.0, 9.6, -0.4, 1.8] },
   { floor: 1, r: [11.6, 17.2, -0.4, 0.8] },
+  { floor: -1, r: [0, 3.1, 2.9, 7.2] },              // the furnace nook
 ];
 
 // Furniture Minu can't walk through: footprints [x0, x1, z0, z1]. Minu slides along them.
@@ -96,6 +110,17 @@ export const FURNITURE = [
   { floor: 1, name: 'big bed', r: [2.0, 6.0, -7.2, -4.4] },
   { floor: 1, name: 'guest bed', mod: 'guest', r: [13.65, 15.55, -7.2, -4.3] },
   { floor: 1, name: 'guest dresser', mod: 'guest', r: [9.35, 10.65, -7.05, -6.55] },
+  // basement
+  { floor: -1, name: 'bar', r: [9.0, 11.3, 4.05, 4.65] },
+  { floor: -1, name: 'washer and dryer', r: [11.6, 14.3, 6.3, 7.2] },
+  { floor: -1, name: 'laundry sink', r: [14.4, 15.2, 6.5, 7.2] },
+  { floor: -1, name: 'boiler', r: [16.0, 17.2, 5.6, 7.2] },
+  { floor: -1, name: 'pantry shelves', r: [16.6, 17.2, -7.2, -2.6] },
+  { floor: -1, name: 'storage shelves', r: [8.75, 13.0, -7.2, -6.6] },
+  { floor: -1, name: 'sofa', r: [5.2, 6.05, 2.3, 4.3] },
+  { floor: -1, name: 'tv', r: [3.15, 3.55, 2.6, 4.0] },
+  { floor: -1, name: 'boxes', r: [0.3, 2.5, -6.9, -5.1] },
+  { floor: -1, name: 'old bike', r: [5.6, 7.6, -6.95, -6.45] },
 ];
 
 // The stairs run along the driveway side, from the front hall up to the upstairs hall.
@@ -108,7 +133,22 @@ export const STAIRS = {
   hole: [6.4, 10.0, 4.9, 7.2],                         // upstairs, the open stairwell
   base: [6.4, 11.5, 4.7, 7.2],                         // downstairs, the stairs and the basement steps
   time: 1.1,                                           // seconds to go up or down
+  lower: 0, upper: 1,                                  // the floors at the bottom and the top
 };
+// The basement steps go down from a doorway in the kitchen, under the main stairs, to the den.
+export const CELLAR_STAIRS = {
+  x0: 6.0, x1: 11.5, z0: 5.0, z1: 7.0,
+  bottom: { x0: 5.2, x1: 5.9, z0: 5.0, z1: 7.0 },      // in the den (basement) to go up
+  top: { x0: 11.0, x1: 11.75, z0: 5.3, z1: 6.6 },      // in the kitchen doorway to go down
+  arriveDown: [4.6, 6.0],
+  arriveUp: [12.4, 6.0],
+  landing: [10.9, 11.5, 5.3, 6.6],                     // downstairs, the top step inside the doorway
+  base: [6.0, 11.5, 4.8, 7.2],                         // basement, the steps themselves
+  time: 1.4,
+  lower: -1, upper: 0,
+};
+export const FLIGHTS = [STAIRS, CELLAR_STAIRS];
+export const FLOORS = [-1, 0, 1];
 
 export const SPEED = 3.4;            // Minu's top walking speed, units per second
 export const REACH = 1.5;            // how close Minu must be to use something
@@ -242,8 +282,9 @@ function makeWalk(floor) {
   for (const room of ROOMS) if (room.floor === floor && room.open) room.rects.forEach((r) => paint(r, 1));
   for (const c of CLOSETS) if (c.floor === floor) paint(c.r, 0);
   for (const f of FURNITURE) if (f.floor === floor) paint(f.r, 0);
-  if (floor === 0) paint(STAIRS.base, 0);
+  if (floor === 0) { paint(STAIRS.base, 0); paint(CELLAR_STAIRS.landing, 1); }
   if (floor === 1) paint(STAIRS.hole, 0);
+  if (floor === -1) paint(CELLAR_STAIRS.base, 0);
   const h = WALL_T / 2;
   for (const w of WALLS) {
     if (w.floor !== floor) continue;
@@ -283,7 +324,8 @@ function makeWalk(floor) {
   }
   return out;
 }
-let WALK_GRID = [makeWalk(0), makeWalk(1)];
+const makeGrids = () => Object.fromEntries(FLOORS.map((f) => [f, makeWalk(f)]));
+let WALK_GRID = makeGrids();
 
 // -- swapping rooms ------------------------------------------------------------------
 // A shuffled morning can also swap what two rooms are used for. Downstairs the living room
@@ -343,14 +385,14 @@ export function arrange(rooms = {}) {
     const [a, b] = sw.names.map((n) => BASE.names.indexOf(n));
     [ROOMS[a].name, ROOMS[b].name] = [BASE.names[b], BASE.names[a]];
   }
-  WALK_GRID = [makeWalk(0), makeWalk(1)];
+  WALK_GRID = makeGrids();
 }
 
 // Can Minu stand here?
 export function walkable(x, z, floor) {
   const i = cell(x, GRID.x0), j = cell(z, GRID.z0);
   if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.nz) return false;
-  return WALK_GRID[floor][j * GRID.nx + i] === 1;
+  return WALK_GRID[floor]?.[j * GRID.nx + i] === 1;
 }
 
 export class Level1 {
@@ -451,10 +493,14 @@ export class Level1 {
 
   checkStairs() {
     const m = this.minu;
-    const zone = m.floor === 0 ? STAIRS.bottom : STAIRS.top;
-    if (!inBox(m.x, m.z, zone)) { this.stairsArmed = true; return; }
+    let hit = null;
+    for (const f of FLIGHTS) {
+      if (m.floor === f.lower && inBox(m.x, m.z, f.bottom)) hit = { flight: f, up: true };
+      else if (m.floor === f.upper && inBox(m.x, m.z, f.top)) hit = { flight: f, up: false };
+    }
+    if (!hit) { this.stairsArmed = true; return; }
     if (!this.stairsArmed) return;
-    this.stairs = { t: 0, up: m.floor === 0 };
+    this.stairs = { t: 0, ...hit };
     this.stairsArmed = false;
     m.moving = true;
     this.sound('stairs');
@@ -463,13 +509,13 @@ export class Level1 {
 
   // Where Minu is while on the stairs: { x, y, z, face }.
   stairsPos() {
-    const s = this.stairs;
-    const k = Math.min(1, s.t / STAIRS.time);
+    const s = this.stairs, f = s.flight;
+    const k = Math.min(1, s.t / f.time);
     const u = s.up ? k : 1 - k;
     return {
-      x: STAIRS.x0 + (STAIRS.x1 - STAIRS.x0) * u,
-      y: FLOOR_H * u,
-      z: (STAIRS.z0 + STAIRS.z1) / 2,
+      x: f.x0 + (f.x1 - f.x0) * u,
+      y: FLOOR_H * (f.lower + u),
+      z: (f.z0 + f.z1) / 2,
       face: s.up ? Math.PI / 2 : -Math.PI / 2,
     };
   }
@@ -479,9 +525,9 @@ export class Level1 {
     s.t += dt;
     const p = this.stairsPos();
     this.minu.x = p.x; this.minu.z = p.z; this.minu.face = p.face;
-    if (s.t >= STAIRS.time) {
-      const [x, z] = s.up ? STAIRS.arriveUp : STAIRS.arriveDown;
-      this.place(x, z, s.up ? 1 : 0);
+    if (s.t >= s.flight.time) {
+      const [x, z] = s.up ? s.flight.arriveUp : s.flight.arriveDown;
+      this.place(x, z, s.up ? s.flight.upper : s.flight.lower);
       this.minu.face = 0;
       this.stairs = null;
       this.stairsArmed = false;
@@ -845,10 +891,12 @@ export class Level1 {
   guide() {
     const t = this.target();
     if (!t || t.pack || t.floor === this.minu.floor) return t;
-    const zone = this.minu.floor === 0 ? STAIRS.bottom : STAIRS.top;
+    const up = t.floor > this.minu.floor;
+    const flight = FLIGHTS.find((f) => (up ? f.lower : f.upper) === this.minu.floor);
+    const zone = up ? flight.bottom : flight.top;
     return {
       x: (zone.x0 + zone.x1) / 2, y: 0.4, z: (zone.z0 + zone.z1) / 2,
-      floor: this.minu.floor, stairs: t.floor > this.minu.floor ? 'up' : 'down',
+      floor: this.minu.floor, stairs: up ? 'up' : 'down',
     };
   }
 }

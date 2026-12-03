@@ -131,11 +131,16 @@ export class Level1View {
     this.minu.rotation.y += d * Math.min(1, dt * 12);
     animateKid(this.minu, dt, m.moving, !!m.holding, t);
 
-    // The upstairs hides while Minu is downstairs, so the camera can see in.
-    const wantUp = this.forceUp ?? (y > FLOOR_H * 0.5 || lv.state === 'win' ? 1 : 0);
-    this.parts.storeys[1].visible = wantUp === 1;
-    this.jinu.visible = wantUp === 1;
-    for (const g of this.itemGroups.values()) g.visible = g.userData.floor === 0 || wantUp === 1;
+    // The floors above Minu hide, so the camera can see in. In the basement the whole house and
+    // the garden hide, and the earth around the basement shows instead.
+    const vf = this.forceUp ?? (lv.state === 'win' || y > FLOOR_H * 0.5 ? 1 : y < -FLOOR_H * 0.5 ? -1 : 0);
+    this.parts.storeys[1].visible = vf === 1;
+    this.parts.storeys[0].visible = vf >= 0;
+    this.parts.foundation.visible = vf >= 0;
+    this.parts.basement.visible = vf === -1;
+    this.outdoors.group.visible = vf >= 0;
+    this.jinu.visible = vf === 1;
+    for (const g of this.itemGroups.values()) g.visible = g.userData.floor === vf || (g.userData.floor === 0 && vf === 1);
 
     // Held thing, carried overhead.
     if ((this.held?.id ?? null) !== m.holding) {
