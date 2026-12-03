@@ -1,0 +1,20 @@
+{
+  "name": "odyssey-3d",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Odyssey in smooth 3D (three.js). © 2026 Tae. All rights reserved. Free to play for personal use.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  }
+}
