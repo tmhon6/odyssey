@@ -443,7 +443,7 @@ async function start() {
     mode = 'piano';
     view.lv.setSteer(0, 0);
     // sit on the bench, facing the keys
-    view.lv.place(SPOTS.piano.x - 0.5, SPOTS.piano.z, 0);
+    view.lv.place(SPOTS.piano.x - 0.6, SPOTS.piano.z, 0);
     view.lv.minu.face = Math.PI / 2;
     $('piano').hidden = false;
     $('pad').hidden = true;

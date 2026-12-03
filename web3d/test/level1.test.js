@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, FURNITURE } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -165,4 +165,37 @@ test('the bus leaves when the clock runs out, and you can try again', () => {
   assert.equal(lv.state, 'play');
   assert.equal(lv.attempts, 2);
   assert.equal(lv.clock, BUS_TIME);
+});
+
+test('furniture is solid: Minu walks around it, never through it', () => {
+  const lv = new Level1();
+  const inside = () => FURNITURE.some((f) => f.floor === lv.minu.floor
+    && lv.minu.x > f.r[0] && lv.minu.x < f.r[1] && lv.minu.z > f.r[2] && lv.minu.z < f.r[3]);
+  const tries = [[4.2, -3.1, 0, 0, -1], [6.2, -5.0, 0, -1, -0.3], [12.8, -1.2, 0, 0, -1], [17.5, 3.6, 0, 1, 0], [14.5, 2.6, 1, 1, 0.1]];
+  for (const [x, z, f, sx, sz] of tries) {
+    lv.place(x, z, f);
+    lv.setSteer(sx, sz);
+    for (let t = 0; t < 3; t += 1 / 30) { lv.update(1 / 30); assert.ok(!inside(), `walking from ${x}, ${z} never goes into furniture`); }
+    lv.setSteer(0, 0);
+  }
+});
+
+test('with the furniture in, every part of each floor is still one connected space', () => {
+  const step = 0.1;
+  for (const floor of [0, 1]) {
+    const key = (i, j) => `${i},${j}`;
+    const cells = [];
+    for (let x = -1; x < 22; x += step) for (let z = -8; z < 8; z += step) if (walkable(x, z, floor)) cells.push([Math.round(x / step), Math.round(z / step)]);
+    const set = new Set(cells.map(([i, j]) => key(i, j)));
+    const seen = new Set([key(...cells[0])]);
+    const q = [cells[0]];
+    while (q.length) {
+      const [i, j] = q.pop();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = key(i + a, j + b);
+        if (set.has(k) && !seen.has(k)) { seen.add(k); q.push([i + a, j + b]); }
+      }
+    }
+    assert.equal(seen.size, set.size, `floor ${floor}: ${set.size - seen.size} places can't be walked to`);
+  }
 });

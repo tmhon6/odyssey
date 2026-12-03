@@ -70,6 +70,33 @@ export const CLOSETS = [
   { floor: 1, r: [11.6, 17.2, -0.4, 0.8] },
 ];
 
+// Furniture Minu can't walk through: footprints [x0, x1, z0, z1]. Minu slides along them.
+export const FURNITURE = [
+  // living room
+  { floor: 0, name: 'couch', r: [2.8, 5.6, -6.93, -5.97] },
+  { floor: 0, name: 'coffee table', r: [3.45, 4.95, -4.63, -3.78] },
+  { floor: 0, name: 'armchair', r: [0.78, 1.62, -1.85, -0.95] },
+  { floor: 0, name: 'lamp', r: [7.45, 7.75, -6.75, -6.45] },
+  { floor: 0, name: 'plant', r: [0.48, 0.92, -6.82, -6.38] },
+  { floor: 0, name: 'piano', r: [7.52, 8.4, 0.84, 2.36] },
+  // dining room
+  { floor: 0, name: 'dining table', r: [10.7, 14.9, -4.55, -1.85] },
+  { floor: 0, name: 'sideboard', r: [11.7, 13.9, -7.2, -6.56] },
+  // kitchen
+  { floor: 0, name: 'back counter', r: [11.6, 16.4, 1.34, 1.96] },
+  { floor: 0, name: 'sink counter', r: [13.1, 16.4, 6.49, 7.11] },
+  { floor: 0, name: 'fridge', r: [8.67, 9.43, 3.4, 4.4] },
+  { floor: 0, name: 'freezer', r: [20.0, 20.8, 5.45, 6.55] },
+  { floor: 0, name: 'kitchen table', r: [18.35, 19.85, 2.2, 5.0] },
+  // upstairs
+  { floor: 1, name: 'bunk bed', r: [15.75, 16.95, 1.45, 3.75] },
+  { floor: 1, name: 'dresser', r: [12.85, 14.35, 0.95, 1.55] },
+  { floor: 1, name: 'desk', r: [12.3, 13.7, 6.17, 6.83] },
+  { floor: 1, name: 'big bed', r: [2.0, 6.0, -7.2, -4.4] },
+  { floor: 1, name: 'guest bed', r: [13.65, 15.55, -7.2, -4.3] },
+  { floor: 1, name: 'guest dresser', r: [9.35, 10.65, -7.05, -6.55] },
+];
+
 // The stairs run along the driveway side, from the front hall up to the upstairs hall.
 export const STAIRS = {
   x0: 6.4, x1: 10.0, z0: 5.0, z1: 7.0,                 // bottom step at x0, top at x1
@@ -214,6 +241,7 @@ function makeWalk(floor) {
   };
   for (const room of ROOMS) if (room.floor === floor && room.open) room.rects.forEach((r) => paint(r, 1));
   for (const c of CLOSETS) if (c.floor === floor) paint(c.r, 0);
+  for (const f of FURNITURE) if (f.floor === floor) paint(f.r, 0);
   if (floor === 0) paint(STAIRS.base, 0);
   if (floor === 1) paint(STAIRS.hole, 0);
   const h = WALL_T / 2;
