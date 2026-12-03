@@ -4,6 +4,7 @@
 // Positions are in the rules' coordinates (see logic.js), so it flips with the rest of the house.
 import * as THREE from 'three/webgpu';
 import { mat, mesh, box, rod, ball, pbr } from '../models.js';
+import { turned } from '../furniture.js';
 import * as T from '../textures.js';
 import { ROOMS, BACK_Z, MAIN_W, WALL_T, FLOOR_H } from './logic.js';
 import { WINDOWS, WALL_H, wood } from './house.js';
@@ -15,16 +16,36 @@ const CURTAIN = {
   'Living room': '#b8863e', 'Dining room': '#e6d9bd', "Mom and Dad's room": '#e9e1d2',
   'Guest room': '#7f8f6c', 'Our bedroom': '#c9a03e',
 };
-// A drape: a plane hung in soft vertical folds, gathered a little at the top.
-function drapeGeometry(w, h, folds) {
-  const g = new THREE.PlaneGeometry(w, h, folds * 6, 6);
+// A drape: a plane hung in soft vertical folds, gathered at the rod and caught back by a tieback
+// partway down, so it pulls aside from the window and swells out below. `side` is -1 or 1: which way
+// the drape is pulled (its outer edge stays straight).
+function drapeGeometry(w, h, folds, side) {
+  const g = new THREE.PlaneGeometry(w, h, folds * 8, 24);
   const p = g.attributes.position;
+  const tie = 0.4;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i);
     const t = (y + h / 2) / h;                       // 0 at the hem, 1 at the rod
-    const amp = 0.035 * (0.75 + 0.25 * (1 - t));
-    p.setZ(i, Math.sin((x / w) * folds * Math.PI * 2) * amp);
-    p.setX(i, x * (0.82 + 0.18 * (1 - t)));          // gathered at the top
+    const pinch = t > tie ? 0.42 + 0.48 * Math.pow((t - tie) / (1 - tie), 0.8) : 0.42 + 0.5 * Math.pow((tie - t) / tie, 0.7);
+    const amp = 0.03 + 0.03 * (1 - pinch);
+    p.setZ(i, Math.sin((x / w) * folds * Math.PI * 2) * amp + (1 - pinch) * 0.05);
+    p.setX(i, x * pinch + side * (1 - pinch) * w * 0.5);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// The pelmet over the rod: a padded valance with a scalloped hem.
+function valanceGeometry(w, h) {
+  const g = new THREE.PlaneGeometry(w, h, 48, 6);
+  const p = g.attributes.position;
+  const swags = Math.max(2, Math.round(w / 0.5));
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    const t = (y + h / 2) / h;
+    const phase = ((x / w + 0.5) * swags) % 1;
+    const sag = Math.sin(phase * Math.PI);
+    p.setY(i, y - (1 - t) * sag * h * 0.45);
+    p.setZ(i, sag * 0.04 * (1 - t) + 0.01);
   }
   g.computeVertexNormals();
   return g;
@@ -34,17 +55,22 @@ function curtains(group, q, room) {
   const colour = CURTAIN[room];
   if (!colour) return;
   const cloth = curtainMats[colour] ??= pbr(T.fabricPBR(colour, 17), { repeat: [3, 3], side: THREE.DoubleSide });
-  const top = q.y + q.h / 2 + 0.22, bottom = q.y - q.h / 2 - 0.18;
+  const top = q.y + q.h / 2 + 0.22, bottom = q.y - q.h / 2 - 0.3;
   const z = BACK_Z + WALL_T / 2 + 0.1;
   const brass = mat('#b08d4a', { metalness: 0.85, roughness: 0.3 });
-  const rodMesh = rod(brass, 0.016, q.w + 0.9, [q.x, top, z], { rot: [0, 0, Math.PI / 2] });
-  group.add(rodMesh);
+  group.add(rod(brass, 0.016, q.w + 0.9, [q.x, top, z], { rot: [0, 0, Math.PI / 2] }));
   for (const s of [-1, 1]) group.add(ball(brass, 0.035, [q.x + s * (q.w / 2 + 0.45), top, z]));
-  const dw = 0.46, dh = top - bottom;
+  const dw = 0.62, dh = top - bottom;
+  const tassel = curtainMats.tassel ??= mat('#c9a04a', { roughness: 0.6 });
   for (const s of [-1, 1]) {
-    const d = mesh(drapeGeometry(dw, dh, 3), cloth, { pos: [q.x + s * (q.w / 2 + 0.17), bottom + dh / 2, z] });
-    group.add(d);
+    group.add(mesh(drapeGeometry(dw, dh, 3, s), cloth, { pos: [q.x + s * (q.w / 2 + 0.1), bottom + dh / 2, z] }));
+    // the tieback cord and its tassel
+    const tx = q.x + s * (q.w / 2 + 0.26), ty = bottom + dh * 0.4;
+    group.add(mesh(new THREE.TorusGeometry(0.07, 0.008, 6, 16), tassel, { pos: [tx, ty, z + 0.02], scale: [1.5, 0.5, 1] }));
+    group.add(ball(tassel, 0.022, [tx + s * 0.1, ty - 0.03, z + 0.06]));
+    group.add(mesh(new THREE.ConeGeometry(0.03, 0.12, 10), tassel, { pos: [tx + s * 0.1, ty - 0.1, z + 0.06], rot: [Math.PI, 0, 0] }));
   }
+  group.add(mesh(valanceGeometry(q.w + 1.0, 0.3), cloth, { pos: [q.x, top + 0.02, z + 0.05] }));
 }
 
 // -- paintings ------------------------------------------------------------------------------
@@ -143,13 +169,44 @@ const LAMP_LIGHT = new THREE.Color('#ffb466');
 function shadeMat(colour = '#f1e4c8') {
   return new THREE.MeshStandardMaterial({ color: colour, emissive: '#ffbf73', emissiveIntensity: 1.6, roughness: 0.9, side: THREE.DoubleSide });
 }
-// A table lamp: a turned base and a glowing fabric shade. Returns where its light sits.
+// A table lamp: a turned vase base on a brass stem, and a pleated fabric shade with a fringe, glowing.
+const shadeGeo = new Map();
+function pleatedShade(rTop, rBot, h) {
+  const key = [rTop, rBot, h].join();
+  if (!shadeGeo.has(key)) {
+    const g = new THREE.CylinderGeometry(rTop, rBot, h, 96, 1, true);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 48) * 0.025;
+      p.setX(i, x * k); p.setZ(i, z * k);
+    }
+    g.computeVertexNormals();
+    shadeGeo.set(key, g);
+  }
+  return shadeGeo.get(key);
+}
+let fringeTex = null;
+function fringeMat(colour) {
+  if (!fringeTex) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 32;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 6);
+    for (let x = 0; x < 256; x += 4) { g.fillRect(x, 6, 2, 20 + (x % 12 === 0 ? 4 : 0)); }
+    fringeTex = new THREE.CanvasTexture(c);
+    fringeTex.wrapS = THREE.RepeatWrapping;
+    fringeTex.repeat.set(3, 1);
+  }
+  return new THREE.MeshStandardMaterial({ color: colour, alphaMap: fringeTex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: '#ffbf73', emissiveIntensity: 0.4, roughness: 0.8 });
+}
 function tableLamp(group, x, y, z, { base = '#6d5a48', shade = '#f1e4c8', size = 1 } = {}) {
   const k = size;
-  group.add(mesh(new THREE.SphereGeometry(0.09 * k, 20, 12), mat(base, { roughness: 0.3, metalness: 0.1 }), { pos: [x, y + 0.1 * k, z], scale: [1, 1.1, 1] }));
-  group.add(rod(mat('#a8843f', { metalness: 0.85, roughness: 0.3 }), 0.012, 0.22 * k, [x, y + 0.28 * k, z]));
-  group.add(mesh(new THREE.CylinderGeometry(0.11 * k, 0.17 * k, 0.2 * k, 24, 1, true), shadeMat(shade), { pos: [x, y + 0.42 * k, z], shadow: false }));
-  return [x, y + 0.4 * k, z];
+  const vase = turned([[0, 0], [0.07, 0], [0.075, 0.015], [0.05, 0.03], [0.09, 0.12], [0.08, 0.18], [0.03, 0.24], [0.025, 0.26], [0, 0.26]].map(([r, h]) => [r * k, h * k]), 28);
+  group.add(mesh(vase, mat(base, { roughness: 0.25, metalness: 0.05 }), { pos: [x, y, z] }));
+  group.add(rod(mat('#a8843f', { metalness: 0.85, roughness: 0.3 }), 0.01, 0.16 * k, [x, y + 0.33 * k, z]));
+  group.add(mesh(pleatedShade(0.1 * k, 0.17 * k, 0.2 * k), shadeMat(shade), { pos: [x, y + 0.48 * k, z], shadow: false }));
+  group.add(mesh(new THREE.CylinderGeometry(0.172 * k, 0.172 * k, 0.04 * k, 48, 1, true), fringeMat('#c9a04a'), { pos: [x, y + 0.37 * k, z], shadow: false }));
+  return [x, y + 0.45 * k, z];
 }
 // A little brass chandelier over the dining table.
 function chandelier(group, x, y, z) {
@@ -217,10 +274,14 @@ function crown(group, floor) {
 }
 
 // -- putting it all in ------------------------------------------------------------------------
-export function decorate(storeys, basement = null) {
+export function decorate(storeys, basement = null, parts = {}) {
   const [down, up] = storeys;
-  const lamps = [];                 // { floor, at: [x, y, z], power }
-  const lamp = (floor, at, power = 1) => lamps.push({ floor, at, power });
+  const rooms = parts.rooms ?? { living: storeys[0], dining: storeys[0], bedroom: storeys[1], guest: storeys[1] };
+  // Each lamp remembers what it stands on (a storey, or a room's furniture that can move on a
+  // shuffled morning), so its light follows it.
+  const lamps = [];                 // { floor, on, at: [x, y, z] in `on`'s coordinates, power }
+  const anchorOf = { 0: storeys[0], 1: storeys[1], '-1': basement };
+  const lamp = (floor, at, power = 1, on = anchorOf[floor]) => lamps.push({ floor, on, at, power });
 
   for (const q of WINDOWS) curtains(storeys[q.floor], q, roomAt(q.floor, q.x, BACK_Z + 0.5));
   crown(down, 0);
@@ -232,11 +293,11 @@ export function decorate(storeys, basement = null) {
   framed(down, 'sea', 1, { x: 8.37, y: 1.75, z: -5.8, w: 1.1, h: 0.8, nx: -1, nz: 0 });
   framed(down, 'flowers', 4, { x: 8.63, y: 1.7, z: -5.8, w: 0.7, h: 0.9, nx: 1, nz: 0 });
   framed(down, 'hills', 5, { x: 17.07, y: 1.75, z: -5.9, w: 0.8, h: 0.6, nx: -1, nz: 0, frame: 'dark' });
-  lamp(0, tableLamp(down, 1.95, 0.55, -6.7, { base: '#2f4a5e' }), 1);
-  down.add(box(wood('#4a3326'), 0.5, 0.55, 0.45, [1.95, 0.275, -6.7], { r: 0.02 }));
-  lamp(0, [7.6, 1.55, -6.6], 1.1);                                   // the floor lamp by the couch
-  lamp(0, chandelier(down, 12.8, 2.25, -3.2), 1.5);
-  lamp(0, tableLamp(down, 13.7, 0.88, -6.8, { base: '#e9e2d0', size: 0.9 }), 0.8);
+  lamp(0, tableLamp(rooms.living, 1.95, 0.55, -6.7, { base: '#2f4a5e' }), 1, rooms.living);
+  rooms.living.add(box(wood('#4a3326'), 0.5, 0.55, 0.45, [1.95, 0.275, -6.7], { r: 0.02 }));
+  lamp(0, [7.6, 1.55, -6.6], 1.1, rooms.living);                    // the floor lamp by the couch
+  lamp(0, chandelier(rooms.dining, 12.8, 2.25, -3.2), 1.5, rooms.dining);
+  lamp(0, tableLamp(rooms.dining, 13.7, 0.88, -6.8, { base: '#e9e2d0', size: 0.9 }), 0.8, rooms.dining);
   // the kitchen's ceiling lights (no shades drawn: they would hang in front of the camera)
   lamp(0, [13.0, 2.4, 1.9], 0.9);
   lamp(0, [15.2, 2.4, 1.9], 0.9);
@@ -252,10 +313,10 @@ export function decorate(storeys, basement = null) {
   framed(up, 'sea', 10, { x: 6.13, y: 1.65, z: 0.2, w: 0.6, h: 0.45, nx: 1, nz: 0 });
   lamp(1, tableLamp(up, 2.3, 0.6, -6.65, { base: '#e9e2d0', size: 0.9 }), 0.8);
   lamp(1, tableLamp(up, 5.7, 0.6, -6.65, { base: '#e9e2d0', size: 0.9 }), 0.8);
-  lamp(1, tableLamp(up, 10.35, 1.0, -6.8, { base: '#7a2e2a' }), 0.9);
-  lamp(1, [13.6 + 0.45, 1.3, 1.25], 0.8);                            // the round lamp on the dresser
-  lamp(1, tableLamp(up, 12.55, 0.76, 6.6, { base: '#c9a03e', size: 0.8 }), 0.7);
-  bookshelf(up, 12.0, 6.95, Math.PI, 1.0, 1.5);
+  if (parts.guestDresser) lamp(1, tableLamp(parts.guestDresser, 0.35, 0.5, 0, { base: '#7a2e2a' }), 0.9, parts.guestDresser);
+  lamp(1, [13.6 + 0.45, 1.3, 1.25], 0.8, rooms.bedroom);             // the round lamp on the dresser
+  lamp(1, tableLamp(rooms.bedroom, 12.55, 0.76, 6.6, { base: '#c9a03e', size: 0.8 }), 0.7, rooms.bedroom);
+  bookshelf(rooms.bedroom, 12.0, 6.95, Math.PI, 1.0, 1.5);
   pottedPlant(up, 7.6, -1.0, 1.1, '#3f5670');
   pottedPlant(up, 16.7, -6.7, 1.0);
 
@@ -287,14 +348,15 @@ export function decorate(storeys, basement = null) {
     // `floor` is the storey showing on top (-1 basement, 0 downstairs, 1 upstairs).
     update(floor, focus) {
       if (!lights.length) return;
-      const list = lamps.filter((l) => l.floor === floor)
-        .map((l) => ({ l, d: near.set(l.at[0], 0, l.at[2]).distanceToSquared(focus) }))
-        .sort((a, b) => a.d - b.d);
+      const list = lamps.filter((l) => l.floor === floor && l.on).map((l) => {
+        const p = l.on.localToWorld(near.set(...l.at));
+        pool.parent?.worldToLocal(p);
+        return { l, p: p.clone(), d: (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2 };
+      }).sort((a, b) => a.d - b.d);
       lights.forEach((light, i) => {
         const pick = list[i];
         if (!pick) { light.intensity = 0; return; }
-        const [x, y, z] = pick.l.at;
-        light.position.set(x, y + pick.l.floor * FLOOR_H, z);
+        light.position.copy(pick.p);
         light.intensity = 2.2 * pick.l.power;
       });
     },

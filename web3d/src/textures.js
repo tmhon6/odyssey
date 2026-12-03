@@ -639,3 +639,40 @@ export function wainscotPBR(base = '#efe8da', seed = 23) {
     return { c: tint(c0, shade * (0.97 + n * 0.05)), h, r: 0.45 + n * 0.1 };
   }, { bump: 4 });
 }
+
+// A woven carpet: a field of small repeating flowers, a medallion in the middle, a patterned border
+// and a fringe of pile at the edge. One picture covers the whole carpet.
+export function carpetPBR(field = '#7a2e2a', border = '#e8d9b8', accent = '#2f3f52', seed = 27) {
+  const nz = valueNoise(seed), pile = valueNoise(seed + 1);
+  const cf = lin(field), cb = lin(border), ca = lin(accent);
+  return bake(512, (u, v) => {
+    const x = u - 0.5, y = v - 0.5;
+    const edge = Math.min(0.5 - Math.abs(x), 0.5 - Math.abs(y));
+    let c = cf, h = 0.5;
+    if (edge < 0.012) { c = tint(cb, 0.8); h = 0.2; }                         // the binding
+    else if (edge < 0.075) {
+      // border: a band of the light colour with a running vine of the accent
+      c = cb;
+      const along = Math.abs(x) > Math.abs(y) ? y : x;
+      const inB = (edge - 0.012) / 0.063;
+      if (Math.abs(inB - 0.5 + Math.sin(along * 60) * 0.25) < 0.12) c = ca;
+      if (inB < 0.1 || inB > 0.9) c = tint(ca, 0.9);
+    } else {
+      // field with little four-petal flowers
+      const gx = u * 18, gy = v * 18, fx = gx - Math.floor(gx) - 0.5, fy = gy - Math.floor(gy) - 0.5;
+      const a = Math.atan2(fy, fx), rr = Math.hypot(fx, fy);
+      if (rr < 0.18 + 0.08 * Math.cos(a * 4)) c = lerp3(cf, cb, 0.55);
+      if (rr < 0.06) c = ca;
+      // the medallion: rings and a star in the middle
+      const m = Math.hypot(x * 1.4, y * 1.9);
+      const star = 0.16 + 0.04 * Math.cos(Math.atan2(y, x) * 8);
+      if (m < star) c = m < 0.07 ? cb : ca;
+      else if (Math.abs(m - star - 0.03) < 0.012) c = cb;
+      // corner pieces
+      const cx = Math.abs(x) - 0.36, cy = Math.abs(y) - 0.36;
+      if (cx > 0 && cy > 0 && cx + cy < 0.1) c = ca;
+    }
+    const n = fbm(nz, u, v, 6, 3), p = pile(u * 256, v * 256, 256);
+    return { c: tint(c, (0.86 + n * 0.16) * (0.92 + p * 0.12)), h: h + p * 0.4, r: 0.95 };
+  }, { bump: 1.5 });
+}

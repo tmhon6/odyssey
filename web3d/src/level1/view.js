@@ -29,7 +29,7 @@ export class Level1View {
     house.traverse((o) => { if (o.userData.wall) this.walls.push(o); });
     this.ray = new THREE.Raycaster();
     this.root.add(house);
-    this.decor = decorate(parts.storeys, parts.basement);        // curtains, paintings, lamps (looks only)
+    this.decor = decorate(parts.storeys, parts.basement, parts);        // curtains, paintings, lamps (looks only)
     this.root.add(this.decor.group);
     this.spots = spots;
     this.parts = parts;
