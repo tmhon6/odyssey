@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, FURNITURE } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -182,7 +182,7 @@ test('furniture is solid: Minu walks around it, never through it', () => {
 
 test('with the furniture in, every part of each floor is still one connected space', () => {
   const step = 0.1;
-  for (const floor of [0, 1]) {
+  for (const floor of [-1, 0, 1]) {
     const key = (i, j) => `${i},${j}`;
     const cells = [];
     for (let x = -1; x < 22; x += step) for (let z = -8; z < 8; z += step) if (walkable(x, z, floor)) cells.push([Math.round(x / step), Math.round(z / step)]);
@@ -198,4 +198,44 @@ test('with the furniture in, every part of each floor is still one connected spa
     }
     assert.equal(seen.size, set.size, `floor ${floor}: ${set.size - seen.size} places can't be walked to`);
   }
+});
+
+test('the basement: down the steps from the kitchen, around its rooms, and back up', () => {
+  const lv = new Level1();
+  lv.place(13, 6.0, 0);                       // in the kitchen, by the basement doorway
+  assert.equal(roomName(lv), 'Kitchen');
+  lv.setSteer(-1, 0);
+  run(lv, 1.0);
+  assert.ok(lv.stairs, 'walking into the doorway takes the steps down');
+  lv.setSteer(0, 0);
+  run(lv, CELLAR_STAIRS.time + 0.2);
+  assert.equal(lv.minu.floor, -1);
+  assert.equal(roomName(lv), 'Basement den');
+  // the den opens onto the laundry room and the unfinished part
+  lv.place(7.5, 2.6, -1);
+  assert.equal(walk(lv, 1, 0, 1.5), 'Laundry room');
+  lv.place(10.7, -1.5, -1);
+  assert.equal(walk(lv, 0, -1, 1.5), 'Storage closet');
+  lv.place(15.2, -1.5, -1);
+  assert.equal(walk(lv, 0, -1, 1.5), 'Pantry');
+  lv.place(5, 2, -1);
+  assert.equal(walk(lv, 0, -1, 1.5), 'Unfinished basement');
+  // and back up
+  lv.place(...CELLAR_STAIRS.arriveDown, -1);
+  run(lv, 0.2);
+  lv.setSteer(1, 0);
+  run(lv, 1);
+  lv.setSteer(0, 0);
+  run(lv, CELLAR_STAIRS.time + 0.2);
+  assert.equal(lv.minu.floor, 0);
+  assert.equal(roomName(lv), 'Kitchen');
+});
+
+test('in the basement, the star leads back up the basement steps', () => {
+  const lv = new Level1();
+  lv.place(10, 2, -1);
+  const g = lv.guide();
+  assert.equal(g.stairs, 'up');
+  assert.equal(g.floor, -1);
+  assert.ok(g.x < 6.5, 'to the foot of the basement steps');
 });

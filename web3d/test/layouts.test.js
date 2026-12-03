@@ -108,7 +108,7 @@ test('with the rooms swapped, the couch is in the old dining room and every morn
 test('with the rooms swapped, each floor is still one connected space', () => {
   new Level1({ rooms: { down: true, up: true } });
   const step = 0.1;
-  for (const floor of [0, 1]) {
+  for (const floor of [-1, 0, 1]) {
     const key = (i, j) => `${i},${j}`;
     const cells = [];
     for (let x = -1; x < 22; x += step) for (let z = -8; z < 8; z += step) if (walkable(x, z, floor)) cells.push([Math.round(x / step), Math.round(z / step)]);
