@@ -28,6 +28,11 @@ export class Level1View {
     this.walls = [];
     house.traverse((o) => { if (o.userData.wall) this.walls.push(o); });
     this.ray = new THREE.Raycaster();
+    // where a tap sent Minu: a ring on the floor
+    this.goal = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 36), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.85, depthWrite: false }));
+    this.goal.rotation.x = -Math.PI / 2;
+    this.goal.visible = false;
+    scene.add(this.goal);
     this.root.add(house);
     this.decor = decorate(parts.storeys, parts.basement, parts);        // curtains, paintings, lamps (looks only)
     this.root.add(this.decor.group);
@@ -99,6 +104,21 @@ export class Level1View {
     else guestDresser.position.set(10.0, 0.5, -6.8);
   }
 
+  // The thing (spot or item) a ray from a tap hits first, if it's showing: {kind, name|uid}.
+  pick(ray) {
+    const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    const things = [...Object.values(this.spots), ...this.itemGroups.values()].filter(shown);
+    for (const h of ray.intersectObjects(things, true)) {
+      for (let o = h.object; o; o = o.parent) if (o.userData.target) return o.userData.target;
+    }
+    return null;
+  }
+  showGoal(x, z, floor) {
+    this.goal.position.set(this.worldX(x), floor * FLOOR_H + 0.03, z);
+    this.goal.visible = true;
+    this.goalT = 0;
+  }
+
   // Is there a wall (on a floor that's showing) between these two points?
   blocked(from, to) {
     const d = to.clone().sub(from);
@@ -138,6 +158,11 @@ export class Level1View {
     const lv = this.lv;
     lv.update(dt);
     for (const e of lv.events.splice(0)) this.onEvent(e);
+    if (this.goal.visible) {
+      this.goalT += dt;
+      this.goal.scale.setScalar(1 + Math.sin(this.goalT * 6) * 0.12);
+      if (!lv.route) this.goal.visible = false;
+    }
     this.syncItems();
 
     const m = lv.minu;
@@ -301,6 +326,7 @@ export class Level1View {
         keepReadable(model, this.layout.flip);
         g.add(model);
         g.userData.floor = f.floor;
+        g.userData.target = { kind: 'item', uid: f.uid };
         g.userData.steam = model.userData.steam;
         g.position.set(f.x, f.floor * FLOOR_H + f.y, f.z);
         g.scale.setScalar(0.01);       // pop in
@@ -335,7 +361,7 @@ export class Level1View {
     this.camX += (x - this.camX) * Math.min(1, dt * 3.5);
     this.camY += (this.minuY() - this.camY) * Math.min(1, dt * 4);
     // The house is deep, so the camera also follows Minu toward the back rooms (a little less than all the way).
-    const z = Math.max(-4.6, Math.min(3.2, (lv.state === 'win' ? SPOTS.door.z : lv.minu.z) * 0.8));
+    const z = Math.max(-5.2, Math.min(5.6, lv.state === 'win' ? SPOTS.door.z : lv.minu.z));
     this.camZ += (z - this.camZ) * Math.min(1, dt * 3);
     return { x: this.camX, y: this.camY, z: this.camZ };
   }

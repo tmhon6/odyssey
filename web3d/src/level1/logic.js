@@ -16,7 +16,7 @@ export const MAIN_W = 17.2;
 export const BACK_Z = -7.2;
 export const FRONT_Z = 7.2;
 export const WALL_T = 0.2;
-export const PAD = 0.35;             // how close Minu can get to a wall
+export const PAD = 0.28;             // how close Minu can get to a wall or furniture
 
 // Rooms, as rectangles [x0, x1, z0, z1] measured to the middle of the walls.
 // "open: false" rooms are locked.
@@ -395,6 +395,75 @@ export function walkable(x, z, floor) {
   return WALK_GRID[floor]?.[j * GRID.nx + i] === 1;
 }
 
+// -- finding the way: A* over the walking grid, two cells (0.1) at a time ---------------------
+const STRIDE = 2;
+const PNX = Math.floor(GRID.nx / STRIDE), PNZ = Math.floor(GRID.nz / STRIDE);
+const PRES = GRID.res * STRIDE;
+const pcx = (i) => GRID.x0 + (i + 0.5) * PRES, pcz = (j) => GRID.z0 + (j + 0.5) * PRES;
+const pcell = (v, o) => Math.floor((v - o) / PRES);
+// Can Minu walk in a straight line from a to b?
+export function clearLine(ax, az, bx, bz, floor) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.04);
+  for (let k = 1; k <= n; k++) if (!walkable(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, floor)) return false;
+  return true;
+}
+// The nearest place Minu can stand to (x, z), within `reach`.
+export function nearestWalkable(x, z, floor, reach = 2) {
+  if (walkable(x, z, floor)) return { x, z };
+  for (let r = 0.05; r <= reach; r += 0.05) {
+    for (let a = 0; a < 6.283; a += 0.2 / Math.max(1, r * 4)) {
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (walkable(px, pz, floor)) return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+// A list of points from (fx, fz) to (tx, tz) on one floor, or null if there's no way.
+export function findPath(fx, fz, tx, tz, floor) {
+  const end = nearestWalkable(tx, tz, floor);
+  if (!end) return null;
+  if (clearLine(fx, fz, end.x, end.z, floor)) return [end];
+  const ok = (i, j) => i >= 0 && j >= 0 && i < PNX && j < PNZ && walkable(pcx(i), pcz(j), floor);
+  const si = pcell(fx, GRID.x0), sj = pcell(fz, GRID.z0), ei = pcell(end.x, GRID.x0), ej = pcell(end.z, GRID.z0);
+  const N = PNX * PNZ, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  const open = [];                  // a small binary heap of [f, index]
+  const push = (f, k) => { open.push([f, k]); let c = open.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (open[p][0] <= open[c][0]) break; [open[p], open[c]] = [open[c], open[p]]; c = p; } };
+  const pop = () => { const top = open[0], last = open.pop(); if (open.length) { open[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < open.length && open[l][0] < open[m][0]) m = l; if (r < open.length && open[r][0] < open[m][0]) m = r; if (m === c) break; [open[m], open[c]] = [open[c], open[m]]; c = m; } } return top; };
+  const h = (i, j) => Math.hypot(i - ei, j - ej);
+  const start = sj * PNX + si, goal = ej * PNX + ei;
+  g[start] = 0; push(h(si, sj), start);
+  const steps = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  let found = false;
+  while (open.length) {
+    const [, k] = pop();
+    if (done[k]) continue;
+    done[k] = 1;
+    if (k === goal) { found = true; break; }
+    const i = k % PNX, j = (k - i) / PNX;
+    for (const [di, dj, c] of steps) {
+      const ni = i + di, nj = j + dj;
+      if (!ok(ni, nj) || (di && dj && (!ok(i + di, j) || !ok(i, j + dj)))) continue;
+      const nk = nj * PNX + ni, ng = g[k] + c;
+      if (ng < g[nk]) { g[nk] = ng; from[nk] = k; push(ng + h(ni, nj), nk); }
+    }
+  }
+  if (!found) return null;
+  const cells = [];
+  for (let k = goal; k !== -1 && k !== start; k = from[k]) cells.push(k);
+  cells.reverse();
+  const pts = cells.map((k) => { const i = k % PNX; return { x: pcx(i), z: pcz((k - i) / PNX) }; });
+  pts[pts.length - 1] = end;
+  // Cut corners: keep only the points Minu can't see past.
+  const out = [];
+  let ax = fx, az = fz;
+  for (let n = 0; n < pts.length; n++) {
+    const nxt = pts[n + 1];
+    if (nxt && clearLine(ax, az, nxt.x, nxt.z, floor)) continue;
+    out.push(pts[n]); ax = pts[n].x; az = pts[n].z;
+  }
+  return out;
+}
+
 export class Level1 {
   // `shuffle`: a seed that moves the loose things to each other's places (0 keeps them put).
   // `rooms`: which floors swap their rooms, { down, up } (see arrange).
@@ -431,6 +500,7 @@ export class Level1 {
     this.attempts = 1;
     this.firstItem = null;
     this.steer = { x: 0, z: 0 };     // stick or keys: which way, and how hard
+    this.route = null;               // where Minu is walking by itself (see goTo)
     this.events = [];                // sounds and moments for the scene
   }
 
@@ -448,7 +518,71 @@ export class Level1 {
   busy() { return this.state !== 'play' || this.rhinoRun !== null || this.stairs !== null; }
 
   // -- walking -----------------------------------------------------------------
-  setSteer(x, z) { this.steer.x = x; this.steer.z = z; }
+  setSteer(x, z) {
+    if (x || z) this.route = null;   // walking by hand stops a "go there"
+    this.steer.x = x; this.steer.z = z;
+  }
+
+  // -- going somewhere by itself (tap a place, or follow the star) -----------------------
+  // `use`: a thing ({kind, name|uid}) to use on arrival. Goes up or down the stairs if needed.
+  goTo(x, z, floor, use = null) {
+    if (this.state !== 'play') return false;
+    this.route = { x, z, floor, use, path: null, leg: null, stuck: 0, best: Infinity };
+    return true;
+  }
+  // Follow the star: to the next thing to do (and use it), or pack what's in hand.
+  goToGuide() {
+    const t = this.target();
+    if (!t) return false;
+    if (t.pack) { this.pack(); return true; }
+    const near = this.thingAt(t.x, t.z, t.floor);
+    return this.goTo(t.x, t.z, t.floor, near);
+  }
+  // The thing (spot or item) right at a point, if any.
+  thingAt(x, z, floor) {
+    for (const [name, s] of Object.entries(SPOTS)) if (s.floor === floor && dist(x, z, s.x, s.z) < 0.05) return { kind: 'spot', name };
+    for (const f of this.floor) if (f.floor === floor && dist(x, z, f.x, f.z) < 0.05) return { kind: 'item', uid: f.uid };
+    return null;
+  }
+  followRoute(dt) {
+    const r = this.route, m = this.minu;
+    if (!r || this.busy()) return;
+    // A thing to use: stop as soon as it's the one A would pick.
+    const here = () => r.use && JSON.stringify(this.nearest()) === JSON.stringify(r.use) && dist(m.x, m.z, r.x, r.z) < REACH - 0.3;
+    if (r.floor === m.floor && here()) { this.stopRoute(); this.use(r.use); return; }
+    // This leg: to the goal, or to the stairs that lead toward it.
+    let leg;
+    if (r.floor === m.floor) leg = { x: r.x, z: r.z, final: true };
+    else {
+      const up = r.floor > m.floor;
+      const f = FLIGHTS.find((q) => (up ? q.lower : q.upper) === m.floor);
+      const zone = up ? f.bottom : f.top;
+      leg = { x: (zone.x0 + zone.x1) / 2, z: (zone.z0 + zone.z1) / 2, final: false };
+    }
+    const key = `${m.floor}:${leg.x.toFixed(2)},${leg.z.toFixed(2)}`;
+    if (!r.path || r.leg !== key) {
+      r.path = findPath(m.x, m.z, leg.x, leg.z, m.floor);
+      r.leg = key; r.best = Infinity; r.stuck = 0;
+      if (!r.path) { this.stopRoute(); return; }
+    }
+    while (r.path.length && dist(m.x, m.z, r.path[0].x, r.path[0].z) < 0.12) { r.path.shift(); r.best = Infinity; }
+    if (!r.path.length) {
+      if (leg.final) { const use = r.use; this.stopRoute(); if (use && JSON.stringify(this.nearest()) === JSON.stringify(use)) this.use(use); }
+      else r.path = [{ x: leg.x + (Math.random() - 0.5) * 0.1, z: leg.z }];   // nudge onto the stairs
+      return;
+    }
+    const p = r.path[0];
+    const d = dist(m.x, m.z, p.x, p.z);
+    // Give up if Minu stops getting closer for a while.
+    if (d < r.best - 0.05) { r.best = d; r.stuck = 0; } else if ((r.stuck += dt) > 1.5) { this.stopRoute(); return; }
+    const k = Math.min(1, d / 0.3 + 0.35);         // slow a little for the last step
+    this.steer.x = ((p.x - m.x) / d) * k;
+    this.steer.z = ((p.z - m.z) / d) * k;
+  }
+  stopRoute() {
+    this.route = null;
+    this.steer.x = this.steer.z = 0;
+  }
 
   // Put Minu somewhere (used when arriving and by the tests).
   place(x, z, floor) {
@@ -465,6 +599,16 @@ export class Level1 {
     const step = push * SPEED * dt;
     const ok = (x, z) => walkable(x, z, m.floor);
     let nx = m.x + dx * step, nz = m.z + dz * step;
+    // Blocked straight ahead: try veering a little to either side first, so Minu glides around
+    // corners and into doorways instead of stopping dead.
+    if (!ok(nx, nz)) {
+      for (const a of [0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) {
+        const c = Math.cos(a), sn = Math.sin(a);
+        const vx = dx * c - dz * sn, vz = dx * sn + dz * c;
+        const s2 = step * Math.cos(a);
+        if (ok(m.x + vx * s2, m.z + vz * s2)) { nx = m.x + vx * s2; nz = m.z + vz * s2; break; }
+      }
+    }
     if (!ok(nx, nz)) {
       if (ok(nx, m.z) && Math.abs(dx) > 0.2) nz = m.z;
       else if (ok(m.x, nz) && Math.abs(dz) > 0.2) nx = m.x;
@@ -603,6 +747,7 @@ export class Level1 {
     }
     if (this.hintT > 0) this.hintT -= dt;
 
+    this.followRoute(dt);
     this.moveMinu(dt);
     this.checkWin();
   }

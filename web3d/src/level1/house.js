@@ -481,7 +481,9 @@ export function buildHouse() {
     const zc = (STAIRS.z0 + STAIRS.z1) / 2;
     for (let i = 0; i < n; i++) {
       const h = ((i + 1) * FLOOR_H) / n;
-      down.add(box(paintMat, run + 0.01, h, depth, [STAIRS.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 }));
+      const step = box(paintMat, run + 0.01, h, depth, [STAIRS.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 });
+      step.userData.wall = true;            // the stairs can hide Minu too
+      down.add(step);
       down.add(box(pbr(surf.oak('#b3875a'), { repeat: [0.3, 1] }), run + 0.04, 0.04, depth + 0.02, [STAIRS.x0 + run * (i + 0.5), h, zc], { r: 0.01, shadow: false }));
     }
     // banister along the room side of the stairs
@@ -691,7 +693,9 @@ function buildBasement(g) {
   const tread = pbr(surf.wood('#8a6a4a'), { repeat: [0.3, 1] });
   for (let i = 0; i < n; i++) {
     const h = ((i + 1) * FLOOR_H) / n;
-    g.add(box(paintMat, run + 0.01, h, depth, [S.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 }));
+    const step = box(paintMat, run + 0.01, h, depth, [S.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 });
+    step.userData.wall = true;            // the stairs can hide Minu too
+    g.add(step);
     g.add(box(tread, run + 0.04, 0.04, depth + 0.02, [S.x0 + run * (i + 0.5), h, zc], { r: 0.01, shadow: false }));
   }
   // a wall along the open side of the steps, with a handrail

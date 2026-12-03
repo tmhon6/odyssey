@@ -239,3 +239,31 @@ test('in the basement, the star leads back up the basement steps', () => {
   assert.equal(g.floor, -1);
   assert.ok(g.x < 6.5, 'to the foot of the basement steps');
 });
+
+test('tap to go: Minu finds the way, even to another floor, and uses the thing on arrival', () => {
+  const lv = new Level1();                       // starts in the upstairs hall
+  assert.ok(lv.goTo(SPOTS.fridge.x, SPOTS.fridge.z, 0, { kind: 'spot', name: 'fridge' }));
+  for (let t = 0; t < 20 && lv.route; t += 1 / 30) lv.update(1 / 30);
+  assert.equal(lv.route, null, 'got there');
+  assert.equal(lv.minu.floor, 0);
+  assert.equal(lv.minu.holding, 'milk', 'opened the fridge on arrival');
+  // across the house and down to the basement
+  lv.goTo(4.5, -3, -1);
+  for (let t = 0; t < 30 && lv.route; t += 1 / 30) lv.update(1 / 30);
+  assert.equal(lv.minu.floor, -1);
+  assert.ok(Math.hypot(lv.minu.x - 4.5, lv.minu.z + 3) < 0.3);
+  // walking by hand stops it
+  lv.goTo(12, 2, -1);
+  lv.update(1 / 30);
+  lv.setSteer(1, 0);
+  assert.equal(lv.route, null);
+});
+
+test('following the star does the morning\'s first steps by itself', () => {
+  const lv = new Level1();
+  for (let n = 0; n < 3; n++) {
+    lv.goToGuide();
+    for (let t = 0; t < 25 && lv.route; t += 1 / 30) lv.update(1 / 30);
+  }
+  assert.ok(lv.delivered.length >= 1 || lv.minu.holding, 'made progress');
+});

@@ -115,6 +115,7 @@ async function start() {
   let camMode = 'dollhouse';
   const camSmooth = { pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, fresh: true };
   let camYaw = 0;                       // which way the camera faces, so the stick walks "away from the camera"
+  let steerYaw = 0;                     // the camera direction the stick is read against (see steer)
   const minuAt = new THREE.Vector3(), minuDir = new THREE.Vector3();
   function setCamera(name) {
     if (!CAMERAS.includes(name)) return;
@@ -355,15 +356,22 @@ async function start() {
     if (mode !== 'play' || stick) return;
     audio.unlock();
     zone.setPointerCapture?.(e.pointerId);
-    stick = { id: e.pointerId, bx: e.clientX, by: e.clientY };
+    stick = { id: e.pointerId, bx: e.clientX, by: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), far: 0 };
     stickEl.hidden = false;
     $('stickhint').hidden = true;
     moveStick(e);
   });
-  zone.addEventListener('pointermove', (e) => { if (stick && e.pointerId === stick.id) moveStick(e); });
+  zone.addEventListener('pointermove', (e) => {
+    if (!stick || e.pointerId !== stick.id) return;
+    stick.far = Math.max(stick.far, Math.hypot(e.clientX - stick.x0, e.clientY - stick.y0));
+    moveStick(e);
+  });
   const endStick = (e) => {
     if (!stick || e.pointerId !== stick.id) return;
+    // A quick tap (no drag) walks Minu to the place, or the thing, under the finger.
+    const tap = stick.far < 10 && performance.now() - stick.t0 < 350;
     stick = null;
+    if (tap && e.type === 'pointerup') tapGo(e.clientX, e.clientY);
     stickEl.hidden = true;
     stickVec.x = stickVec.z = 0;
   };
@@ -393,7 +401,7 @@ async function start() {
   lookZone.addEventListener('pointerdown', (e) => {
     if (mode !== 'play' || looking) return;
     lookZone.setPointerCapture?.(e.pointerId);
-    looking = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: look.yawGoal, pitch: look.pitchGoal, moved: false };
+    looking = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: look.yawGoal, pitch: look.pitchGoal, moved: false, t0: performance.now() };
     $('lookhint').hidden = true;
   });
   lookZone.addEventListener('pointermove', (e) => {
@@ -411,12 +419,42 @@ async function start() {
     if (!looking.moved) {
       const now = performance.now();
       if (now - lastLookTap < 350) { look.yawGoal = 0; look.pitchGoal = 0; }
+      else if (e.type === 'pointerup' && now - looking.t0 < 350) tapGo(e.clientX, e.clientY);
       lastLookTap = now;
     }
     looking = null;
   };
   lookZone.addEventListener('pointerup', endLook);
   lookZone.addEventListener('pointercancel', endLook);
+
+  // -- tap to go: walk to the place (or the thing) under the finger or the mouse ------------
+  const tapRay = new THREE.Raycaster(), tapNdc = new THREE.Vector2(), tapHit = new THREE.Vector3();
+  function tapGo(cx, cy) {
+    if (mode !== 'play') return;
+    const r = canvas.getBoundingClientRect();
+    tapNdc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    tapRay.setFromCamera(tapNdc, camera);
+    const lv = view.lv, f = lv.minu.floor;
+    // a thing first: walk up to it and use it
+    const thing = view.pick(tapRay);
+    if (thing) {
+      const p = thing.kind === 'spot' ? SPOTS[thing.name] : lv.item(thing.uid);
+      if (p && p.floor === f) { lv.goTo(p.x, p.z, p.floor, thing); view.showGoal(p.x, p.z, p.floor); return; }
+    }
+    // else the floor Minu is on
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -f * FLOOR_H);
+    if (!tapRay.ray.intersectPlane(plane, tapHit)) return;
+    const x = view.worldX(tapHit.x), z = tapHit.z;
+    if (lv.goTo(x, z, f)) view.showGoal(x, z, f);
+  }
+  // Follow the star: walk to the next thing to do and use it (the yellow pill, or G).
+  function goStar() {
+    if (mode !== 'play') return;
+    audio.unlock();
+    view.lv.goToGuide();
+  }
+  ui.edge.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); goStar(); });
+  $('gostar').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); goStar(); });
 
   // -- the key help strip and camera names (like the train game) -----------------------------------
   const keyhint = $('keyhint');
@@ -515,6 +553,7 @@ async function start() {
     if (['x', 'q'].includes(k)) view.lv.drop();
     if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
     if (k === 'r') { look.yawGoal = 0; look.pitchGoal = 0; }
+    if (k === 'g') goStar();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
@@ -534,8 +573,19 @@ async function start() {
     const z = (k('s', 's') ? 1 : 0) - (k('w', 'w') ? 1 : 0);
     const ix = x || z ? x : stickVec.x;
     const iz = x || z ? z : stickVec.z;
-    // "Up" on the stick always walks away from the camera, however the view is turned.
-    const c = Math.cos(camYaw), sn = Math.sin(camYaw);
+    // Walking by itself (tap to go, or following the star) until the stick or keys take over.
+    if (!ix && !iz && view.lv.route) { steerYaw = camYaw; return; }
+    // "Up" on the stick always walks away from the camera, however the view is turned. In the
+    // cameras that swing round behind Minu, the direction is held while the stick is held, so
+    // turning Minu doesn't turn the controls under your thumb.
+    if (!ix && !iz) steerYaw = camYaw;
+    else if (camMode === 'dollhouse' || camMode === 'above') steerYaw = camYaw;
+    else {
+      let d = camYaw - steerYaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      steerYaw += d * Math.min(1, dt * 0.4);
+    }
+    const c = Math.cos(steerYaw), sn = Math.sin(steerYaw);
     const sx = ix * c + iz * sn;
     const sz = -ix * sn + iz * c;
     // The rules don't know the house may be drawn flipped, so flip the stick's left and right too.
