@@ -1,13 +1,13 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, ROOMS, SPOTS, ITEMS, RHINO_Z, FLOOR_H } from './logic.js';
+import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { makeKid, animateKid, makeItem, makeGuideStar, makeRhino, ball } from '../models.js';
 import * as audio from '../audio.js';
 
 const DOOR_SHUT = -Math.PI / 2;
-export const JINU_AT = [17.0, 0.3];   // where Jinu waits in the bathroom
+export const JINU_AT = [4.3, 4.9];    // where Jinu waits in the bathroom
 
 export class Level1View {
   constructor(scene, camera) {
@@ -46,6 +46,7 @@ export class Level1View {
     this.flying = [];              // laundry, dust and confetti bits
     this.camX = 0;
     this.camY = 0;
+    this.camZ = 0;
     this.upShown = 1;              // how much of the upstairs shows (0 hides it when Minu is downstairs)
     this.reset();
   }
@@ -62,6 +63,7 @@ export class Level1View {
     this.winT = 0;
     this.camX = this.lv.minu.x;
     this.camY = this.lv.minu.floor * FLOOR_H;
+    this.camZ = this.lv.minu.z * 0.8;
     this.syncItems();
   }
 
@@ -87,7 +89,7 @@ export class Level1View {
     animateKid(this.minu, dt, m.moving, !!m.holding, t);
 
     // The upstairs hides while Minu is downstairs, so the camera can see in.
-    const wantUp = y > FLOOR_H * 0.5 || lv.state === 'win' ? 1 : 0;
+    const wantUp = this.forceUp ?? (y > FLOOR_H * 0.5 || lv.state === 'win' ? 1 : 0);
     this.parts.storeys[1].visible = wantUp === 1;
     this.jinu.visible = wantUp === 1;
     for (const g of this.itemGroups.values()) g.visible = g.userData.floor === 0 || wantUp === 1;
@@ -123,7 +125,7 @@ export class Level1View {
     if (near) {
       const p = near.kind === 'spot' ? SPOTS[near.name] : lv.item(near.uid);
       this.ring.visible = true;
-      this.ring.position.set(p.x, p.floor * FLOOR_H + 0.03, Math.max(p.z, -2.4) + 0.1);
+      this.ring.position.set(p.x, p.floor * FLOOR_H + 0.03, p.z + 0.1);
       this.ring.scale.setScalar(1 + Math.sin(t * 6) * 0.08);
     } else {
       this.ring.visible = false;
@@ -136,9 +138,9 @@ export class Level1View {
     // Rhino charge.
     if (lv.rhinoRun !== null) {
       this.rhino.visible = true;
-      this.rhino.position.set(lv.rhinoRun, FLOOR_H + Math.abs(Math.sin(t * 20)) * 0.08, RHINO_Z);
-      this.rhino.rotation.y = Math.PI / 2;
-      if (Math.random() < dt * 30) this.puff(lv.rhinoRun - 0.4, FLOOR_H, RHINO_Z);
+      this.rhino.position.set(lv.rhinoRun, FLOOR_H + Math.abs(Math.sin(t * 20)) * 0.08, RHINO.z);
+      this.rhino.rotation.y = -Math.PI / 2;
+      if (Math.random() < dt * 30) this.puff(lv.rhinoRun + 0.4, FLOOR_H, RHINO.z);
     } else {
       this.rhino.visible = false;
     }
@@ -146,7 +148,7 @@ export class Level1View {
     // Jinu waits in the bathroom, tapping his foot, and turns to the door when he talks.
     if (lv.state !== 'win') {
       this.jinu.position.set(JINU_AT[0], FLOOR_H + (lv.jinuT > 0 ? Math.abs(Math.sin(t * 8)) * 0.06 : 0), JINU_AT[1]);
-      this.jinu.rotation.y = lv.jinuT > 0 ? -1.2 : Math.sin(t * 0.7) * 0.5;
+      this.jinu.rotation.y = lv.jinuT > 0 ? 1.2 : Math.sin(t * 0.7) * 0.5;
       animateKid(this.jinu, dt, false, false, t);
       this.jinu.userData.arms[1].rotation.x = lv.jinuT > 0 ? -2.4 + Math.sin(t * 10) * 0.3 : 0;
     }
@@ -158,9 +160,9 @@ export class Level1View {
       h.rotation.y += (DOOR_SHUT + 1.6 - h.rotation.y) * Math.min(1, dt * 3);
       if (this.winT > 0.5) {
         const k = Math.min(1, (this.winT - 0.5) / 1.6);
-        const x0 = JINU_AT[0], x1 = SPOTS.door.x - 1.4;
+        const x0 = JINU_AT[0], x1 = SPOTS.door.x + 1.3;
         this.jinu.position.set(x0 + (x1 - x0) * k, FLOOR_H, JINU_AT[1] + (SPOTS.door.z - JINU_AT[1]) * Math.min(1, k * 3));
-        this.jinu.rotation.y = k < 1 ? -Math.PI / 2 : 0;
+        this.jinu.rotation.y = k < 1 ? Math.PI / 2 : 0;
         animateKid(this.jinu, dt, k < 1, false, t);
         if (k >= 1) this.jinu.position.y = FLOOR_H + Math.abs(Math.sin(t * 6)) * 0.25;
       }
@@ -207,13 +209,13 @@ export class Level1View {
   puff(x, y, z) {
     const p = ball('#efe6d8', 0.12 + Math.random() * 0.1, [x, y + 0.15, z + (Math.random() - 0.5) * 0.4], { lo: true, shadow: false });
     this.root.add(p);
-    this.flying.push({ o: p, v: new THREE.Vector3(-1, 0.8, (Math.random() - 0.5)), life: 0.5, g: 0, fade: true, floorY: y });
+    this.flying.push({ o: p, v: new THREE.Vector3(1, 0.8, (Math.random() - 0.5)), life: 0.5, g: 0, fade: true, floorY: y });
   }
 
   confetti() {
     const cols = ['#ffd23f', '#e85d5d', '#3d7fd9', '#6cc070', '#c78ad9'];
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.12), new THREE.MeshBasicMaterial({ color: cols[Math.floor(Math.random() * cols.length)], side: THREE.DoubleSide }));
-    p.position.set(SPOTS.door.x - 1.5 + (Math.random() - 0.5) * 3, FLOOR_H + 3.0, -1 + Math.random() * 2);
+    p.position.set(SPOTS.door.x + 1.8 + (Math.random() - 0.5) * 3, FLOOR_H + 3.0, SPOTS.door.z - 1 + Math.random() * 2);
     this.root.add(p);
     this.flying.push({ o: p, v: new THREE.Vector3((Math.random() - 0.5) * 1.5, -0.5, 0), life: 3, g: 0.08, floorY: FLOOR_H });
   }
@@ -257,13 +259,16 @@ export class Level1View {
   // Where the camera looks: follow Minu along the house and between the floors.
   cameraFocus(dt, viewW) {
     const lv = this.lv;
-    let x = lv.state === 'win' ? SPOTS.door.x - 1.5 : lv.minu.x;
+    let x = lv.state === 'win' ? SPOTS.door.x + 1.8 : lv.minu.x;
     const half = viewW / 2 - 0.4;
     x = Math.max(half, Math.min(HOUSE_W - half, x));
     if (half * 2 > HOUSE_W) x = HOUSE_W / 2;
     this.camX += (x - this.camX) * Math.min(1, dt * 3.5);
     this.camY += (this.minuY() - this.camY) * Math.min(1, dt * 4);
-    return { x: this.camX, y: this.camY };
+    // The house is deep, so the camera also follows Minu toward the back rooms (a little less than all the way).
+    const z = Math.max(-4.6, Math.min(3.2, (lv.state === 'win' ? SPOTS.door.z : lv.minu.z) * 0.8));
+    this.camZ += (z - this.camZ) * Math.min(1, dt * 3);
+    return { x: this.camX, y: this.camY, z: this.camZ };
   }
 
   // For the HUD: where on screen is a 3D point? null when behind the camera.
@@ -273,7 +278,7 @@ export class Level1View {
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
   }
 
-  get roomName() { return ROOMS[this.lv.room].name; }
+  get roomName() { return this.lv.roomName; }
 }
 
 export { ITEMS };

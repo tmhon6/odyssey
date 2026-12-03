@@ -5,35 +5,80 @@
 // the bus.
 //
 // This file is only the rules, with no drawing, so it can be tested on its
-// own. The house has two floors seen from the front like a dollhouse, each a
-// row of three rooms. x runs left to right, z from the back wall (-3) to the
-// front (+3), y is up. Floor 0 is downstairs and floor 1 is upstairs.
+// own. The house follows the family's floor plans, drawn as a mirror image, and
+// is seen from the driveway side like a dollhouse with that side cut away.
+// x runs left to right (the street is off to the left), z from the back wall
+// (-7.2) to the cut-away front (+7.2), y is up. Floor 0 is downstairs, 1 upstairs.
 
 export const FLOOR_H = 3.4;          // height of one storey
-export const HOUSE_W = 21;
-export const BACK_Z = -3;
-export const WALK = { zMin: -2.2, zMax: 2.4, pad: 0.45 };
-// The doorways between rooms are near the front of each inside wall.
-export const DOOR = { z: 1.1, half: 0.85 };
+export const HOUSE_W = 21;           // the main house is 0..17.2, the kitchen addition reaches 21
+export const MAIN_W = 17.2;
+export const BACK_Z = -7.2;
+export const FRONT_Z = 7.2;
+export const WALL_T = 0.2;
+export const PAD = 0.35;             // how close Minu can get to a wall
 
-// Each floor, left to right. "open" says if Minu can walk in.
+// Rooms, as rectangles [x0, x1, z0, z1] measured to the middle of the walls.
+// "open: false" rooms are locked.
 export const ROOMS = [
-  { name: 'Kitchen', floor: 0, x0: 0, x1: 8, open: true },
-  { name: 'Downstairs hall', floor: 0, x0: 8, x1: 13, open: true },
-  { name: 'Living room', floor: 0, x0: 13, x1: 21, open: true },
-  { name: 'Bedroom', floor: 1, x0: 0, x1: 8, open: true },
-  { name: 'Upstairs hall', floor: 1, x0: 8, x1: 15, open: true },
-  { name: 'Bathroom', floor: 1, x0: 15, x1: 21, open: false },
+  { name: 'Living room', floor: 0, rects: [[0, 8.5, -7.2, 4.7]], open: true },
+  { name: 'Dining room', floor: 0, rects: [[8.5, 17.2, -7.2, 1.25]], open: true },
+  { name: 'Kitchen', floor: 0, rects: [[8.5, 21, 1.25, 4.7], [11.5, 21, 4.7, 7.2], [17.2, 21, 0.8, 1.25]], open: true },
+  { name: 'Front hall', floor: 0, rects: [[2.8, 6.4, 4.7, 7.2]], open: true },
+  { name: "Mom and Dad's room", floor: 1, rects: [[0, 8.2, -7.2, -0.4], [0, 6.0, -0.4, 2.5]], open: true },
+  { name: 'Guest room', floor: 1, rects: [[8.2, 17.2, -7.2, -0.4]], open: true },
+  { name: 'Upstairs hall', floor: 1, rects: [[6.0, 8.0, -0.4, 4.9], [8.0, 11.6, 1.8, 4.9], [9.6, 11.6, -0.4, 1.8], [10.0, 11.6, 4.9, 7.2]], open: true },
+  { name: 'Our bedroom', floor: 1, rects: [[11.6, 17.2, 0.8, 7.2]], open: true },
+  { name: 'Bathroom', floor: 1, rects: [[2.75, 6.0, 2.5, 7.2]], open: false },
+  { name: 'Big bathroom', floor: 1, rects: [[0, 2.75, 2.5, 7.2]], open: false },
 ];
 
-// The stairs run up along the back of the downstairs hall.
+// Walls: [x0, z0, x1, z1] along x or along z. "ext" walls are the outside of the house.
+// open: gaps Minu can walk through; shut: doors that stay closed. Both as [from, to] along the wall.
+export const WALLS = [
+  // downstairs
+  { floor: 0, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
+  { floor: 0, ext: true, a: [0, -7.2], b: [0, 7.2], shut: [[2.45, 3.75]] },                  // the front door
+  { floor: 0, ext: true, a: [17.2, -7.2], b: [17.2, 0.8], shut: [[-4.4, -1.3]] },            // glass doors to the deck
+  { floor: 0, ext: true, a: [17.2, 0.8], b: [21, 0.8], shut: [[18.1, 19.5]] },               // back door
+  { floor: 0, ext: true, a: [21, 0.8], b: [21, 7.2] },
+  { floor: 0, a: [8.5, -7.2], b: [8.5, 4.7], open: [[-4.3, -1.3]] },
+  { floor: 0, a: [8.5, 1.25], b: [17.2, 1.25], open: [[9.6, 11.15]] },
+  { floor: 0, a: [0, 4.7], b: [8.5, 4.7], open: [[2.95, 5.8]] },
+  { floor: 0, a: [8.5, 4.7], b: [11.5, 4.7] },
+  { floor: 0, a: [2.8, 4.7], b: [2.8, 7.2] },
+  { floor: 0, a: [11.5, 4.7], b: [11.5, 7.2], shut: [[5.3, 6.6]] },                         // down to the basement
+  // upstairs
+  { floor: 1, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
+  { floor: 1, ext: true, a: [0, -7.2], b: [0, 7.2] },
+  { floor: 1, ext: true, a: [17.2, -7.2], b: [17.2, 7.2] },
+  { floor: 1, a: [8.2, -7.2], b: [8.2, -0.4] },
+  { floor: 1, a: [6.0, -0.4], b: [8.2, -0.4] },
+  { floor: 1, a: [6.0, -0.4], b: [6.0, 2.5], open: [[1.0, 2.2]] },
+  { floor: 1, a: [8.2, -0.4], b: [17.2, -0.4], open: [[9.8, 11.2]] },
+  { floor: 1, a: [11.6, -0.4], b: [11.6, 7.2], open: [[1.3, 2.5]] },
+  { floor: 1, a: [11.6, 0.8], b: [17.2, 0.8] },
+  { floor: 1, a: [0, 2.5], b: [6.0, 2.5], shut: [[0.9, 2.1]] },
+  { floor: 1, a: [6.0, 2.5], b: [6.0, 7.2], shut: [[3.15, 4.65]] },                          // Jinu's door
+  { floor: 1, a: [2.75, 2.5], b: [2.75, 7.2] },
+];
+
+// Built-in closets: solid blocks [x0, x1, z0, z1].
+export const CLOSETS = [
+  { floor: 0, r: [0, 2.8, 4.7, 7.2] },
+  { floor: 1, r: [8.0, 9.6, -0.4, 1.8] },
+  { floor: 1, r: [11.6, 17.2, -0.4, 0.8] },
+];
+
+// The stairs run along the driveway side, from the front hall up to the upstairs hall.
 export const STAIRS = {
-  x0: 9, x1: 13, z0: -2.75, z1: -1.45,                 // the stairs themselves
-  bottom: { x0: 8.3, x1: 9.2, z0: -2.6, z1: -1.3 },    // step in here (downstairs) to go up
-  top: { x0: 13.1, x1: 14.2, z0: -2.6, z1: -1.3 },     // step in here (upstairs) to go down
-  arriveDown: [8.7, -0.55],
-  arriveUp: [13.65, -0.55],
-  holeZ: -1.2,                                         // upstairs, the stairwell is open behind this
+  x0: 6.4, x1: 10.0, z0: 5.0, z1: 7.0,                 // bottom step at x0, top at x1
+  bottom: { x0: 5.5, x1: 6.3, z0: 5.0, z1: 7.0 },      // step in here (downstairs) to go up
+  top: { x0: 10.1, x1: 10.9, z0: 5.0, z1: 7.0 },       // step in here (upstairs) to go down
+  arriveDown: [4.3, 5.9],
+  arriveUp: [10.9, 3.8],
+  hole: [6.4, 10.0, 4.9, 7.2],                         // upstairs, the open stairwell
+  base: [6.4, 11.5, 4.7, 7.2],                         // downstairs, the stairs and the basement steps
   time: 1.1,                                           // seconds to go up or down
 };
 
@@ -73,64 +118,122 @@ export const DEMAND_SHORT = {
 
 // Things Minu can use: where they are (x, z, floor).
 export const SPOTS = {
-  dresser: { x: 4.9, z: -2.45, floor: 1, label: 'Dresser' },
-  laundry: { x: 4.9, z: -1.15, floor: 1, label: 'Laundry pile' },
-  door: { x: 14.9, z: 0.6, floor: 1, label: 'Bathroom door' },
-  freezer: { x: 1.4, z: -2.3, floor: 0, label: 'Freezer' },
-  fridge: { x: 3.1, z: -2.4, floor: 0, label: 'Fridge' },
-  toaster: { x: 6.4, z: -2.45, floor: 0, label: 'Toaster' },
+  dresser: { x: 13.6, z: 1.3, floor: 1, label: 'Dresser' },
+  laundry: { x: 13.6, z: 2.6, floor: 1, label: 'Laundry pile' },
+  door: { x: 6.0, z: 3.9, floor: 1, label: 'Bathroom door' },
+  freezer: { x: 20.2, z: 6.0, floor: 0, label: 'Freezer' },
+  fridge: { x: 9.3, z: 3.9, floor: 0, label: 'Fridge' },
+  toaster: { x: 12.8, z: 1.7, floor: 0, label: 'Toaster' },
 };
 
 // Where things start: [id, x, y, z, floor]. y is the height of what they sit on.
 export const START_ITEMS = [
-  ['bob', 1.9, 0.62, -1.9, 1],
-  ['socks', 7.0, 0, 1.4, 1],
-  ['cup', 4.2, 0.82, 0.5, 0],
-  ['lunchbox', 6.9, 0, 1.3, 0],
-  ['yellowy', 16.0, 0.55, -1.9, 0],
-  ['homework', 18.4, 0.5, 0.2, 0],
-  ['sneakers', 20.1, 0, 0.5, 0],
+  ['bob', 16.4, 0.62, 2.6, 1],
+  ['socks', 14.6, 0, 5.4, 1],
+  ['cup', 19.1, 0.82, 3.6, 0],
+  ['lunchbox', 15.4, 0, 5.6, 0],
+  ['yellowy', 4.2, 0.55, -6.3, 0],
+  ['homework', 4.2, 0.5, -4.2, 0],
+  ['sneakers', 0.8, 0, 3.1, 0],
 ];
-const HOT_WAFFLE_AT = [7.3, 0.95, -2.4, 0];
-const RHINO_REST = [6.4, 0, -0.95, 1];
-export const RHINO_Z = RHINO_REST[2];
-export const START = { x: 12.6, z: 0.6, floor: 1 };
+const HOT_WAFFLE_AT = [12.2, 0.95, 1.65, 0];
+// Rhino charges from the far wall of the bedroom, through the laundry, and stops past it.
+export const RHINO = { from: 16.6, hit: 14.0, rest: 12.4, z: 2.6 };
+const RHINO_REST = [RHINO.rest, 0, RHINO.z, 1];
+export const START = { x: 8.8, z: 3.2, floor: 1 };
 
 const HINTS = {
-  glass: 'Milk is in the fridge downstairs. Pour it into the cup on the kitchen table!',
-  hotwaffle: 'Waffles are in the freezer downstairs. Warm one up in the toaster!',
+  glass: 'Milk is in the fridge in the kitchen. Pour it into the cup on the kitchen table!',
+  hotwaffle: 'Waffles are in the freezer in the kitchen. Warm one up in the toaster!',
   shirt: 'The shirt is in the dresser in our bedroom.',
-  socks: 'The dino socks are on the bedroom floor.',
+  socks: 'The dino socks are on our bedroom floor.',
   sneakers: 'The red sneakers are by the front door, downstairs in the living room.',
   lunchbox: "Jinu's lunchbox is on the kitchen floor. Pick it up and put it in the bag.",
   homework: 'The homework is on the living room table. Put it in the bag.',
-  bob: "Don't forget me! I'm on the bed. Put me in the bag.",
+  bob: "Don't forget me! I'm on the bunk bed. Put me in the bag.",
   yellowy: 'Yellowy is on the living room couch. Put her in the bag.',
-  rhino: 'Rhino is under the laundry pile in the bedroom. Press A by the pile!',
+  rhino: 'Rhino is under the laundry pile in our bedroom. Press A by the pile!',
 };
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 const inBox = (x, z, b) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1;
+const inRect = (x, z, r) => x >= r[0] && x < r[1] && z >= r[2] && z < r[3];
 
-// Which room a point is in, as an index into ROOMS.
-export function roomAt(x, floor) {
-  const rooms = ROOMS.map((r, i) => [r, i]).filter(([r]) => r.floor === floor);
-  for (const [r, i] of rooms) if (x >= r.x0 && x < r.x1) return i;
-  return x < 0 ? rooms[0][1] : rooms[rooms.length - 1][1];
+// Which room a point is in, as an index into ROOMS (the nearest room if between rooms).
+export function roomAt(x, z, floor) {
+  let best = -1, bd = Infinity;
+  ROOMS.forEach((room, i) => {
+    if (room.floor !== floor) return;
+    for (const r of room.rects) {
+      if (inRect(x, z, r)) { bd = -1; best = i; return; }
+      const dx = Math.max(r[0] - x, 0, x - r[1]), dz = Math.max(r[2] - z, 0, z - r[3]);
+      if (Math.hypot(dx, dz) < bd) { bd = Math.hypot(dx, dz); best = i; }
+    }
+  });
+  return best;
 }
 
-// Can Minu pass between these two rooms?
-function linked(a, b) {
-  return a >= 0 && b >= 0 && a < ROOMS.length && b < ROOMS.length && ROOMS[a].open && ROOMS[b].open &&
-    ROOMS[a].floor === ROOMS[b].floor && Math.abs(a - b) === 1;
+// -- where Minu can stand: a fine grid for each floor -------------------------------
+const GRID = { res: 0.05, x0: -1, z0: -8, nx: 460, nz: 320 };
+const cell = (v, o) => Math.floor((v - o) / GRID.res);
+function makeWalk(floor) {
+  const { res, x0, z0, nx, nz } = GRID;
+  const free = new Uint8Array(nx * nz);
+  const paint = (r, val) => {
+    for (let i = Math.max(0, cell(r[0], x0)); i < Math.min(nx, cell(r[1], x0)); i++) {
+      for (let j = Math.max(0, cell(r[2], z0)); j < Math.min(nz, cell(r[3], z0)); j++) free[j * nx + i] = val;
+    }
+  };
+  for (const room of ROOMS) if (room.floor === floor && room.open) room.rects.forEach((r) => paint(r, 1));
+  for (const c of CLOSETS) if (c.floor === floor) paint(c.r, 0);
+  if (floor === 0) paint(STAIRS.base, 0);
+  if (floor === 1) paint(STAIRS.hole, 0);
+  const h = WALL_T / 2;
+  for (const w of WALLS) {
+    if (w.floor !== floor) continue;
+    const alongX = w.a[1] === w.b[1];
+    const [p0, p1] = alongX ? [w.a[0], w.b[0]] : [w.a[1], w.b[1]];
+    const gaps = [...(w.open || [])];
+    let s = p0;
+    for (const [g0, g1] of [...gaps.sort((a, b) => a[0] - b[0]), [p1, p1]]) {
+      if (g0 > s) paint(alongX ? [s, g0, w.a[1] - h, w.a[1] + h] : [w.a[0] - h, w.a[0] + h, s, g0], 0);
+      s = Math.max(s, g1);
+    }
+  }
+  // Keep a little space from every wall and edge.
+  const k = Math.round(PAD / res);
+  const tmp = new Uint16Array(nx * nz), out = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    let run = 0;
+    for (let i = 0; i < nx; i++) { run = free[j * nx + i] ? run + 1 : 0; tmp[j * nx + i] = run; }
+  }
+  // tmp holds runs to the left; check runs to the right too, then the same down the columns.
+  const ok = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    let run = 0;
+    for (let i = nx - 1; i >= 0; i--) {
+      run = free[j * nx + i] ? run + 1 : 0;
+      ok[j * nx + i] = tmp[j * nx + i] > k && run > k ? 1 : 0;
+    }
+  }
+  for (let i = 0; i < nx; i++) {
+    let run = 0;
+    for (let j = 0; j < nz; j++) { run = ok[j * nx + i] ? run + 1 : 0; tmp[j * nx + i] = run; }
+    run = 0;
+    for (let j = nz - 1; j >= 0; j--) {
+      run = ok[j * nx + i] ? run + 1 : 0;
+      out[j * nx + i] = tmp[j * nx + i] > k && run > k ? 1 : 0;
+    }
+  }
+  return out;
 }
+const WALK_GRID = [makeWalk(0), makeWalk(1)];
 
-// The front-most z Minu can stand at here (the stairs and stairwell are behind it).
-function zMinAt(x, floor) {
-  if (floor === 0 && x > STAIRS.x0 + 0.2 && x < STAIRS.x1 + 0.2) return STAIRS.z1 + 0.15;
-  if (floor === 1 && x > ROOMS[4].x0 && x < STAIRS.x1) return STAIRS.holeZ;
-  return WALK.zMin;
+// Can Minu stand here?
+export function walkable(x, z, floor) {
+  const i = cell(x, GRID.x0), j = cell(z, GRID.z0);
+  if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.nz) return false;
+  return WALK_GRID[floor][j * GRID.nx + i] === 1;
 }
 
 export class Level1 {
@@ -169,7 +272,8 @@ export class Level1 {
   say(text, t = 2.5) { this.msg = text; this.msgT = t; }
   talk(text, t = 2.5) { this.jinuSay = text; this.jinuT = t; }
   progress() { this.idle = 0; this.hintT = 0; }
-  get room() { return roomAt(this.minu.x, this.minu.floor); }
+  get room() { return roomAt(this.minu.x, this.minu.z, this.minu.floor); }
+  get roomName() { return ROOMS[this.room].name; }
   exists(id) { return this.minu.holding === id || this.floor.some((f) => f.id === id); }
   activeIds() { return this.active.map((i) => DEMANDS[i][0]); }
   item(uid) { return this.floor.find((f) => f.uid === uid); }
@@ -190,28 +294,29 @@ export class Level1 {
     // A stick can push gently (walk) or all the way (run); keys always push all the way.
     const push = Math.min(1, len);
     const dx = this.steer.x / len, dz = this.steer.z / len;
-    const ri = this.room;
-    const R = ROOMS[ri];
-    let sz = dz * push;
-    // Walking into an inside wall that has a doorway slides Minu along it toward the doorway.
-    const next = dx > 0 ? ri + 1 : ri - 1;
-    const wallX = dx > 0 ? R.x1 : R.x0;
-    if (Math.abs(dx) > 0.5 && linked(ri, next) && Math.abs(wallX - m.x) < WALK.pad + 0.5 &&
-        Math.abs(m.z - DOOR.z) > DOOR.half * 0.6) {
-      sz = Math.sign(DOOR.z - m.z) * Math.max(Math.abs(sz), Math.abs(dx) * push);
+    const step = push * SPEED * dt;
+    const ok = (x, z) => walkable(x, z, m.floor);
+    let nx = m.x + dx * step, nz = m.z + dz * step;
+    if (!ok(nx, nz)) {
+      if (ok(nx, m.z) && Math.abs(dx) > 0.2) nz = m.z;
+      else if (ok(m.x, nz) && Math.abs(dz) > 0.2) nx = m.x;
+      else {
+        // Walking into a wall near a doorway slides Minu along the wall to it.
+        const along = Math.abs(dx) >= Math.abs(dz);
+        const tx = m.x + (along ? Math.sign(dx) * step : 0), tz = m.z + (along ? 0 : Math.sign(dz) * step);
+        let slide = null;
+        for (let s = 0.1; s <= 1.21 && !slide; s += 0.1) {
+          for (const sg of [-1, 1]) {
+            if (along ? ok(tx, tz + sg * s) : ok(tx + sg * s, tz)) { slide = sg; break; }
+          }
+        }
+        nx = m.x; nz = m.z;
+        if (slide) {
+          if (along) nz = m.z + slide * step; else nx = m.x + slide * step;
+          if (!ok(nx, nz)) { nx = m.x; nz = m.z; }
+        }
+      }
     }
-    let nx = m.x + dx * push * SPEED * dt;
-    let nz = m.z + sz * SPEED * dt;
-    // Only pass between rooms through a doorway.
-    const inDoor = Math.abs(nz - DOOR.z) < DOOR.half;
-    const lo = R.x0 + (inDoor && linked(ri, ri - 1) ? -1 : WALK.pad);
-    const hi = R.x1 - (inDoor && linked(ri, ri + 1) ? -1 : WALK.pad);
-    nx = clamp(nx, Math.max(lo, WALK.pad), Math.min(hi, HOUSE_W - WALK.pad));
-    // Do not slide sideways out of a doorway into a wall.
-    const nr = ROOMS[roomAt(nx, m.floor)];
-    const edge = Math.min(nx - nr.x0, nr.x1 - nx);
-    nz = clamp(nz, zMinAt(nx, m.floor), WALK.zMax);
-    if (edge < WALK.pad) nz = clamp(nz, DOOR.z - DOOR.half, DOOR.z + DOOR.half);
     m.x = nx; m.z = nz;
     m.moving = true;
     m.face = Math.atan2(dx, dz);
@@ -285,7 +390,7 @@ export class Level1 {
         this.nextDemand += 1;
         this.demandTimer = NEW_DEMAND_EVERY;
         this.sound('blip');
-        if (this.room !== 4) this.say(`Jinu yells: "${this.jinuSay}"`, 3.5);
+        if (this.roomName !== 'Upstairs hall') this.say(`Jinu yells: "${this.jinuSay}"`, 3.5);
       }
     }
 
@@ -295,18 +400,18 @@ export class Level1 {
       if (this.toaster <= 0) {
         this.addItem('hotwaffle', ...HOT_WAFFLE_AT);
         this.sound('pop');
-        if (this.room === 0) this.say('Pop! A hot waffle.');
+        if (this.roomName === 'Kitchen') this.say('Pop! A hot waffle.');
       }
     }
 
     // Rhino charging through the laundry.
     if (this.rhinoRun !== null) {
-      this.rhinoRun += 6.5 * dt;
-      if (this.rhinoRun > 4.4 && this.laundry) {
+      this.rhinoRun -= 6.5 * dt;
+      if (this.rhinoRun < RHINO.hit && this.laundry) {
         this.laundry = false;
         this.emit('laundry');
       }
-      if (this.rhinoRun >= RHINO_REST[0]) {
+      if (this.rhinoRun <= RHINO.rest) {
         this.addItem('rhino', ...RHINO_REST);
         this.rhinoRun = null;
         this.say('Rhino cleared the way!');
@@ -403,9 +508,8 @@ export class Level1 {
   drop() {
     const m = this.minu;
     if (!m.holding || this.busy()) return;
-    const R = ROOMS[this.room];
-    const x = clamp(m.x + Math.sin(m.face) * 0.6, R.x0 + WALK.pad, R.x1 - WALK.pad);
-    const z = clamp(m.z + Math.cos(m.face) * 0.6, zMinAt(x, m.floor), WALK.zMax);
+    let x = m.x + Math.sin(m.face) * 0.6, z = m.z + Math.cos(m.face) * 0.6;
+    if (!walkable(x, z, m.floor)) { x = m.x; z = m.z; }
     this.addItem(m.holding, x, 0, z, m.floor);
     m.holding = null;
     this.sound('drop');
@@ -416,7 +520,7 @@ export class Level1 {
     const h = m.holding;
     if (kind === 'laundry') {
       if (!this.laundry) return false;
-      this.rhinoRun = 0.3;
+      this.rhinoRun = RHINO.from;
       m.moving = false;
       this.sound('rhino');
       this.say('RHINO CHARGES!', 2);
@@ -553,7 +657,7 @@ export class Level1 {
       this.state = 'win'; this.stateT = 0;
       this.stairs = null;
       // Stand in the upstairs hall so Jinu can come out, facing the camera.
-      Object.assign(this.minu, { x: SPOTS.door.x - 2.4, z: 0.4, floor: 1, face: 0, moving: false });
+      Object.assign(this.minu, { x: SPOTS.door.x + 2.6, z: SPOTS.door.z, floor: 1, face: 0, moving: false });
       this.sound('win');
       this.emit('win');
     }

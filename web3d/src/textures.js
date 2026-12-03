@@ -229,3 +229,36 @@ export function grass(repeat = [40, 40]) {
     }
   }, { repeat });
 }
+
+// Brick, for the outside walls, the street and the neighbors' houses.
+export function brick(base = '#c9a46a', mortar = '#e8dcc0', { rows = 8, repeat = [1, 1], seed = 5 } = {}) {
+  return paint(256, 256, (g, w, h) => {
+    const r = rng(seed);
+    g.fillStyle = mortar;
+    g.fillRect(0, 0, w, h);
+    const bh = h / rows, bw = bh * 2.2;
+    for (let y = 0; y < rows; y++) {
+      const off = (y % 2) * bw / 2;
+      for (let x = -bw; x < w + bw; x += bw) {
+        g.fillStyle = shade(base, 0.82 + r() * 0.3);
+        g.fillRect(x + off + 2, y * bh + 2, bw - 4, bh - 4);
+      }
+    }
+  }, { repeat });
+}
+
+// Ground ivy on the front slope: dark leaves with a few autumn ones.
+export function ivy(repeat = [6, 6]) {
+  return paint(256, 256, (g, w, h) => {
+    const r = rng(23);
+    g.fillStyle = '#3f6b32';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) {
+      const c = r();
+      g.fillStyle = c < 0.08 ? '#c0622e' : c < 0.14 ? '#d9933a' : c < 0.55 ? '#4f7d3a' : '#5e8f45';
+      g.beginPath();
+      g.ellipse(r() * w, r() * h, 3 + r() * 4, 2 + r() * 3, r() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }, { repeat });
+}
