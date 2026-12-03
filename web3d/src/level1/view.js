@@ -3,14 +3,22 @@ import * as THREE from 'three/webgpu';
 import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
+import { layoutForDay } from './layouts.js';
 import { makeKid, animateKid, makeItem, makeGuideStar, makeRhino, ball } from '../models.js';
 import * as audio from '../audio.js';
 
 const DOOR_SHUT = -Math.PI / 2;
 export const JINU_AT = [4.3, 4.9];    // where Jinu waits in the bathroom
 
+// Writing (the clock, labels, the homework) is turned back round when the house is drawn
+// flipped, so it never reads backwards.
+function keepReadable(group, flip) {
+  group.traverse((o) => { if (o.userData.text) o.scale.x = Math.abs(o.scale.x) * (flip ? -1 : 1); });
+}
+
 export class Level1View {
-  constructor(scene, camera) {
+  constructor(scene, camera, layout = layoutForDay(0)) {
+    this.layout = layout;
     this.scene = scene;
     this.camera = camera;
     this.root = new THREE.Group();
@@ -22,11 +30,11 @@ export class Level1View {
     this.outdoors = buildOutdoors();
     this.root.add(this.outdoors.group);
     shadowCeilings(this.root);
-    this.beams = buildSunbeams(parts.storeys);
+    this.beams = null;
 
-    this.minu = makeKid({ shirt: '#3d7fd9', pants: '#2f3e66', hair: '#2a1d16', shoes: '#e23b3b' });
+    this.minu = makeKid({ shirt: '#3f6aa0', pants: '#3a4150', hair: '#1f1712', shoes: '#b8362f' });
     this.root.add(this.minu);
-    this.jinu = makeKid({ shirt: '#6cc070', pants: '#5a4a8a', hair: '#3a2a20', shoes: '#ffd23f', scale: 0.82 });
+    this.jinu = makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', scale: 0.86 });
     this.root.add(this.jinu);
 
     this.guideStar = makeGuideStar();
@@ -48,11 +56,28 @@ export class Level1View {
     this.camY = 0;
     this.camZ = 0;
     this.upShown = 1;              // how much of the upstairs shows (0 hides it when Minu is downstairs)
+    this.setLayout(layout);
+  }
+
+  // Draw the house for a layout (see layouts.js) and start a fresh morning in it.
+  setLayout(layout) {
+    this.layout = layout;
+    const flip = layout.flip;
+    this.root.scale.x = flip ? -1 : 1;
+    this.root.position.x = flip ? HOUSE_W : 0;
+    const dust = this.beams ? this.beams.dusts.some((d) => d.mesh.visible) : true;
+    this.beams?.dispose();
+    this.beams = buildSunbeams(this.parts.storeys, 1, flip);
+    this.beams.setDust(dust);
+    keepReadable(this.root, flip);
     this.reset();
   }
 
+  // From the rules' coordinates to the world's (they differ only when the house is flipped).
+  worldX(x) { return this.layout.flip ? HOUSE_W - x : x; }
+
   reset() {
-    this.lv = new Level1();
+    this.lv = new Level1({ shuffle: this.layout.shuffle });
     for (const g of this.itemGroups.values()) this.root.remove(g);
     this.itemGroups.clear();
     if (this.held) this.minu.userData.hands.remove(this.held.group);
@@ -61,7 +86,7 @@ export class Level1View {
     this.parts.laundryPieces.forEach((p) => { p.visible = true; });
     this.parts.doorHinge.rotation.y = DOOR_SHUT;
     this.winT = 0;
-    this.camX = this.lv.minu.x;
+    this.camX = this.worldX(this.lv.minu.x);
     this.camY = this.lv.minu.floor * FLOOR_H;
     this.camZ = this.lv.minu.z * 0.8;
     this.syncItems();
@@ -101,6 +126,7 @@ export class Level1View {
       if (m.holding) {
         const g = makeItem(m.holding);
         g.scale.setScalar(1.2);
+        keepReadable(g, this.layout.flip);
         this.minu.userData.hands.add(g);
         this.held = { id: m.holding, group: g };
       }
@@ -230,6 +256,7 @@ export class Level1View {
         g = new THREE.Group();
         const model = makeItem(f.id);
         model.scale.setScalar(1.25);   // a bit bigger than life, easier to see
+        keepReadable(model, this.layout.flip);
         g.add(model);
         g.userData.floor = f.floor;
         g.userData.steam = model.userData.steam;
@@ -259,7 +286,7 @@ export class Level1View {
   // Where the camera looks: follow Minu along the house and between the floors.
   cameraFocus(dt, viewW) {
     const lv = this.lv;
-    let x = lv.state === 'win' ? SPOTS.door.x + 1.8 : lv.minu.x;
+    let x = this.worldX(lv.state === 'win' ? SPOTS.door.x + 1.8 : lv.minu.x);
     const half = viewW / 2 - 0.4;
     x = Math.max(half, Math.min(HOUSE_W - half, x));
     if (half * 2 > HOUSE_W) x = HOUSE_W / 2;
@@ -272,8 +299,9 @@ export class Level1View {
   }
 
   // For the HUD: where on screen is a 3D point? null when behind the camera.
+  // Takes the rules' coordinates.
   screenOf(x, y, z, w, h) {
-    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    const v = new THREE.Vector3(this.worldX(x), y, z).project(this.camera);
     if (v.z > 1) return null;
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
   }

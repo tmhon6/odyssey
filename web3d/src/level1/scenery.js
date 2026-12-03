@@ -3,7 +3,8 @@
 // the sun out of the rooms except through those windows.
 import * as THREE from 'three/webgpu';
 import { attribute, uniform, vec3, smoothstep, float, positionWorld, cameraPosition, normalize, abs, dot, normalWorld } from 'three/tsl';
-import { mat, texMat, mesh, ball, rod, box } from '../models.js';
+import { mat, texMat, mesh, ball, rod, box, pbr } from '../models.js';
+import { broadleaf, conifer, shrub, grassTufts, setLeafAmount } from '../foliage.js';
 import * as T from '../textures.js';
 import { SUN_DIR, LAYER_SHADOW_ONLY } from '../render.js';
 import { HOUSE_W, MAIN_W, BACK_Z, FRONT_Z, FLOOR_H } from './logic.js';
@@ -15,53 +16,22 @@ import { WINDOWS, WALL_H } from './house.js';
 // along the side, a deck and a garage out back, brick neighbors and evergreens.
 const GROUND = -0.32;
 
-// A round leafy tree; `bark` and `leaves` set the kind (sycamores have pale, patchy bark).
-function tree(x, z, s, seed, { bark = '#7a5236', leaves = ['#5f9e48', '#6fb052', '#4f8a3e', '#7cbc5a'], trunk = 2.2 } = {}) {
-  const g = new THREE.Group();
-  g.position.set(x, GROUND, z);
-  g.add(rod(bark, 0.2 * s, trunk * s, [0, (trunk / 2) * s, 0]));
-  for (const a of [0.6, -0.7]) g.add(rod(bark, 0.09 * s, 1.4 * s, [Math.sin(a) * 0.45 * s, (trunk - 0.1) * s, 0], { rot: [0, 0, a] }));
-  const crown = new THREE.Group();
-  crown.position.y = (trunk + 0.4) * s;
-  for (let i = 0; i < 7; i++) {
-    const a = seed * 1.7 + i * 0.9;
-    const r = (0.9 + ((i * 7 + seed) % 3) * 0.25) * s;
-    crown.add(ball(leaves[(i + seed) % leaves.length], r, [Math.cos(a) * 1.0 * s, (i % 3) * 0.55 * s + 0.4 * s, Math.sin(a) * 0.8 * s], { lo: true }));
-  }
-  g.add(crown);
-  g.userData.crown = crown;
-  g.userData.phase = seed * 0.9;
-  return g;
+// Trees and shrubs: branches with leaf cards (see foliage.js). Sycamores have pale, patchy bark.
+const SYCAMORE = { leaf: 'broad', colours: ['#7d9a4c', '#8ea653', '#a79a4a', '#6f8e46'], bark: { patchy: true }, trunk: 3.6, spread: 2.6, height: 3.6, cards: 16 };
+const MAPLE = { leaf: 'maple', colours: ['#9c3328', '#b0432c', '#86302a'], trunk: 0.7, spread: 1.6, height: 1.6, cards: 14 };
+const OAK = { leaf: 'broad', colours: ['#5f8240', '#6d8d45', '#557a3c'], trunk: 2.4, spread: 2.2, height: 3.0, cards: 16 };
+const leafMeshes = [];
+function placed(x, z, made, seed) {
+  made.group.position.set(x, GROUND, z);
+  made.group.rotation.y = seed * 1.7;
+  leafMeshes.push(...made.leaves);
+  made.group.userData.crown = made.group;
+  made.group.userData.phase = seed * 0.9;
+  return made.group;
 }
-const SYCAMORE = { bark: '#d9d2bf', leaves: ['#7fa64a', '#9bb84e', '#c9a03e', '#6f9a44'], trunk: 3.4 };
-const MAPLE = { bark: '#5a3a2a', leaves: ['#b3302b', '#c94a2e', '#9c2a2a'], trunk: 0.6 };
-
-// A tall pointed evergreen.
-function evergreen(x, z, s, seed) {
-  const g = new THREE.Group();
-  g.position.set(x, GROUND, z);
-  g.add(rod('#5a3e2b', 0.15 * s, 1 * s, [0, 0.5 * s, 0]));
-  const crown = new THREE.Group();
-  const greens = ['#2f5e3a', '#376b40', '#2a5434'];
-  for (let i = 0; i < 4; i++) {
-    const c = new THREE.Mesh(new THREE.ConeGeometry((1.5 - i * 0.3) * s, 1.8 * s, 9), mat(greens[(i + seed) % 3], { roughness: 0.95 }));
-    c.position.y = (1.2 + i * 1.05) * s;
-    c.castShadow = true;
-    c.receiveShadow = true;
-    crown.add(c);
-  }
-  g.add(crown);
-  g.userData.crown = crown;
-  g.userData.phase = seed * 1.3;
-  return g;
-}
-
-function bush(x, z, s, color) {
-  const g = new THREE.Group();
-  g.position.set(x, GROUND, z);
-  for (let i = 0; i < 3; i++) g.add(ball(color, [0.5 * s, 0.42 * s, 0.45 * s], [(i - 1) * 0.45 * s, 0.3 * s, (i % 2) * 0.2 * s], { lo: true }));
-  return g;
-}
+const tree = (x, z, s, seed, kind = OAK) => placed(x, z, broadleaf(s, seed, kind), seed);
+const evergreen = (x, z, s, seed) => placed(x, z, conifer(s, seed, { colour: ['#34503a', '#3b5a3a', '#2f4a35'][seed % 3] }), seed);
+const bush = (x, z, s, color, seed = 1) => placed(x, z, shrub(s, seed + Math.round(x * 3), color), seed);
 
 function hill(x, z, rx, ry, color) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(color, { roughness: 1 }));
@@ -70,32 +40,45 @@ function hill(x, z, rx, ry, color) {
   return m;
 }
 
+// One baked brick, tinted for each building (the house's own brick is in house.js).
+let brickSet = null;
+function brickMat(tint, repeat) {
+  brickSet ??= T.brickPBR('#a46a52', '#d2c6b2', { rows: 32, seed: 21 });
+  return pbr(brickSet, { repeat, color: tint });
+}
+
+const windowGlass = mat('#2c3238', { roughness: 0.05, metalness: 0.2, envMapIntensity: 2 });
 // A neighbor's brick house with a hip roof.
 function neighbor(x, z, w, d, h, brickColor, roofColor, porch = false) {
   const g = new THREE.Group();
   g.position.set(x, GROUND, z);
-  const t = T.brick(brickColor, '#d9c7b0', { repeat: [w / 3, h / 3], seed: Math.round(x) });
-  g.add(mesh(new THREE.BoxGeometry(w, h, d), texMat(t, { roughness: 0.95 }), { pos: [0, h / 2, 0] }));
+  g.add(mesh(new THREE.BoxGeometry(w, h, d), brickMat(new THREE.Color(brickColor).lerp(new THREE.Color('#ffffff'), 0.45), [w / 2.4, h / 2.4]), { pos: [0, h / 2, 0] }));
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), mat(roofColor, { roughness: 0.9 }));
   roof.rotation.y = Math.PI / 4;
   roof.scale.set(w + 0.6, 2.6, d + 0.6);
   roof.position.y = h + 1.3;
   roof.castShadow = true;
   g.add(roof);
-  for (let i = 0; i < 3; i++) for (const y of [1.6, 4.6]) g.add(box('#f3e3c0', 1.1, 1.3, 0.1, [-w / 3 + (i * w) / 3, y, d / 2 + 0.03], { r: 0.03 }));
+  for (let i = 0; i < 3; i++) for (const y of [1.6, 4.6]) {
+    const x = -w / 3 + (i * w) / 3;
+    g.add(box('#ece6da', 1.25, 1.5, 0.08, [x, y, d / 2 + 0.02], { r: 0.01 }));
+    g.add(box(windowGlass, 1.05, 1.3, 0.04, [x, y, d / 2 + 0.05], { r: 0.005, shadow: false }));
+    g.add(box('#ece6da', 1.05, 0.05, 0.05, [x, y, d / 2 + 0.08], { r: 0.005, shadow: false }));
+  }
   if (porch) {
-    g.add(box('#8c3a2e', w * 0.7, 0.2, 2.0, [0, 3.0, d / 2 + 1.0], { r: 0.05 }));
-    for (const s of [-1, 1]) g.add(rod('#f3e3c0', 0.12, 3.0, [s * w * 0.3, 1.5, d / 2 + 1.8]));
+    g.add(box('#5c4038', w * 0.7, 0.2, 2.0, [0, 3.0, d / 2 + 1.0], { r: 0.05 }));
+    for (const s of [-1, 1]) g.add(rod('#ece6da', 0.12, 3.0, [s * w * 0.3, 1.5, d / 2 + 1.8]));
   }
   return g;
 }
 
 export function buildOutdoors() {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.PlaneGeometry(300, 300), texMat(T.grass([60, 60]), { roughness: 1 }), { rot: [-Math.PI / 2, 0, 0], pos: [HOUSE_W / 2, GROUND, 0], shadow: false }));
+  g.add(mesh(new THREE.PlaneGeometry(300, 300), pbr(T.lawnPBR([75, 75])), { rot: [-Math.PI / 2, 0, 0], pos: [HOUSE_W / 2, GROUND, 0], shadow: false }));
+  // tufts of grass where the lawn is close to the camera
+  g.add(grassTufts([[-6, -1, 7.6, 22], [-1, 34, 10.4, 22], [HOUSE_W + 0.2, 34, 0.6, 7.7], [-6, -0.3, -14, 7.6]], 3200, 5, GROUND));
   // the brick street, the curb strip and the sidewalk, along the left (street) side
-  const road = T.brick('#8a5a44', '#6b4a3a', { rows: 10, repeat: [2, 30], seed: 9 });
-  g.add(mesh(new THREE.PlaneGeometry(7, 140), texMat(road, { roughness: 0.95 }), { rot: [-Math.PI / 2, 0, 0], pos: [-13.5, GROUND + 0.01, 0], shadow: false }));
+  g.add(mesh(new THREE.PlaneGeometry(7, 140), brickMat('#8f7a70', [1.5, 30]), { rot: [-Math.PI / 2, 0, 0], pos: [-13.5, GROUND + 0.01, 0], shadow: false }));
   g.add(box('#cfc6b4', 0.3, 0.15, 140, [-9.85, GROUND + 0.06, 0], { r: 0.03, shadow: false }));
   g.add(mesh(new THREE.PlaneGeometry(1.4, 140), mat('#d6d0c4', { roughness: 0.95 }), { rot: [-Math.PI / 2, 0, 0], pos: [-6.6, GROUND + 0.015, 0], shadow: false }));
   // the front lawn slopes up to the house, covered in ground ivy, with a low stone wall
@@ -107,15 +90,15 @@ export function buildOutdoors() {
   for (let i = 0; i < 4; i++) g.add(box('#b9ad98', 0.45, 0.32 - i * 0.08, 1.6, [-2.0 - i * 0.45, GROUND + (0.32 - i * 0.08) / 2, 3.1], { r: 0.03 }));
   g.add(mesh(new THREE.PlaneGeometry(1.4, 4.4), mat('#d6d0c4', { roughness: 0.95 }), { rot: [-Math.PI / 2, 0, Math.PI / 2], pos: [-4.4, GROUND + 0.4, 3.1], shadow: false }));
   for (const z of [1.75, 4.45]) g.add(rod('#f3e3c0', 0.07, 2.5, [-1.6, 1.25, z]));
-  const pr = box('#b8382f', 2.2, 0.16, 3.5, [-0.9, 2.62, 3.1], { r: 0.05 });
+  const pr = box('#7e3a30', 2.2, 0.16, 3.5, [-0.9, 2.62, 3.1], { r: 0.05 });
   pr.rotation.z = -0.18;
   g.add(pr);
   g.add(box('#2b2b2b', 0.04, 0.9, 0.04, [-1.6, 0.6, 1.75], { r: 0.01 }));
   // the driveway along the side, back to the garage
   g.add(mesh(new THREE.PlaneGeometry(52, 2.6), mat('#c9c3b6', { roughness: 0.95 }), { rot: [-Math.PI / 2, 0, 0], pos: [16.5, GROUND + 0.012, 9.0], shadow: false }));
   // the deck off the dining room
-  const deck = T.floorboards('#8c3b30', [3, 2]);
-  g.add(box(texMat(deck, { roughness: 0.85 }), 9.4, 0.3, 7.4, [MAIN_W + 4.7, -0.16, -3.3], { r: 0.03 }));
+  const deck = pbr(T.woodFloorPBR('#7d3c30', { rows: 10, seed: 9 }), { repeat: [3, 3] });
+  g.add(box(deck, 9.4, 0.3, 7.4, [MAIN_W + 4.7, -0.16, -3.3], { r: 0.03 }));
   for (const [x0, z0, x1, z1] of [[MAIN_W, -7.0, MAIN_W + 9.4, -7.0], [MAIN_W + 9.4, -7.0, MAIN_W + 9.4, 0.4]]) {
     const len = Math.hypot(x1 - x0, z1 - z0);
     const r = box('#7a2f27', x1 === x0 ? 0.1 : len, 0.1, x1 === x0 ? len : 0.1, [(x0 + x1) / 2, 0.85, (z0 + z1) / 2], { r: 0.03 });
@@ -125,7 +108,7 @@ export function buildOutdoors() {
   // the garage at the end of the driveway
   const gar = new THREE.Group();
   gar.position.set(40, GROUND, 6.5);
-  gar.add(mesh(new THREE.BoxGeometry(12, 3.2, 6.5), texMat(T.brick('#b9a07a', '#e2d6bf', { repeat: [4, 1.2], seed: 3 }), { roughness: 0.95 }), { pos: [0, 1.6, 0] }));
+  gar.add(mesh(new THREE.BoxGeometry(12, 3.2, 6.5), brickMat('#e8d6c0', [5, 1.3]), { pos: [0, 1.6, 0] }));
   gar.add(box('#5b5f6b', 12.6, 0.3, 7.1, [0, 3.35, 0], { r: 0.05 }));
   gar.add(box('#f3ead8', 0.1, 2.4, 4.0, [-6.05, 1.2, 1.0], { r: 0.03 }));
   g.add(gar);
@@ -135,8 +118,8 @@ export function buildOutdoors() {
   g.add(neighbor(-24, 6, 11, 10, 6.2, '#b0603e', '#4e5361', true));
   // far hills, softened by the haze
   for (const [x, z, rx, ry, c] of [
-    [-30, -80, 45, 16, '#7fae6a'], [25, -95, 60, 22, '#8bb87a'], [70, -85, 40, 14, '#7aa865'],
-    [-70, -60, 35, 12, '#86b070'], [95, -55, 30, 10, '#8fb878'],
+    [-30, -80, 45, 16, '#768f5c'], [25, -95, 60, 22, '#7f9563'], [70, -85, 40, 14, '#738a58'],
+    [-70, -60, 35, 12, '#7a9160'], [95, -55, 30, 10, '#829866'],
   ]) g.add(hill(x, z, rx, ry, c));
   const trees = [];
   const add = (t) => { trees.push(t); g.add(t); };
@@ -147,14 +130,15 @@ export function buildOutdoors() {
   [[22.5, -12, 1.4], [30, -16, 1.6], [-3, -11, 1.2], [26, 1.5, 1.1]].forEach(([x, z, s], i) => add(tree(x, z, s, i + 9)));
   // evergreens in the back yards
   [[29, -6, 1.4], [32, -10, 1.6], [35, -3, 1.3], [24.5, -16, 1.5], [37, -14, 1.7], [-6.5, -18, 1.6]].forEach(([x, z, s], i) => add(evergreen(x, z, s, i)));
-  for (const [x, z, s, c] of [[-1.0, -7.6, 1, '#4f8a3e'], [-1.2, 6.2, 0.9, '#5e9c4a'], [MAIN_W + 0.8, -7.8, 1.1, '#5a9446'], [HOUSE_W + 0.9, 6.4, 1, '#5e9c4a']]) g.add(bush(x, z, s, c));
+  for (const [x, z, s, c] of [[-1.0, -7.6, 1, '#4d6b38'], [-1.2, 6.2, 0.9, '#58753d'], [MAIN_W + 0.8, -7.8, 1.1, '#526f3a'], [HOUSE_W + 0.9, 6.4, 1, '#58753d']]) g.add(bush(x, z, s, c));
   return {
     group: g,
+    setLeaves(f) { setLeafAmount(leafMeshes, f); },
     animate(t) {
       for (const tr of trees) {
         const p = tr.userData.phase;
-        tr.userData.crown.rotation.z = Math.sin(t * 0.7 + p) * 0.03;
-        tr.userData.crown.rotation.x = Math.sin(t * 0.5 + p * 1.3) * 0.018;
+        tr.userData.crown.rotation.z = Math.sin(t * 0.7 + p) * 0.008;
+        tr.userData.crown.rotation.x = Math.sin(t * 0.5 + p * 1.3) * 0.006;
       }
     },
   };
@@ -201,7 +185,9 @@ function corners(w) {
   const x0 = w.x - w.w / 2, x1 = w.x + w.w / 2, y0 = w.y - w.h / 2, y1 = w.y + w.h / 2;
   return [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map((p) => new THREE.Vector3(...p));
 }
-const toFloor = (p) => p.clone().addScaledVector(SUN_DIR, p.y / -SUN_DIR.y);
+// The sun's direction in the house's own coordinates (its x turns round when the house is drawn flipped).
+const sunLocal = SUN_DIR.clone();
+const toFloor = (p) => p.clone().addScaledVector(sunLocal, p.y / -sunLocal.y);
 
 function beamGeometry(w) {
   const near = corners(w);
@@ -270,20 +256,24 @@ function motes(w, count) {
 }
 
 // Beams and dust for every window; `dust` scales how many motes (0 for none).
-export function buildSunbeams(storeys, dust = 1) {
+export function buildSunbeams(storeys, dust = 1, flip = false) {
+  sunLocal.set(flip ? -SUN_DIR.x : SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
   const mat = beamMaterial();
   const dusts = [];
+  const made = [];
   for (const w of WINDOWS) {
     const beam = new THREE.Mesh(beamGeometry(w), mat);
     beam.renderOrder = 2;
     beam.castShadow = false;
     beam.receiveShadow = false;
     storeys[w.floor].add(beam);
+    made.push(beam);
     const n = Math.round(70 * dust * w.w);
     if (n > 0) {
       const d = motes(w, n);
       storeys[w.floor].add(d.mesh);
       dusts.push(d);
+      made.push(d.mesh);
     }
   }
   return {
@@ -293,5 +283,6 @@ export function buildSunbeams(storeys, dust = 1) {
       for (const d of dusts) if (d.mesh.parent?.visible !== false) d.animate(t);
     },
     setDust(on) { for (const d of dusts) d.mesh.visible = on; },
+    dispose() { for (const m of made) { m.removeFromParent(); m.geometry.dispose(); } },
   };
 }

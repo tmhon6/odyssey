@@ -16,7 +16,23 @@ export function texMat(map, opts = {}) {
   return new THREE.MeshStandardMaterial({ map, roughness: 0.8, metalness: 0, ...opts });
 }
 
-// A box with soft rounded edges, like a toy.
+// A material from a baked surface set ({ map, normalMap, roughnessMap }, see textures.js).
+// `repeat` makes copies of the textures that tile differently (they share the same pictures).
+export function pbr(set, { repeat = null, normalScale = 1, ...opts } = {}) {
+  const t = (tex) => {
+    if (!tex || !repeat) return tex;
+    const c = tex.clone();
+    c.repeat.set(repeat[0], repeat[1]);
+    return c;
+  };
+  const m = new THREE.MeshStandardMaterial({
+    map: t(set.map), normalMap: t(set.normalMap), roughnessMap: t(set.roughnessMap), roughness: 1, metalness: 0, ...opts,
+  });
+  m.normalScale.set(normalScale, normalScale);
+  return m;
+}
+
+// A box with softly rounded edges.
 const rbCache = new Map();
 export function roundedBox(w, h, d, r = 0.06, seg = 4) {
   const key = [w, h, d, r, seg].join();
@@ -50,8 +66,10 @@ const sphereLo = new THREE.SphereGeometry(1, 12, 8);
 const cyl = new THREE.CylinderGeometry(1, 1, 1, 20);
 const cone = new THREE.ConeGeometry(1, 1, 20);
 
-export function mesh(geo, material, { pos, scale, rot, shadow = true } = {}) {
+// `text: true` marks writing, so it can be turned back round when the house is drawn mirrored.
+export function mesh(geo, material, { pos, scale, rot, shadow = true, text = false } = {}) {
   const m = new THREE.Mesh(geo, material);
+  if (text) m.userData.text = true;
   if (pos) m.position.set(...pos);
   if (scale) typeof scale === 'number' ? m.scale.setScalar(scale) : m.scale.set(...scale);
   if (rot) m.rotation.set(...rot);
@@ -61,7 +79,7 @@ export function mesh(geo, material, { pos, scale, rot, shadow = true } = {}) {
 }
 export const ball = (color, r, pos, opts = {}) =>
   mesh(opts.lo ? sphereLo : sphere, typeof color === 'string' ? mat(color, opts.mat) : color, { pos, scale: Array.isArray(r) ? r : r, ...opts });
-export const rod = (color, r, h, pos, opts = {}) => mesh(cyl, mat(color, opts.mat), { pos, scale: [r, h, r], ...opts });
+export const rod = (color, r, h, pos, opts = {}) => mesh(cyl, typeof color === 'string' ? mat(color, opts.mat) : color, { pos, scale: [r, h, r], ...opts });
 export const box = (color, w, h, d, pos, opts = {}) =>
   mesh(roundedBox(w, h, d, opts.r ?? 0.05), typeof color === 'string' ? mat(color, opts.mat) : color, { pos, ...opts });
 
@@ -74,41 +92,59 @@ function eyes(group, y, z, gap, size) {
 }
 
 // -- kids --------------------------------------------------------------------
-export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16', skin = '#f2c9a0', shoes = '#e23b3b', scale = 1 } = {}) {
+// Ten-year-old proportions, a little stylized: the head is about a fifth of the height.
+function kidEyes(head) {
+  for (const sx of [-1, 1]) {
+    head.add(ball('#f6f3ee', [0.028, 0.022, 0.012], [sx * 0.055, 0.01, 0.138], { shadow: false, mat: { roughness: 0.3 } }));
+    head.add(ball('#2a1d16', 0.016, [sx * 0.055, 0.01, 0.146], { shadow: false, mat: { roughness: 0.15 } }));
+    head.add(ball(mat('#2a1d16'), [0.035, 0.008, 0.01], [sx * 0.058, 0.05, 0.14], { shadow: false, rot: [0, 0, sx * 0.15] }));
+  }
+}
+export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16', skin = '#e8bd96', shoes = '#e23b3b', scale = 1 } = {}) {
   const kid = new THREE.Group();
   const body = new THREE.Group();
   kid.add(body);
+  const cloth = (c) => mat(c, { roughness: 0.92 });
+  const skinMat = mat(skin, { roughness: 0.6 });
   const legs = [];
   const arms = [];
   for (const s of [-1, 1]) {
     const hip = new THREE.Group();
-    hip.position.set(s * 0.12, 0.55, 0);
-    hip.add(mesh(new THREE.CapsuleGeometry(0.085, 0.36, 6, 12), mat(pants), { pos: [0, -0.24, 0] }));
-    hip.add(box(shoes, 0.17, 0.1, 0.26, [0, -0.5, 0.04], { r: 0.05 }));
+    hip.position.set(s * 0.085, 0.74, 0);
+    hip.add(mesh(new THREE.CapsuleGeometry(0.062, 0.5, 6, 12), cloth(pants), { pos: [0, -0.33, 0] }));
+    const shoe = new THREE.Group();
+    shoe.position.set(0, -0.69, 0.035);
+    shoe.add(box(shoes, 0.1, 0.07, 0.22, [0, 0, 0], { r: 0.035 }));
+    shoe.add(box('#f2efe8', 0.105, 0.025, 0.225, [0, -0.03, 0], { r: 0.01 }));
+    hip.add(shoe);
     body.add(hip);
     legs.push(hip);
     const sh = new THREE.Group();
-    sh.position.set(s * 0.27, 1.0, 0);
-    sh.add(mesh(new THREE.CapsuleGeometry(0.07, 0.3, 6, 12), mat(shirt), { pos: [0, -0.18, 0] }));
-    sh.add(ball(skin, 0.075, [0, -0.4, 0]));
+    sh.position.set(s * 0.2, 1.16, 0);
+    sh.add(mesh(new THREE.CapsuleGeometry(0.048, 0.2, 6, 10), cloth(shirt), { pos: [0, -0.12, 0] }));
+    sh.add(mesh(new THREE.CapsuleGeometry(0.04, 0.2, 6, 10), skinMat, { pos: [0, -0.36, 0] }));
+    sh.add(ball(skinMat, [0.045, 0.055, 0.035], [0, -0.52, 0]));
     body.add(sh);
     arms.push(sh);
   }
-  body.add(box(shirt, 0.5, 0.52, 0.32, [0, 0.82, 0], { r: 0.14 }));
-  body.add(box(pants, 0.48, 0.14, 0.3, [0, 0.58, 0], { r: 0.06 }));
+  body.add(mesh(new THREE.CapsuleGeometry(0.15, 0.24, 8, 16), cloth(shirt), { pos: [0, 0.98, 0], scale: [1.05, 1, 0.68] }));
+  body.add(mesh(new THREE.CapsuleGeometry(0.14, 0.04, 8, 16), cloth(pants), { pos: [0, 0.78, 0], scale: [1.05, 1, 0.68] }));
+  body.add(rod(skinMat, 0.045, 0.1, [0, 1.25, 0]));
   const head = new THREE.Group();
-  head.position.set(0, 1.32, 0);
-  head.add(ball(skin, [0.29, 0.28, 0.27], [0, 0, 0]));
-  head.add(ball(hair, [0.305, 0.22, 0.29], [0, 0.08, -0.03]));
-  head.add(ball(hair, [0.22, 0.08, 0.12], [0.04, 0.17, 0.18], { rot: [0.3, 0, -0.2] }));
-  eyes(head, 0.0, 0.24, 0.1, 0.04);
-  for (const s of [-1, 1]) head.add(ball('#f59a8b', 0.045, [s * 0.17, -0.08, 0.2], { shadow: false, scale: [0.05, 0.03, 0.02] }));
-  head.add(ball('#c0504d', [0.05, 0.02, 0.02], [0, -0.13, 0.25], { shadow: false }));
-  for (const s of [-1, 1]) head.add(ball(skin, 0.06, [s * 0.28, 0, 0]));
+  head.position.set(0, 1.4, 0);
+  head.add(ball(skinMat, [0.135, 0.155, 0.145], [0, 0, 0]));
+  head.add(ball(skinMat, [0.1, 0.07, 0.1], [0, -0.075, 0.025]));            // jaw and chin
+  const hairMat = mat(hair, { roughness: 0.55 });
+  head.add(ball(hairMat, [0.145, 0.12, 0.155], [0, 0.055, -0.012]));
+  head.add(ball(hairMat, [0.13, 0.05, 0.07], [0.015, 0.1, 0.1], { rot: [0.5, 0, -0.15] }));
+  kidEyes(head);
+  head.add(ball(skinMat, [0.018, 0.028, 0.02], [0, -0.03, 0.148]));         // nose
+  head.add(ball('#b8675e', [0.03, 0.008, 0.01], [0, -0.075, 0.138], { shadow: false }));
+  for (const s of [-1, 1]) head.add(ball(skinMat, [0.02, 0.035, 0.025], [s * 0.135, -0.005, 0]));
   body.add(head);
   // Where a carried thing goes: held up in front.
   const hands = new THREE.Group();
-  hands.position.set(0, 1.72, 0.05);
+  hands.position.set(0, 1.66, 0.05);
   body.add(hands);
   kid.scale.setScalar(scale);
   kid.userData = { body, legs, arms, head, hands, phase: 0 };
@@ -119,14 +155,14 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
 export function animateKid(kid, dt, moving, carrying, t) {
   const u = kid.userData;
   if (moving) u.phase += dt * 11;
-  const swing = moving ? Math.sin(u.phase) * 0.7 : 0;
+  const swing = moving ? Math.sin(u.phase) * 0.55 : 0;
   u.legs[0].rotation.x += (swing - u.legs[0].rotation.x) * Math.min(1, dt * 14);
   u.legs[1].rotation.x += (-swing - u.legs[1].rotation.x) * Math.min(1, dt * 14);
   for (let i = 0; i < 2; i++) {
-    const want = carrying ? -2.75 : (i ? swing : -swing) * 0.8;
+    const want = carrying ? -2.75 : (i ? swing : -swing) * 0.6;
     u.arms[i].rotation.x += (want - u.arms[i].rotation.x) * Math.min(1, dt * 12);
   }
-  u.body.position.y = moving ? Math.abs(Math.sin(u.phase)) * 0.06 : Math.sin(t * 2) * 0.01;
+  u.body.position.y = moving ? Math.abs(Math.sin(u.phase)) * 0.03 : Math.sin(t * 2) * 0.01;
   u.head.rotation.z = moving ? Math.sin(u.phase) * 0.05 : Math.sin(t * 1.3) * 0.03;
 }
 
@@ -215,7 +251,7 @@ export function makeItem(id) {
     }
     case 'milk': {
       const label = texMat(t.milk);
-      g.add(mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), [label, label, mat('#ffffff'), mat('#ffffff'), label, label], { pos: [0, 0.16, 0] }));
+      g.add(mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), [label, label, mat('#ffffff'), mat('#ffffff'), label, label], { pos: [0, 0.16, 0], text: true }));
       g.add(mesh(new THREE.ConeGeometry(0.16, 0.12, 4), mat('#ffffff'), { pos: [0, 0.38, 0], rot: [0, Math.PI / 4, 0] }));
       break;
     }
@@ -229,7 +265,7 @@ export function makeItem(id) {
       g.add(mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.26, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#dff3ff', transparent: true, opacity: 0.35, roughness: 0.05, side: THREE.DoubleSide }), { pos: [0, 0.13, 0], shadow: false }));
       break;
     case 'shirt':
-      g.add(box(texMat(t.shirt), 0.5, 0.08, 0.42, [0, 0.04, 0], { r: 0.03 }));
+      g.add(box(texMat(t.shirt), 0.5, 0.08, 0.42, [0, 0.04, 0], { r: 0.03, text: true }));
       for (const s of [-1, 1]) g.add(box('#f27b2c', 0.12, 0.06, 0.2, [s * 0.28, 0.04, -0.08], { r: 0.03, rot: [0, s * 0.4, 0] }));
       break;
     case 'socks':
@@ -256,7 +292,7 @@ export function makeItem(id) {
       break;
     case 'homework': {
       const paper = texMat(t.homework);
-      g.add(mesh(new THREE.BoxGeometry(0.34, 0.02, 0.44), [mat('#fdfdf6'), mat('#fdfdf6'), paper, mat('#fdfdf6'), mat('#fdfdf6'), mat('#fdfdf6')], { pos: [0, 0.01, 0], rot: [0, 0.2, 0] }));
+      g.add(mesh(new THREE.BoxGeometry(0.34, 0.02, 0.44), [mat('#fdfdf6'), mat('#fdfdf6'), paper, mat('#fdfdf6'), mat('#fdfdf6'), mat('#fdfdf6')], { pos: [0, 0.01, 0], rot: [0, 0.2, 0], text: true }));
       g.add(box('#ffcc33', 0.03, 0.03, 0.3, [0.22, 0.02, 0.05], { r: 0.012, rot: [0, -0.4, 0] }));
       break;
     }
