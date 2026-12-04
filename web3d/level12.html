@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f4a7a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Odyssey 3D: Level 12</title>
+  <link rel="stylesheet" href="./src/style.css" />
+  <link rel="stylesheet" href="./src/levels.css" />
+</head>
+<body class="bout">
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <div class="top boxbar">
+      <div class="fighter me">
+        <b id="myname">MINU</b>
+        <div class="bar hp"><i id="hp"></i></div>
+        <div class="bar en"><i id="en"></i></div>
+      </div>
+      <div class="mid">
+        <div id="clock" class="pill">R1 3:00</div>
+        <div id="stars" class="stars">☆☆☆</div>
+        <div id="downs" class="downs"></div>
+      </div>
+      <div class="fighter them">
+        <b>SY</b>
+        <div class="bar sy"><i id="systam"></i></div>
+      </div>
+      <button id="full" class="round" aria-label="Full screen">⛶</button>
+      <button id="pause" class="round" aria-label="Pause">❚❚</button>
+    </div>
+    <div id="say" class="say" hidden></div>
+    <div id="pops"></div>
+    <div id="bigtext" class="bigtext" hidden></div>
+    <div id="keyhint" aria-live="polite"><div class="label"></div><div class="keys">← → (or A D) dodge · ↓ (or S) duck · J left punch · K right punch · L star punch · T treat for the dog · R call Rhino · ? shows this again</div></div>
+
+    <div id="dodgepad">
+      <button class="bx l" data-in="left" aria-label="Dodge left">◀<small>DODGE</small></button>
+      <button class="bx d" data-in="down" aria-label="Duck">▼<small>DUCK</small></button>
+      <button class="bx r" data-in="right" aria-label="Dodge right">▶<small>DODGE</small></button>
+    </div>
+    <div id="punchpad">
+      <button class="bx pl" data-in="a" aria-label="Left punch">🥊<small>LEFT</small></button>
+      <button class="bx pr" data-in="b" aria-label="Right punch">🥊<small>RIGHT</small></button>
+      <button class="bx st" data-in="star" id="starbtn" aria-label="Star punch">★<small>STAR</small></button>
+      <button class="bx tr" data-in="treat" id="treatbtn" aria-label="Give Cerberus a treat" hidden>🦴<small>TREAT</small></button>
+      <button class="bx rh" data-in="tag" id="rhinobtn" aria-label="Call Rhino">🦏<small>RHINO</small></button>
+    </div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="card">
+      <div class="kicker">Odyssey · smooth 3D</div>
+      <h1>Level 12<br /><small>Cyclops · 4:30 pm</small></h1>
+      <p>Sy, the big kid with the one-lens visor, won't let Minu and Jinu walk home through the park. Time for a (friendly) boxing bout!</p>
+      <ul class="how">
+        <li>Watch Sy. When his <b>visor flashes red</b>, press <b>▼ DUCK</b>.</li>
+        <li>When he <b>stomps</b>, <b>◀ ▶ DODGE</b>.</li>
+        <li>When he <b>winks</b>, it's a trick: don't move!</li>
+        <li>Right after he misses, he's wobbly: <b>🥊 PUNCH!</b></li>
+        <li>Dodge just in time to earn a <b>★</b>, then use it for a <b>STAR punch</b>.</li>
+      </ul>
+      <button id="play" class="go">Fight!</button>
+      <p class="small">On a computer: arrows or A / D to dodge, S to duck, J and K to punch, L for a star punch, T for a treat, R for Rhino.</p>
+      <p class="small"><a href="./index.html">Level 1</a> · <b>Level 12</b> · <a href="./level17.html">Level 17</a> · <a href="./level18.html">Level 18</a> · <a href="../">Choose another version</a></p>
+      <p class="copy">© 2026 TM Hong. All rights reserved. Free to play for personal use.</p>
+    </div>
+  </div>
+
+  <div id="paused" class="screen" hidden>
+    <div class="card">
+      <h2>Paused</h2>
+      <button id="resume" class="go">Keep boxing</button>
+      <button id="sound" class="plain">Sound: on</button>
+      <button id="quality" class="plain">Picture: High</button>
+      <button id="restart" class="plain">Start the bout over</button>
+      <p class="small"><a href="./index.html">Level 1</a> · <a href="./level17.html">Level 17</a> · <a href="./level18.html">Level 18</a></p>
+      <p class="small" id="gfx"></p>
+    </div>
+  </div>
+
+  <div id="corner" class="screen soft" hidden>
+    <div class="card">
+      <div class="kicker">Between rounds</div>
+      <h2 id="cornerround">Round 2 is next</h2>
+      <p id="tip" class="tip"></p>
+      <button id="ready" class="go">Ready!</button>
+    </div>
+  </div>
+
+  <div id="lose" class="screen" hidden>
+    <div class="card">
+      <div class="kicker">Down three times</div>
+      <h1>Jinu: "Try again, Minu!"</h1>
+      <p>Sy is tough. Remember: red visor, duck. Stomping, dodge. A wink, stay still.</p>
+      <button id="retry" class="go">Try again</button>
+    </div>
+  </div>
+
+  <div id="win" class="screen soft" hidden>
+    <div class="card">
+      <div class="kicker" id="winkicker">Knockout!</div>
+      <h1 id="winline">"OK, OK. Good fight."</h1>
+      <p id="winstats"></p>
+      <a id="next" class="go" href="./level17.html">Go home: Level 17 ▶</a>
+      <button id="again" class="plain">Box again</button>
+    </div>
+  </div>
+
+  <div id="fail" class="screen" hidden>
+    <div class="card"><h2>Oops</h2><p id="failmsg"></p></div>
+  </div>
+
+  <script type="module" src="./src/level12/main.js"></script>
+</body>
+</html>

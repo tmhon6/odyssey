@@ -14,7 +14,7 @@ export function unlock() {
     master.gain.value = 0.5;
     master.connect(ctx.destination);
     musicGain = ctx.createGain();
-    musicGain.gain.value = 0.18;
+    musicGain.gain.value = tuneVolume;
     musicGain.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
@@ -76,25 +76,28 @@ export function play(name) {
 }
 
 // A gentle looping morning tune.
-const MELODY = [
+let MELODY = [
   [67, 1], [72, 1], [76, 1], [74, 1], [72, 2], [67, 2],
   [69, 1], [72, 1], [77, 1], [76, 1], [74, 4],
   [67, 1], [72, 1], [76, 1], [79, 1], [77, 2], [76, 1], [74, 1],
   [72, 2], [74, 1], [71, 1], [72, 4],
 ];
-const BASS = [48, 53, 55, 48];
+let BASS = [48, 53, 55, 48];
+let BEAT = 0.3, LEAD = 'triangle', tuneVolume = 0.18;
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 
 export function music(on) {
   if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
   if (!on || !ctx) return;
-  const beat = 0.3;
+  musicGain.gain.cancelScheduledValues(ctx.currentTime);
+  musicGain.gain.value = tuneVolume;
+  const beat = BEAT;
   let next = ctx.currentTime + 0.1;
   const bar = () => {
     let t = next;
     let beats = 0;
     for (const [n, len] of MELODY) {
-      tone(midi(n), t, len * beat * 0.9, { type: 'triangle', vol: 0.5, out: musicGain });
+      if (n) tone(midi(n), t, len * beat * 0.9, { type: LEAD, vol: 0.5, out: musicGain });
       t += len * beat;
       beats += len;
     }
@@ -136,4 +139,18 @@ export function piano(freq) {
       o.stop(t + 2.5);
     }
   });
+}
+
+// Other levels bring their own sounds and their own tune (a melody of [midi note, beats], with 0 for
+// a rest, and a bass note for every four beats).
+export function addSounds(make) {
+  Object.assign(SOUNDS, make({ tone: (...a) => tone(...a), noise: (...a) => noise(...a), out: () => master }));
+}
+export function setTune({ melody, bass, beat = 0.3, lead = 'triangle', volume = 0.18 }) {
+  MELODY = melody; BASS = bass; BEAT = beat; LEAD = lead;
+  tuneVolume = volume;
+}
+export function fadeMusic(secs = 3) {
+  if (!ctx || !musicGain) return;
+  musicGain.gain.setTargetAtTime(0, ctx.currentTime, secs / 3);
 }
