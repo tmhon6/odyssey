@@ -13,7 +13,7 @@ SCREEN_H = 240
 PANEL_H = 160
 CANVAS = (256, SCREEN_H + PANEL_H)
 
-BUTTONS = ("up", "down", "left", "right", "a", "b", "start", "tag")
+BUTTONS = ("up", "down", "left", "right", "a", "b", "start", "tag", "switch")
 
 DPAD = (58, 318)
 DPAD_R = 46
@@ -22,6 +22,7 @@ BTN_B = (172, 328)
 BTN_R = 23
 BTN_START = (128, 378)
 BTN_TAG = (128, 300)
+BTN_SWITCH = (226, 382)   # "3D": switch to the smooth 3D version
 
 KEYMAP = {
     pygame.K_UP: "up", pygame.K_w: "up",
@@ -46,6 +47,7 @@ class Controls:
         self.typed = []        # characters typed on a keyboard this frame
         self.key_events = []   # raw keydown keys this frame
         self.tag_visible = False
+        self.switch_label = "3D"   # "SURE?" while waiting for a second tap
         self.used_touch = False
         self._sticky = set()   # presses that started and ended within one frame
         self.joysticks = []
@@ -115,6 +117,9 @@ class Controls:
             if math.hypot(x - cx, y - cy) < r:
                 out.add(name)
                 return out
+        if abs(x - BTN_SWITCH[0]) < 26 and abs(y - BTN_SWITCH[1]) < 14:
+            out.add("switch")
+            return out
         if self.tag_visible and math.hypot(x - BTN_TAG[0], y - BTN_TAG[1]) < 24:
             out.add("tag")
         return out
@@ -216,6 +221,13 @@ class Controls:
         on = "start" in self.held
         pygame.draw.rect(surf, (90, 90, 120) if on else (60, 60, 80), (sx - 22, sy - 7, 44, 14), border_radius=7)
         gfx.text(surf, "START", sx, sy - 3, "G", align="center")
+        # Switch to 3D
+        wx, wy = BTN_SWITCH
+        sure = self.switch_label != "3D"
+        on = "switch" in self.held
+        fill = (250, 200, 60) if sure else ((90, 140, 230) if on else (61, 110, 200))
+        pygame.draw.rect(surf, fill, (wx - 22, wy - 8, 44, 16), border_radius=8)
+        gfx.text(surf, self.switch_label, wx, wy - 3, "k" if sure else "w", align="center")
         # Tag
         if self.tag_visible:
             tx, ty = BTN_TAG

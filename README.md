@@ -9,6 +9,9 @@ classic kind of game.
 - **Smooth 3D** (https://tmhon6.github.io/odyssey/3d/): Level 1 so far. Best on a phone held sideways.
 - **8-bit** (https://tmhon6.github.io/odyssey/8bit/): Levels 1, 12, 17 and 18. Tap "Ready to start!" once to begin.
 
+While playing, the **8-BIT** button (top bar in 3D) or the **3D** button (bottom right in 8-bit) switches to
+the other version at the same level. Tap it twice, so a stray tap doesn't end the level. On a computer, press Tab.
+
 © 2026 TM Hong. All rights reserved. Free to play for personal use.
 
 ## Smooth 3D version (in progress)

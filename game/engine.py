@@ -4,7 +4,7 @@ import sys
 
 import pygame
 
-from . import audio, gfx, sprites
+from . import audio, gfx, sprites, switch
 from .controls import CANVAS, SCREEN_H, Controls
 
 WEB = sys.platform == "emscripten"
@@ -72,8 +72,14 @@ class Game:
         self.memory = {}
         self.net = None
         self.audio_ready = False
+        self.switch_wait = 0.0     # seconds left to tap "3D" again and switch
+        self.switched_to = None    # where the last switch went (for tests)
         from .scenes import TitleScene
         self.go(TitleScene(self), fade=False)
+        # Arrived from the 3D version with #level=N: carry on at that level.
+        n = switch.start_level_hint(LEVELS)
+        if n is not None:
+            self.start_level(n, day=True)
 
     # -- scene flow --------------------------------------------------------
     def go(self, scene, fade=True):
@@ -156,6 +162,7 @@ class Game:
         self.frame += 1
         if self.net:
             self.net.pump()
+        self._update_switch(dt, c)
 
         if self.fade > 0:
             self.fade += dt * 4
@@ -181,6 +188,32 @@ class Game:
 
         c.tag_visible = bool(self.scene and self.scene.wants_tag)
         self.draw()
+
+    # -- switching to the 3D version ------------------------------------------
+    def _update_switch(self, dt, c):
+        """The 3D button asks once ("SURE?") so a stray tap doesn't end the level; Tab goes at once."""
+        if self.switch_wait > 0:
+            self.switch_wait = max(0.0, self.switch_wait - dt)
+        tab = pygame.K_TAB in c.key_events
+        if c.p("switch") or tab:
+            if tab or self.switch_wait > 0:
+                self.switch_wait = 0.0
+                self.switch_to_3d()
+            else:
+                self.switch_wait = switch.CONFIRM_SECS
+                audio.play("blip")
+        c.switch_label = "SURE?" if self.switch_wait > 0 else "3D"
+
+    def switch_to_3d(self):
+        """Open the same level in the smooth 3D version (Level 1 if it isn't in 3D yet)."""
+        level = switch.level_of(self.next_scene or self.scene)
+        url, fallback = switch.url_3d(level)
+        self.switched_to = url
+        audio.play("select")
+        if self.net:
+            self.net.close()
+            self.net = None
+        switch.go(url, fallback)
 
     def _update_pause(self, c):
         if c.p("up") or c.p("down"):
