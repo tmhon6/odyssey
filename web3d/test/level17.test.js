@@ -1,0 +1,44 @@
+// Level 17's text adventure (the same story as the 8-bit version).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Level17, STEPS, questions } from '../src/level17/logic.js';
+
+test('the six steps of brushing lead to the bedroom, then four questions end the night', () => {
+  const lv = new Level17();
+  for (const [[v, w]] of STEPS) assert.equal(lv.act(v, w), true);
+  assert.equal(lv.part, 2);
+  for (let i = 0; i < 4; i++) lv.answer(0);
+  assert.equal(lv.done, true);
+  assert.ok(lv.takeEvents().some((e) => e.type === 'done'));
+});
+
+test('typing works too, with friendly words', () => {
+  const lv = new Level17();
+  lv.typed('grab the toothbrush');
+  lv.typed('squeeze paste');
+  lv.typed("brush jinu's teeth");
+  lv.typed('count twenty');
+  lv.typed('fill water');
+  lv.typed('hand it to jinu');
+  assert.equal(lv.part, 2);
+  lv.typed('2');
+  assert.equal(lv.qi, 1);
+});
+
+test('three wrong tries bring a hint from Bob', () => {
+  const lv = new Level17();
+  lv.act('FILL', 'BATHTUB');
+  lv.act('COUNT', 'JINU');
+  lv.act('GIVE', 'CUP');
+  assert.equal(lv.log.at(-1).text, 'Bob: Try TAKE + BRUSH.');
+  assert.equal(lv.step, 0);
+});
+
+test("Dad's questions remember the day", () => {
+  const q = questions({ l1_time_left: 42, l12_result: 'ko', l12_treat: true });
+  const proud = q[3][1].map((a) => a[0]);
+  assert.ok(proud.includes('We made the bus with 42s to spare.'));
+  assert.ok(proud.includes('I stood up to Sy, and we shook hands.'));
+  assert.ok(proud.includes('I gave Cerberus a treat.'));
+  assert.equal(questions({ l1_attempts: 2 })[1][1][0][0], 'The bus left us the first time!');
+});

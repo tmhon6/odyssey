@@ -6,7 +6,7 @@ classic kind of game.
 
 **Play it:** https://tmhon6.github.io/odyssey/ and pick a version:
 
-- **Smooth 3D** (https://tmhon6.github.io/odyssey/3d/): Level 1 so far. Best on a phone held sideways.
+- **Smooth 3D** (https://tmhon6.github.io/odyssey/3d/): all four levels (1, 12, 17 and 18). Best on a phone held sideways.
 - **8-bit** (https://tmhon6.github.io/odyssey/8bit/): Levels 1, 12, 17 and 18. Tap "Ready to start!" once to begin.
 
 While playing, the **8-BIT** button (top bar in 3D) or the **3D** button (bottom right in 8-bit) switches to
@@ -38,7 +38,29 @@ and dining room trade furniture downstairs, and our bedroom and the guest room
 upstairs (one floor or both, in turn). Big furniture is solid, so Minu walks
 around it. `?layout=A`, `?layout=mirrored` or
 `?layout=shuffled` picks one, and `?day=N` picks a morning.
-Levels 12, 17 and 18 still play in the 8-bit version for now.
+After Level 1, the day goes on in 3D:
+
+- **Level 12** (`3d/level12.html`), Cyclops, 4:30 pm: a boxing bout in the park, seen
+  from just behind Minu like the classic boxing games. Sy's one-lens visor flashes red
+  before his big swing (duck), he stomps before a belly bump (dodge), and he winks
+  before a trick (stay still). Punch while he's wobbly. A dodge just in time earns a
+  star for a STAR punch, Cerberus sits for a treat, and Rhino charges in once. On a
+  phone: ◀ ▼ ▶ on the left, the punches, STAR, TREAT and RHINO on the right. On a
+  computer: arrows or A / D to dodge, S to duck, J and K to punch, L for a star
+  punch, T for a treat, R for Rhino. Boxing with friends on several phones is still
+  in the 8-bit version.
+- **Level 17** (`3d/level17.html`), Ithaca, 9:15 pm: a text adventure in green letters
+  over the picture. Tap a verb and a thing (TAKE + BRUSH), or type it, and the words
+  play out in the bathroom: the toothbrush, the toothpaste, Jinu scrubbing, the cup.
+  Then in the bedroom Dad sits on the edge of the bunk and asks four questions about
+  the day, with answers from what happened in Levels 1 and 12.
+- **Level 18** (`3d/level18.html`), Penelope, 9:45 pm: the dream. It plays by itself,
+  like an arcade demo: the lamp is off, the things of the day float through the
+  moonlight, and Minu answers Dad's last question: yes.
+
+The levels share the look and the picture-quality settings of Level 1
+(`web3d/src/stage.js`). The night rooms are in `web3d/src/night/rooms.js`, and Sy,
+Cerberus, Dad and the little things of the day are in `web3d/src/cast.js`.
 
 The controls work like Legend of Octo's. On a phone (best held sideways), put
 your thumb anywhere on the left half of the screen and drag to walk; push
