@@ -27,7 +27,8 @@ export const LAYER_SHADOW_ONLY = 1;                                       // cas
 // `leaves` is how full the trees are. `lamps` is how many lamps really light the room around them.
 export const QUALITY = {
   high: { label: 'High', ratio: 2, post: true, samples: 4, shadow: 4096, motes: 1, ao: 1, leaves: 1, lamps: 6, dof: true },
-  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 2048, motes: 1, ao: 0.5, leaves: 0.7, lamps: 3, dof: true },
+  // Phones: no ambient occlusion or lens blur, which turn speckly at phone resolutions.
+  medium: { label: 'Medium', ratio: 1.5, post: true, samples: 4, shadow: 2048, motes: 1, ao: 0, leaves: 0.7, lamps: 3, dof: false },
   low: { label: 'Low', ratio: 1, post: false, samples: 0, shadow: 1024, motes: 0, ao: 0, leaves: 0.45, lamps: 0 },
 };
 export const QUALITY_ORDER = ['high', 'medium', 'low'];
@@ -228,7 +229,7 @@ export function createLights(scene) {
 // ambient occlusion in corners and under things; a lens that keeps Minu sharp and lets the near and
 // far parts of the house melt softly; a wide warm glow round bright light (like halation on film);
 // then the grade: a gentle S-curve, cool shadows and warm highlights, a little more colour, a soft
-// oval vignette and a fine moving film grain. (The tone mapping comes after this, in the renderer.)
+// oval vignette. (No film grain: on a phone it just looks noisy.) (The tone mapping comes after this, in the renderer.)
 export function createPipeline(renderer, scene, camera, samples, aoScale = 0, depthOfField = false) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples });
@@ -266,10 +267,7 @@ export function createPipeline(renderer, scene, camera, samples, aoScale = 0, de
     // an oval vignette that only darkens the far corners
     const d = screenUV.sub(0.5).mul(vec2(1.0, 1.25));
     const v = float(1).sub(smoothstep(0.32, 0.9, length(d)).mul(0.3));
-    // fine film grain, new every frame, stronger in the darks where film shows it
-    const n = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1973.0)).add(floor(time.mul(24)).mul(7919.0))).sub(0.5);
-    const grain = float(1).add(n.mul(mix(float(0.07), float(0.025), smoothstep(0.0, 0.4, l))));
-    return max(c.mul(v).mul(grain), 0);
+    return max(c.mul(v), 0);
   });
   pipeline.outputNode = vec4(grade(), float(1));
   return {

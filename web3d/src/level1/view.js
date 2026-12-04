@@ -125,6 +125,16 @@ export class Level1View {
   // See-through walls. Any wall between the camera and one of these points (Minu's head and
   // middle) fades to a ghost, and comes back slowly once it's out of the way. Holding the
   // fade a moment stops walls flickering when the line of sight just grazes a corner.
+  // How far from `from` along `dir` the first showing wall is (null if none within `far`).
+  wallHit(from, dir, far) {
+    const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    this.ray.set(from, dir);
+    this.ray.near = 0.05;
+    this.ray.far = far;
+    const h = this.ray.intersectObjects(this.walls.filter(shown), false)[0];
+    return h ? h.distance : null;
+  }
+
   fadeWalls(camPos, points, dt) {
     const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
     const live = points.length ? this.walls.filter(shown) : [];

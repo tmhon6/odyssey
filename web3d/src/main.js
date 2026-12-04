@@ -118,6 +118,7 @@ async function start() {
   const CAMERA_NAMES = { follow: '1  Follow', dollhouse: '2  Dollhouse', close: '3  Close up', above: "4  Bird's-eye", movie: '5  Movie' };
   let camMode = 'follow';
   const camSmooth = { pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, fresh: true };
+  let boom = null;                      // how far back the follow camera is, after walls pull it in
   let camYaw = 0;                       // which way the camera faces, so the stick walks "away from the camera"
   let steerYaw = 0;                     // the camera direction the stick is read against (see steer)
   const minuAt = new THREE.Vector3(), minuDir = new THREE.Vector3();
@@ -221,7 +222,7 @@ async function start() {
         d = Math.atan2(Math.sin(d), Math.cos(d));
         if (Math.abs(d) < 1.9) look.yawGoal += d * Math.min(1, dt * 1.1);
       }
-      const want = minuAt.clone().add(new THREE.Vector3(0, 1.15 - view.lv.minu.y * 0.6, 0));
+      const want = minuAt.clone().add(new THREE.Vector3(0, 1.15 - view.lv.minu.y * 0.3, 0));
       if (camSmooth.fresh) { camSmooth.at.copy(want); camSmooth.fresh = false; }
       camSmooth.at.lerp(want, ease(9, dt));
       target = camSmooth.at;
@@ -230,7 +231,12 @@ async function start() {
       const pitch = THREE.MathUtils.clamp(0.38 + look.pitch, -0.05, 1.4);
       const d = (camera.aspect < 1 ? 5.4 : 4.4) * zoom.v;
       dir.set(Math.sin(look.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(look.yaw) * Math.cos(pitch));
-      camera.position.copy(target).addScaledVector(dir, d);
+      // Never film through a wall: if one is between Minu and where the camera wants to be, the
+      // camera slides in to this side of it (quickly), and back out again (gently) when clear.
+      const hit = view.wallHit(target, dir, d);
+      const want2 = hit === null ? d : Math.max(1.3, hit - 0.3);
+      boom = boom === null ? want2 : want2 < boom ? want2 : boom + (want2 - boom) * ease(2.5, dt);
+      camera.position.copy(target).addScaledVector(dir, boom);
       camYaw = look.yaw;
     } else {
       let yaw = look.yaw, elev = 0.5, d = 7, lift = 1.1;
