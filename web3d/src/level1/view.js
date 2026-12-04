@@ -200,7 +200,7 @@ export class Level1View {
       // a soft glow ring on the ground below, so they're easy to spot from far away
       const glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35, depthWrite: false }));
       glow.rotation.x = -Math.PI / 2;
-      glow.position.y = -b.y + 0.02 + (b.y > 1 ? b.y - 1.25 : 0);
+      glow.position.y = -b.y + 0.02 + (b.y > 1 ? b.y - 1.1 : 0);
       g.add(glow);
       g.position.set(b.x, b.floor * FLOOR_H + b.y, b.z);
       g.userData = { b, swirl, base: g.position.y, spin: 0 };

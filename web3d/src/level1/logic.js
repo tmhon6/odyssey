@@ -154,7 +154,7 @@ export const SPEED = 3.4;            // Minu's top walking speed, units per seco
 export const RUN_SPEED = 5.6;        // running: the stick pushed all the way, or the keys
 export const GRAVITY = 21;           // how fast Minu comes back down after a jump
 export const JUMP_V = 5.8;           // how fast Minu leaves the ground (about 0.8 high)
-export const BOUNCE_V = 7.4;         // a bed throws Minu back up higher
+export const BOUNCE_V = 5.9;         // a bed throws Minu back up, a bit higher than a jump
 // Things Minu can jump onto and bounce on, and how high their tops are.
 export const BOUNCY = { 'big bed': 0.55, 'guest bed': 0.55, couch: 0.45, sofa: 0.45 };
 export const REACH = 1.5;            // how close Minu must be to use something
@@ -548,7 +548,7 @@ export class Level1 {
         return { i, x: p.x, z: p.z, floor: m[2], y: 0.35, got: false };
       }
       const f = FURNITURE.find((q) => q.name === m.on);
-      return { i, x: (f.r[0] + f.r[1]) / 2, z: (f.r[2] + f.r[3]) / 2, floor: f.floor, y: BOUNCY[m.on] + 1.25, got: false };
+      return { i, x: (f.r[0] + f.r[1]) / 2, z: (f.r[2] + f.r[3]) / 2, floor: f.floor, y: BOUNCY[m.on] + 1.1, got: false };
     });
     this.found = 0;
   }
@@ -705,7 +705,7 @@ export class Level1 {
   bounce() {
     const m = this.minu;
     m.bounces += 1;
-    m.vy = Math.min(BOUNCE_V + m.bounces * 0.25, BOUNCE_V + 1.5);
+    m.vy = Math.min(BOUNCE_V + m.bounces * 0.2, BOUNCE_V + 0.9);   // never up through the ceiling
     m.air = true;
     this.emit('bounce', { n: m.bounces });
     this.sound('boing');
