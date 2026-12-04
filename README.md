@@ -64,10 +64,15 @@ Cerberus, Dad and the little things of the day are in `web3d/src/cast.js`.
 
 The controls work like Legend of Octo's. On a phone (best held sideways), put
 your thumb anywhere on the left half of the screen and drag to walk; push
-further to go faster. Walk onto the stairs to go up or down (the basement steps start at the doorway
+all the way to run. **JUMP** jumps, and the beds and sofas are bouncy: jump onto
+one and Minu keeps bouncing, higher each time. Walk onto the stairs to go up or down (the basement steps start at the doorway
 in the kitchen). Walk up to a thing
 and press **A** to use it (a ring shows what A will use, and a label says
-what it will do). **BAG** packs what you're holding, and **DROP** puts it down.
+what it will do). Backpack things go straight into the backpack, and A with
+nothing in reach puts down what Minu holds. Eighteen glass marbles are hidden
+around the house (some only a big bounce can reach): run through one to pick it
+up. The win screen shows how long the morning took, the best time, and the
+marbles found.
 The camera follows behind Minu like an adventure game and swings round
 smoothly as Minu walks. Drag anywhere on the right half (away from the buttons)
 to turn and tilt the view; walking follows the way you're looking, and a double
@@ -77,17 +82,19 @@ the camera and Minu turn see-through, so Minu never gets lost behind one. When
 the next thing to do is off screen, a yellow sign at the edge points the way. The first tap goes full screen, and ⛶ toggles it. A floating star
 shows what to do next. Tap a place (or click it) and Minu walks there by
 itself, finding the way around furniture and up or down stairs; tap a thing and
-Minu walks up to it and uses it. The **★ GO** button (or G) walks Minu to the
-next thing to do and does it.
+Minu walks up to it and uses it. G walks Minu to the next thing to do and does
+it (so does tapping the yellow sign).
 
 | Keyboard | |
 |---|---|
-| WASD | Walk (the left thumb) |
+| WASD | Run (hold Shift to walk) |
 | Arrow keys / mouse drag | Turn and tilt the view (the right thumb) |
 | Mouse wheel, + / − | Zoom in and out |
-| Space / Z | A: use |
-| B | Bag |
-| X | Drop |
+| Space | Use the thing in reach, or jump if there's nothing |
+| E / Z | A: use |
+| J / C | Jump |
+| B | Look in the backpack |
+| X | Put down |
 | 1–5 | Cameras: follow (the default), dollhouse, close up, bird's-eye, movie |
 | R | Reset the view |
 | G | Follow the star (walk to the next thing and do it) |

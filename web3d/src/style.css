@@ -26,43 +26,49 @@ button { font: inherit; cursor: pointer; color: inherit; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud button { pointer-events: auto; }
 .top {
-  position: absolute; top: calc(8px + var(--safe-t)); left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r));
-  display: flex; gap: 6px; align-items: center;
+  position: absolute; top: calc(8px + var(--safe-t)); left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r));
+  display: flex; gap: 8px; align-items: center; justify-content: space-between;
 }
+.top .switch8 { margin-left: auto; }
 .pill {
-  background: rgba(31, 35, 64, 0.82); color: #fff; border-radius: 999px;
+  background: rgba(20, 22, 38, 0.55); color: #fff; border-radius: 999px;
   padding: 6px 12px; font-weight: bold; font-size: 15px; white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
 #bus { color: var(--sun); }
 #bus.warn { color: #fff; background: var(--red); animation: blink 0.5s steps(2) infinite; }
-#room { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; }
-#jinu { color: #c9f2b0; }
+/* what Jinu wants, and the backpack: one small strip at the top */
+#goal { display: flex; gap: 10px; align-items: center; position: absolute; left: 50%; transform: translateX(-50%); }
+#wants { display: flex; gap: 4px; align-items: center; color: #d9f5c8; }
+#wants .ask { font-size: 18px; line-height: 1; }
+#wants .ask.new { animation: pop 0.5s ease-out; }
+#bag { display: flex; gap: 2px; align-items: center; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.25); }
+#bag span { font-size: 15px; opacity: 0.3; filter: grayscale(1); transition: opacity 0.3s, filter 0.3s; }
+#bag span.in { opacity: 1; filter: none; animation: pop 0.5s ease-out; }
+#marbles { padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.25); color: #bfe3ff; }
+#marbles::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, #63b4ff 30%, #2457c9 75%); box-shadow: 0 0 6px #63b4ff; }
+#marbles.pop { animation: pop 0.5s ease-out; }
+@keyframes pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.4); } 100% { transform: scale(1); } }
 .round {
   width: 38px; height: 38px; border-radius: 50%; border: 0; flex: none;
-  background: rgba(31, 35, 64, 0.82); color: #fff; font-size: 15px;
+  background: rgba(20, 22, 38, 0.55); color: #fff; font-size: 15px; backdrop-filter: blur(8px);
 }
 #pause { font-size: 12px; letter-spacing: -2px; }
 @keyframes blink { 50% { opacity: 0.55; } }
-
-/* what Minu holds, what Jinu wants, what's in the bag */
-.panel {
-  position: absolute; top: calc(54px + var(--safe-t)); left: calc(8px + var(--safe-l));
-  background: rgba(31, 35, 64, 0.78); color: #fff; border-radius: 14px;
-  padding: 6px 10px; font-size: 13px; line-height: 1.4; max-width: min(60vw, 300px);
+/* the room's name fades in big when Minu walks in, then away, like a place name in an adventure */
+#room {
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%); color: #fff; white-space: nowrap;
+  font-size: 26px; font-weight: bold; letter-spacing: 0.06em; text-shadow: 0 2px 10px rgba(0,0,0,0.55);
+  opacity: 0; transition: opacity 0.6s; pointer-events: none;
 }
-#wants { color: #c9f2b0; }
-#bag { display: flex; gap: 4px; margin-top: 3px; }
-#bag span {
-  width: 24px; height: 24px; border-radius: 7px; border: 2px dashed rgba(255,255,255,0.4);
-  display: grid; place-items: center; font-size: 13px;
-}
-#bag span.in { border: 2px solid var(--sun); background: rgba(255, 210, 63, 0.25); }
+#room.show { opacity: 1; }
+#room::before, #room::after { content: ''; display: inline-block; width: 40px; height: 2px; background: rgba(255,255,255,0.7); vertical-align: middle; margin: 0 12px; }
 
 #toast {
-  position: absolute; top: calc(54px + var(--safe-t)); right: calc(8px + var(--safe-r));
-  background: var(--sun); color: var(--ink); font-weight: bold; padding: 8px 14px;
-  border-radius: 14px; max-width: min(45vw, 300px); text-align: center; font-size: 15px;
+  position: absolute; top: calc(54px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  background: rgba(255, 250, 240, 0.95); color: var(--ink); font-weight: bold; padding: 7px 16px;
+  border-radius: 999px; max-width: min(70vw, 420px); text-align: center; font-size: 15px;
   box-shadow: 0 4px 10px rgba(0,0,0,0.2);
 }
 #bubble {
@@ -106,15 +112,15 @@ button { font: inherit; cursor: pointer; color: inherit; }
 #stickzone { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; pointer-events: auto; touch-action: none; }
 #stickhint {
   position: absolute; left: calc(28px + var(--safe-l)); bottom: calc(40px + var(--safe-b));
-  width: 110px; height: 110px; border-radius: 50%; border: 3px dashed rgba(255,255,255,0.75);
+  width: 100px; height: 100px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5);
   display: grid; place-items: center; text-align: center; color: #fff; font-weight: bold; font-size: 13px;
   text-shadow: 0 1px 3px rgba(0,0,0,0.6); background: rgba(31,35,64,0.18);
 }
 /* the view: drag anywhere on the right half (the buttons still take their taps) */
 #lookzone { position: absolute; right: 0; top: 0; bottom: 0; width: 50%; pointer-events: auto; touch-action: none; }
 #lookhint {
-  position: absolute; right: calc(44px + var(--safe-r)); bottom: calc(205px + var(--safe-b));
-  width: 76px; height: 76px; border-radius: 50%; border: 3px dashed rgba(255,255,255,0.7);
+  position: absolute; right: calc(60px + var(--safe-r)); top: 30%;
+  width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
   display: grid; place-items: center; text-align: center; color: #fff; font-weight: bold; font-size: 11px;
   text-shadow: 0 1px 3px rgba(0,0,0,0.6); background: rgba(31,35,64,0.18);
 }
@@ -128,27 +134,23 @@ button { font: inherit; cursor: pointer; color: inherit; }
   border-radius: 50%; background: rgba(255,255,255,0.95); box-shadow: 0 3px 8px rgba(0,0,0,0.3);
 }
 
-/* action buttons, bottom right */
+/* action buttons, bottom right: a big A that says what it will do, and JUMP */
 #pad {
-  position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(18px + var(--safe-b));
-  width: 230px; height: 170px;
+  position: absolute; right: calc(18px + var(--safe-r)); bottom: calc(20px + var(--safe-b));
+  width: 200px; height: 130px;
 }
 .btn {
   position: absolute; border: 0; border-radius: 50%; font-weight: bold; color: #fff;
   display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
-  box-shadow: 0 5px 0 rgba(0,0,0,0.3), 0 6px 14px rgba(0,0,0,0.25);
+  box-shadow: 0 4px 0 rgba(0,0,0,0.25), 0 6px 14px rgba(0,0,0,0.2);
+  transition: opacity 0.25s, transform 0.08s;
 }
-.btn small { font-size: 11px; margin-top: 3px; letter-spacing: 0.05em; }
-.btn:active, .btn.lit { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
-.btn.a { right: 0; top: 18px; width: 92px; height: 92px; background: var(--green); font-size: 34px; }
-.btn.a.ready { animation: ready 0.8s ease-in-out infinite alternate; }
+.btn small { font-size: 11px; margin-top: 3px; letter-spacing: 0.04em; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn:active, .btn.lit { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
+.btn.a { right: 0; top: 0; width: 96px; height: 96px; background: var(--green); font-size: 34px; opacity: 0.5; }
+.btn.a.ready { opacity: 1; animation: ready 0.8s ease-in-out infinite alternate; }
 @keyframes ready { to { background: #6fd18b; } }
-.btn.b { right: 102px; top: 64px; width: 70px; height: 70px; background: var(--sun); color: var(--ink); font-size: 26px; }
-.btn.b.pulse { animation: pulse 0.7s ease-in-out infinite alternate; }
-@keyframes pulse { to { transform: scale(1.1); background: #fff07a; } }
-.btn.c { right: 96px; top: -10px; width: 54px; height: 54px; background: #6a6f90; font-size: 18px; }
-.btn.c[disabled] { opacity: 0.35; }
-.btn.d { right: 160px; top: -6px; width: 56px; height: 56px; background: #e0a32a; color: #3a2a10; font-size: 22px; }
+.btn.j { right: 104px; top: 58px; width: 68px; height: 68px; background: rgba(61, 127, 217, 0.9); font-size: 24px; }
 #edge { pointer-events: auto; cursor: pointer; transform: translateY(-50%); }
 #tag {
   position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
@@ -158,11 +160,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 #tag b {
   display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px;
   border-radius: 50%; background: var(--green); color: #fff; font-size: 13px;
-}
-#doing {
-  position: absolute; right: 0; bottom: 100%; margin-bottom: 6px; white-space: nowrap;
-  background: #fff; color: var(--ink); font-weight: bold; font-size: 14px; padding: 6px 12px;
-  border-radius: 12px; box-shadow: 0 3px 8px rgba(0,0,0,0.25); border: 3px solid var(--green);
 }
 
 /* -- screens -- */
@@ -199,25 +196,24 @@ button { font: inherit; cursor: pointer; color: inherit; }
 
 /* Phone held upright: the controls get the bottom of the screen and the house shows above them. */
 @media (orientation: portrait) {
-  #pad { bottom: calc(22px + var(--safe-b)); }
   #stickzone { top: 55%; }
   #lookzone { top: 48%; }
-  #stickhint { bottom: calc(46px + var(--safe-b)); }
-  #lookhint { width: 64px; height: 64px; right: calc(18px + var(--safe-r)); bottom: calc(255px + var(--safe-b)); }
-  #hint { bottom: auto; top: calc(54px + var(--safe-t)); }
-  #toast { top: auto; bottom: calc(230px + var(--safe-b)); right: 50%; transform: translateX(50%); max-width: 86vw; }
+  #lookhint { display: none; }
+  #goal { top: calc(44px + var(--safe-t)); gap: 8px; padding: 4px 10px; font-size: 13px; }
+  #bag span { font-size: 13px; }
+  #toast { top: calc(84px + var(--safe-t)); }
+  #hint { bottom: auto; top: calc(84px + var(--safe-t)); }
+  #room { top: 16%; font-size: 22px; }
 }
-/* Phone on its side: smaller pills and panels so the house shows. */
+/* Phone on its side: smaller pills so the house shows. */
 @media (max-height: 500px) {
   .pill { padding: 4px 10px; font-size: 14px; }
   .round { width: 32px; height: 32px; }
-  .panel { top: calc(44px + var(--safe-t)); font-size: 12px; padding: 5px 9px; }
-  #bag span { width: 20px; height: 20px; font-size: 12px; }
-  #toast { top: calc(44px + var(--safe-t)); font-size: 13px; padding: 6px 12px; }
+  #toast { top: calc(44px + var(--safe-t)); font-size: 13px; padding: 5px 12px; }
   #hint { width: min(50vw, 400px); font-size: 12.5px; min-height: 40px; }
-  #pad { transform: scale(0.85); transform-origin: bottom right; }
-  #stickhint { width: 90px; height: 90px; bottom: calc(24px + var(--safe-b)); }
-  #lookhint { width: 64px; height: 64px; bottom: calc(24px + var(--safe-b)); right: calc(180px + var(--safe-r)); }
+  #pad { transform: scale(0.88); transform-origin: bottom right; }
+  #stickhint { width: 84px; height: 84px; bottom: calc(24px + var(--safe-b)); }
+  #room { font-size: 22px; }
   .card { padding: 14px 18px; }
   .card h1 { font-size: 24px; }
   .how { display: none; }

@@ -151,6 +151,12 @@ export const FLIGHTS = [STAIRS, CELLAR_STAIRS];
 export const FLOORS = [-1, 0, 1];
 
 export const SPEED = 3.4;            // Minu's top walking speed, units per second
+export const RUN_SPEED = 5.6;        // running: the stick pushed all the way, or the keys
+export const GRAVITY = 21;           // how fast Minu comes back down after a jump
+export const JUMP_V = 5.8;           // how fast Minu leaves the ground (about 0.8 high)
+export const BOUNCE_V = 5.9;         // a bed throws Minu back up, a bit higher than a jump
+// Things Minu can jump onto and bounce on, and how high their tops are.
+export const BOUNCY = { 'big bed': 0.55, 'guest bed': 0.55, couch: 0.45, sofa: 0.45 };
 export const REACH = 1.5;            // how close Minu must be to use something
 export const BUS_TIME = 300;         // the bus clock, in seconds (5 minutes)
 export const NEW_DEMAND_EVERY = 30;
@@ -227,6 +233,16 @@ const HOT_WAFFLE_AT = [12.2, 0.95, 1.65, 0];
 export const RHINO = { from: 16.6, hit: 14.0, rest: 12.4, z: 2.6 };
 export const START = { x: 8.8, z: 3.2, floor: 1 };
 
+// Minu's lost marbles, hidden all over the house: run through one to pick it up. Some float
+// over the beds and the sofas, and only a big bounce reaches them. [x, z, floor] or { on: furniture }.
+export const MARBLES = [
+  [7, 0.5, 1], [14.5, 4.8, 1], [11, -3.5, 1], [3, -1.5, 1],
+  [2, -3, 0], [6.6, -1, 0], [16, -5.5, 0], [17.3, 3.6, 0], [4.5, 6.4, 0],
+  [5, 5.6, -1], [12, 2, -1], [15, -5, -1], [10.5, -4.5, -1], [2, -2, -1],
+  { on: 'big bed' }, { on: 'guest bed' }, { on: 'couch' }, { on: 'sofa' },
+];
+const MARBLE_REACH = 0.6;
+
 // Hints for things that can move: `w` says where the thing is this morning.
 const PLACE_HINTS = {
   socks: (w) => `The dino socks are ${w}.`,
@@ -271,7 +287,7 @@ export function roomAt(x, z, floor) {
 // -- where Minu can stand: a fine grid for each floor -------------------------------
 const GRID = { res: 0.05, x0: -1, z0: -8, nx: 460, nz: 320 };
 const cell = (v, o) => Math.floor((v - o) / GRID.res);
-function makeWalk(floor) {
+function makeWalk(floor, air = false) {
   const { res, x0, z0, nx, nz } = GRID;
   const free = new Uint8Array(nx * nz);
   const paint = (r, val) => {
@@ -281,7 +297,7 @@ function makeWalk(floor) {
   };
   for (const room of ROOMS) if (room.floor === floor && room.open) room.rects.forEach((r) => paint(r, 1));
   for (const c of CLOSETS) if (c.floor === floor) paint(c.r, 0);
-  for (const f of FURNITURE) if (f.floor === floor) paint(f.r, 0);
+  for (const f of FURNITURE) if (f.floor === floor && !(air && f.name in BOUNCY)) paint(f.r, 0);
   if (floor === 0) { paint(STAIRS.base, 0); paint(CELLAR_STAIRS.landing, 1); }
   if (floor === 1) paint(STAIRS.hole, 0);
   if (floor === -1) paint(CELLAR_STAIRS.base, 0);
@@ -324,8 +340,9 @@ function makeWalk(floor) {
   }
   return out;
 }
-const makeGrids = () => Object.fromEntries(FLOORS.map((f) => [f, makeWalk(f)]));
+const makeGrids = (air = false) => Object.fromEntries(FLOORS.map((f) => [f, makeWalk(f, air)]));
 let WALK_GRID = makeGrids();
+let AIR_GRID = makeGrids(true);      // high in the air, beds and sofas don't block the way
 
 // -- swapping rooms ------------------------------------------------------------------
 // A shuffled morning can also swap what two rooms are used for. Downstairs the living room
@@ -386,6 +403,7 @@ export function arrange(rooms = {}) {
     [ROOMS[a].name, ROOMS[b].name] = [BASE.names[b], BASE.names[a]];
   }
   WALK_GRID = makeGrids();
+  AIR_GRID = makeGrids(true);
 }
 
 // Can Minu stand here?
@@ -393,6 +411,22 @@ export function walkable(x, z, floor) {
   const i = cell(x, GRID.x0), j = cell(z, GRID.z0);
   if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.nz) return false;
   return WALK_GRID[floor]?.[j * GRID.nx + i] === 1;
+}
+
+// Can Minu be here while up in the air (over a bed or a sofa)?
+export function walkableAir(x, z, floor) {
+  const i = cell(x, GRID.x0), j = cell(z, GRID.z0);
+  if (i < 0 || j < 0 || i >= GRID.nx || j >= GRID.nz) return false;
+  return AIR_GRID[floor]?.[j * GRID.nx + i] === 1;
+}
+// The top of the bed or sofa under a point, or 0 for the floor.
+export function bouncyAt(x, z, floor) {
+  for (const f of FURNITURE) {
+    if (f.floor !== floor || !(f.name in BOUNCY)) continue;
+    const [x0, x1, z0, z1] = f.r;
+    if (x > x0 + 0.05 && x < x1 - 0.05 && z > z0 + 0.05 && z < z1 - 0.05) return BOUNCY[f.name];
+  }
+  return 0;
 }
 
 // -- finding the way: A* over the walking grid, two cells (0.1) at a time ---------------------
@@ -469,7 +503,11 @@ export class Level1 {
   // `rooms`: which floors swap their rooms, { down, up } (see arrange).
   constructor({ shuffle = 0, rooms = null } = {}) {
     arrange(rooms || {});
-    this.minu = { x: START.x, z: START.z, floor: START.floor, face: 0, holding: null, moving: false };
+    this.minu = {
+      x: START.x, z: START.z, floor: START.floor, face: 0, holding: null, moving: false,
+      y: 0, vy: 0, air: false, speed: 0, bounces: 0,   // jumping, and how fast Minu is going
+    };
+    this.running = true;             // keys and a full push on the stick run
     const places = itemPlaces(shuffle);
     this.where = {};
     this.floor = START_ITEMS.map(([id], i) => {
@@ -503,6 +541,32 @@ export class Level1 {
     this.vel = { x: 0, z: 0 };       // how Minu is actually moving (eases toward steer)
     this.route = null;               // where Minu is walking by itself (see goTo)
     this.events = [];                // sounds and moments for the scene
+    // The marbles: where each one is this morning, and which are found.
+    this.marbles = MARBLES.map((m, i) => {
+      if (Array.isArray(m)) {
+        const p = nearestWalkable(m[0], m[1], m[2], 2) || { x: m[0], z: m[1] };
+        return { i, x: p.x, z: p.z, floor: m[2], y: 0.35, got: false };
+      }
+      const f = FURNITURE.find((q) => q.name === m.on);
+      return { i, x: (f.r[0] + f.r[1]) / 2, z: (f.r[2] + f.r[3]) / 2, floor: f.floor, y: BOUNCY[m.on] + 1.1, got: false };
+    });
+    this.found = 0;
+  }
+
+  // Run (or bounce) through a marble to pick it up.
+  collect() {
+    const m = this.minu;
+    for (const b of this.marbles) {
+      if (b.got || b.floor !== m.floor) continue;
+      if (Math.hypot(b.x - m.x, b.z - m.z) > MARBLE_REACH) continue;
+      if (b.y < m.y - 0.2 || b.y > m.y + 0.9) continue;   // too high: jump (or bounce) for it
+      b.got = true;
+      this.found += 1;
+      this.emit('marble', { i: b.i, n: this.found });
+      this.sound('marble');
+      if (this.found === MARBLES.length) this.say(`All ${MARBLES.length} marbles! Amazing!`, 2.5);
+      else if (this.found === 1) this.say('A marble! Find them all!', 2);
+    }
   }
 
   // -- small helpers -------------------------------------------------------
@@ -587,7 +651,66 @@ export class Level1 {
 
   // Put Minu somewhere (used when arriving and by the tests).
   place(x, z, floor) {
-    Object.assign(this.minu, { x, z, floor });
+    Object.assign(this.minu, { x, z, floor, y: 0, vy: 0, air: false, speed: 0 });
+    this.vel.x = this.vel.z = 0;
+  }
+
+  // -- jumping ------------------------------------------------------------------
+  // Jump straight up from wherever Minu stands. Beds and sofas can be jumped onto, and they
+  // bounce Minu back up, a little higher each time.
+  jump() {
+    const m = this.minu;
+    if (this.busy() || m.air) return false;
+    m.vy = JUMP_V;
+    m.air = true;
+    this.emit('jump');
+    this.sound('jump');
+    return true;
+  }
+
+  // Falling, landing, and bouncing on beds.
+  fall(dt) {
+    const m = this.minu;
+    const top = bouncyAt(m.x, m.z, m.floor);
+    if (!m.air) {
+      if (m.y > top + 0.01) { m.air = true; m.vy = 0; }   // walked off the edge of a bed
+      else {
+        m.y = top;
+        if (top) { this.bounce(); return; }
+        // Came down right beside a bed: ease out of the gap round it rather than jump.
+        if (!walkable(m.x, m.z, m.floor)) {
+          const p = nearestWalkable(m.x, m.z, m.floor, 1);
+          if (p) {
+            const d = Math.hypot(p.x - m.x, p.z - m.z), st = Math.min(d, 2.5 * dt);
+            if (d > 1e-6) { m.x += ((p.x - m.x) / d) * st; m.z += ((p.z - m.z) / d) * st; }
+            if (d < 2.5 * dt) { m.x = p.x; m.z = p.z; }
+          }
+        }
+        return;
+      }
+    }
+    m.vy -= GRAVITY * dt;
+    m.y += m.vy * dt;
+    if (m.y <= top && m.vy <= 0) {
+      const hit = -m.vy;
+      m.y = top;
+      if (top) { this.bounce(); return; }
+      m.vy = 0;
+      m.air = false;
+      m.bounces = 0;
+      this.emit('land', { hit });
+      if (hit > 4) this.sound('land');
+    }
+  }
+  bounce() {
+    const m = this.minu;
+    m.bounces += 1;
+    m.vy = Math.min(BOUNCE_V + m.bounces * 0.2, BOUNCE_V + 0.9);   // never up through the ceiling
+    m.air = true;
+    this.emit('bounce', { n: m.bounces });
+    this.sound('boing');
+    if (m.bounces === 5) this.say('Boing boing! 5 bounces!', 1.6);
+    if (m.bounces === 10) this.say('10 bounces! Jinu can hear you!', 1.8);
   }
 
   moveMinu(dt) {
@@ -599,13 +722,20 @@ export class Level1 {
     v.x += (this.steer.x - v.x) * k;
     v.z += (this.steer.z - v.z) * k;
     const len = Math.hypot(v.x, v.z);
-    if (len < 0.06 && Math.hypot(this.steer.x, this.steer.z) < 0.01) { v.x = v.z = 0; m.moving = false; return; }
-    if (len < 0.01) { m.moving = false; return; }
-    // A stick can push gently (walk) or all the way (run); keys always push all the way.
+    const want = Math.hypot(this.steer.x, this.steer.z);
+    // How fast: a light push walks, a full push (or the keys) runs. Speed eases up and down,
+    // quicker to stop than to start, so Minu has a little weight but never feels floaty.
     const push = Math.min(1, len);
+    const top = this.running && want > 0.9 && !this.route ? RUN_SPEED : SPEED;
+    const goal = want < 0.01 ? 0 : push * top;
+    m.speed += (goal - m.speed) * (1 - Math.exp(-(goal > m.speed ? 7 : 12) * dt));
+    if (len < 0.06 && want < 0.01) { v.x = v.z = 0; m.speed = 0; m.moving = false; return; }
+    if (len < 0.01) { m.moving = false; return; }
     const dx = v.x / len, dz = v.z / len;
-    const step = push * SPEED * dt;
-    const ok = (x, z) => walkable(x, z, m.floor);
+    const step = m.speed * dt;
+    // High in the air (or up on a bed), beds and sofas don't get in the way.
+    const high = m.y > 0.4;
+    const ok = (x, z) => (high ? walkableAir(x, z, m.floor) : walkable(x, z, m.floor)) && (high || !bouncyAt(x, z, m.floor) || m.y >= bouncyAt(x, z, m.floor) - 0.05);
     let nx = m.x + dx * step, nz = m.z + dz * step;
     // Blocked straight ahead: try veering a little to either side first, so Minu glides around
     // corners and into doorways instead of stopping dead.
@@ -637,12 +767,15 @@ export class Level1 {
         }
       }
     }
+    // Pushing against a wall: Minu's legs slow down too, instead of running on the spot.
+    const moved = Math.hypot(nx - m.x, nz - m.z);
+    if (moved < step * 0.5) m.speed = Math.min(m.speed, moved / Math.max(dt, 1e-4) + 0.6);
     m.x = nx; m.z = nz;
-    m.moving = true;
+    m.moving = moved > 1e-4;
     let turn = Math.atan2(dx, dz) - m.face;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     m.face += turn * (1 - Math.exp(-18 * dt));
-    this.checkStairs();
+    if (!m.air && m.y < 0.01) this.checkStairs();
   }
 
   checkStairs() {
@@ -759,6 +892,8 @@ export class Level1 {
 
     this.followRoute(dt);
     this.moveMinu(dt);
+    this.fall(dt);
+    this.collect();
     this.checkWin();
   }
 
@@ -802,7 +937,8 @@ export class Level1 {
     if (t.kind === 'item') {
       const f = this.item(t.uid);
       if (h && this.canCombine(h, f)) return 'Pour';
-      return `Pick up ${ITEMS[f.id].toLowerCase()}`;
+      if (PACK.includes(f.id)) return `Pack ${ITEMS[f.id].startsWith('B') || ITEMS[f.id].startsWith('Y') || ITEMS[f.id].startsWith('R') ? ITEMS[f.id] : ITEMS[f.id].toLowerCase()}`;
+      return `Grab ${ITEMS[f.id].toLowerCase()}`;
     }
     const s = t.name;
     if (s === 'door') return h ? 'Give to Jinu' : 'Knock';
@@ -824,6 +960,17 @@ export class Level1 {
     if (!f) return false;
     const h = this.minu.holding;
     if (h && this.combine(h, f)) return true;
+    // Backpack things go straight into the backpack: no extra button to press.
+    if (PACK.includes(f.id)) {
+      this.floor.splice(this.floor.indexOf(f), 1);
+      this.packed.push(f.id);
+      this.sound('pack');
+      this.emit('packed', { id: f.id, x: f.x, y: f.y, z: f.z, floor: f.floor });
+      this.say(`${ITEMS[f.id]} is in the backpack!`);
+      this.progress();
+      this.checkWin();
+      return true;
+    }
     if (h) this.drop();
     this.floor.splice(this.floor.indexOf(f), 1);
     this.minu.holding = f.id;
@@ -999,7 +1146,7 @@ export class Level1 {
 
   // What the day remembers for Dad's questions in Level 17.
   memory() {
-    return { l1_time_left: Math.floor(this.clock), l1_first: this.firstItem || 'glass', l1_attempts: this.attempts };
+    return { l1_time_left: Math.floor(this.clock), l1_first: this.firstItem || 'glass', l1_attempts: this.attempts, l1_marbles: this.found };
   }
 
   // -- hints and guidance ---------------------------------------------------

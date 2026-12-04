@@ -401,10 +401,10 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   const spine = new THREE.Group();         // twists a little against the hips when walking
   body.add(spine);
   const top = cotton(shirt), bottom = cotton(pants, false), sk = skinMat(skin);
-  const torso = put(spine, G.get('shirt'), top);
+  const torso = put(spine, G.get('shirt'), top, { scale: [1.08, 1, 1.1] });
   put(spine, G.get('collar'), cotton(lighter(shirt, 0.12).getStyle()), { pos: [0, 1.236, 0.004], rot: [Math.PI / 2 - 0.12, 0, 0], scale: [1, 0.7, 1] });
   put(spine, G.get('neck'), sk);
-  put(body, G.get('pelvis'), bottom);
+  put(body, G.get('pelvis'), bottom, { scale: [1.08, 1, 1.1] });
   // a chest stripe on Minu's shirt, a star patch on Jinu's
   if (style === 'minu') {
     put(spine, lathe([[0.1455, 0.965], [0.1485, 0.985], [0.1475, 1.005], [0.1445, 0.985]], { sz: 0.66, seg: 40 }), cotton('#f1ede4'), { cast: false });
@@ -420,10 +420,10 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   for (const s of [-1, 1]) {
     const hip = new THREE.Group();
     hip.position.set(s * 0.068, 0.71, 0);
-    put(hip, G.get('thigh'), bottom);
+    put(hip, G.get('thigh'), bottom, { scale: [1.25, 1, 1.25] });
     const knee = new THREE.Group();
     knee.position.y = -0.33;
-    put(knee, G.get('shin'), bottom);
+    put(knee, G.get('shin'), bottom, { scale: [1.2, 1, 1.2] });
     const foot = new THREE.Group();
     foot.position.y = -0.3;
     put(foot, G.get('shoe'), plain(shoes, 0.55), { pos: [0, -0.035, 0.03] });
@@ -436,16 +436,17 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
     legs.push(hip); knees.push(knee); feet.push(foot);
 
     const sh = new THREE.Group();
-    sh.position.set(s * 0.17, 1.13, 0);
+    sh.position.set(s * 0.18, 1.13, 0);
     sh.rotation.z = s * 0.1;
-    put(sh, G.get('sleeve'), top);
-    put(sh, G.get('upperArm'), sk);
+    put(sh, G.get('sleeve'), top, { scale: [1.22, 1.05, 1.22] });
+    put(sh, G.get('upperArm'), sk, { scale: [1.25, 1, 1.25] });
     const elbow = new THREE.Group();
     elbow.position.y = -0.25;
-    put(elbow, G.get('forearm'), sk);
+    put(elbow, G.get('forearm'), sk, { scale: [1.22, 1, 1.22] });
     const hand = new THREE.Group();
     hand.position.y = -0.2;
     hand.rotation.z = -s * 0.05;
+    hand.scale.setScalar(1.15);
     put(hand, G.get('palm'), sk, { pos: [0, -0.035, 0.004] });
     put(hand, G.get('thumb'), sk, { pos: [-s * 0.006, -0.025, 0.03], rot: [0.5, 0, -s * 0.2] });
     elbow.add(hand);
@@ -457,7 +458,7 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   const neck = new THREE.Group();
   neck.position.set(0, 1.28, 0);
   head.position.set(0, 0.105, 0.012);
-  head.scale.setScalar(1.1);              // a slightly big head reads as young and friendly
+  head.scale.setScalar(1.2);              // a bigger head reads as young and friendly
   neck.add(head);
   spine.add(neck);
   // Where a carried thing goes: held up over the head.
@@ -472,35 +473,62 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   return kid;
 }
 
-// Walking: legs swing with the knees bending as each foot comes through, arms swing against the
-// legs, the shoulders turn a little, and the whole body rises and falls. Standing: breathing,
-// a slow look around, and a blink every few seconds. Carrying: arms held up over the head.
-export function animateKid(kid, dt, moving, carrying, t) {
+// Walking and running: legs swing with the knees bending as each foot comes through, arms swing
+// against the legs, the shoulders turn a little, and the whole body rises and falls. A run is a
+// longer, quicker stride with bent arms and a lean forward. In the air the legs tuck up; landing
+// squashes the body for a moment. Standing: breathing, a slow look around, and a blink every few
+// seconds. Carrying: arms held up over the head.
+// `how` (optional): { speed (m/s), air, vy, turn (rad/s), land (0..1 how hard it just landed) }.
+const WALK_V = 3.4, RUN_V = 5.6;
+export function animateKid(kid, dt, moving, carrying, t, how = null) {
   const u = kid.userData;
   const ease = (obj, key, want, rate) => { obj[key] += (want - obj[key]) * Math.min(1, dt * rate); };
-  ease(u, 'walk', moving ? 1 : 0, 8);
-  if (moving) u.phase += dt * 10.5;
-  const w = u.walk, s = Math.sin(u.phase), c = Math.cos(u.phase);
+  const speed = how ? how.speed : moving ? WALK_V : 0;
+  const air = !!how?.air;
+  ease(u, 'walk', moving && !air ? Math.min(1, speed / (WALK_V * 0.6)) : 0, 8);
+  u.run ??= 0; u.air ??= 0; u.squash ??= 0; u.squashV ??= 0; u.bank ??= 0;
+  ease(u, 'run', Math.max(0, Math.min(1, (speed - WALK_V) / (RUN_V - WALK_V))), 6);
+  ease(u, 'air', air ? 1 : 0, air ? 14 : 20);
+  if (how?.land) u.squashV -= how.land * 6;
+  // a springy squash: pushed down on landing, it bounces back
+  u.squashV += (-u.squash * 220 - u.squashV * 16) * dt;
+  u.squash += u.squashV * dt;
+  if (moving && !air) u.phase += dt * (speed * 2.2 + 3);
+  const w = u.walk * (1 - u.air), r = u.run, a = u.air, s = Math.sin(u.phase), c = Math.cos(u.phase);
+  const up = how?.vy > 0 ? 1 : 0;
   for (let i = 0; i < 2; i++) {
     const side = i ? -1 : 1;
-    const hip = -side * s * 0.5 * w;
-    const knee = 0.04 + w * (0.08 + 0.85 * Math.max(0, side * c));
-    ease(u.legs[i].rotation, 'x', hip, 16);
-    ease(u.knees[i].rotation, 'x', knee, 16);
+    const swing = 0.5 + 0.28 * r;
+    let hip = -side * s * swing * w;
+    let knee = 0.04 + w * (0.08 + (0.85 + 0.55 * r) * Math.max(0, side * c));
+    // tucked up in the air, one knee higher than the other
+    hip = hip * (1 - a) + a * (i ? -0.25 - 0.35 * up : -0.75 - 0.2 * up);
+    knee = knee * (1 - a) + a * (i ? 0.6 : 1.25);
+    ease(u.legs[i].rotation, 'x', hip, 18);
+    ease(u.knees[i].rotation, 'x', knee, 18);
     u.feet[i].rotation.x = -(u.legs[i].rotation.x + u.knees[i].rotation.x) * 0.55;
-    const arm = carrying ? -2.75 : side * s * 0.45 * w + (1 - w) * Math.sin(t * 1.1 + i) * 0.02;
-    ease(u.arms[i].rotation, 'x', arm, 12);
-    const elbow = carrying ? -0.3 : -(0.18 + 0.4 * Math.max(0, -u.arms[i].rotation.x) * w);
-    ease(u.elbows[i].rotation, 'x', elbow, 12);
+    let arm = carrying ? -2.75 : side * s * (0.45 + 0.35 * r) * w + (1 - w) * Math.sin(t * 1.1 + i) * 0.02;
+    if (!carrying) arm = arm * (1 - a) + a * (-0.9 - 0.9 * up);
+    ease(u.arms[i].rotation, 'x', arm, 14);
+    // arms out to the side for balance in the air
+    ease(u.arms[i].rotation, 'z', (i ? 1 : -1) * (0.1 + a * 0.5), 10);
+    const elbow = carrying ? -0.3 : -(0.18 + 0.4 * Math.max(0, -u.arms[i].rotation.x) * w + 1.0 * r * w + 0.5 * a);
+    ease(u.elbows[i].rotation, 'x', elbow, 14);
   }
-  u.spine.rotation.y = s * 0.09 * w;
+  u.spine.rotation.y = s * (0.09 + 0.06 * r) * w;
+  // lean forward when running, and into the turns
+  ease(u, 'bank', Math.max(-0.22, Math.min(0.22, -(how?.turn || 0) * speed * 0.02)), 8);
+  ease(u.body.rotation, 'x', 0.05 * w + 0.16 * r * w, 6);
+  u.body.rotation.z = u.bank;
   const breathe = Math.sin(t * 2.1 + u.seed);
-  u.body.position.y = w * (Math.abs(c) * 0.028 - 0.014) + (1 - w) * breathe * 0.002;
+  const sq = Math.max(-0.25, Math.min(0.3, u.squash));
+  u.body.position.y = w * (Math.abs(c) * (0.028 + 0.03 * r) - 0.014) + (1 - w) * breathe * 0.002 - Math.max(0, sq) * 0.25;
+  u.body.scale.set(1 + sq * 0.35, 1 - sq, 1 + sq * 0.35);
   u.torso.scale.set(1 + (1 - w) * breathe * 0.008, 1, 1 + (1 - w) * breathe * 0.014);
   // head: steady while walking, a slow look around while standing
   u.head.rotation.z = w * s * 0.035 + (1 - w) * Math.sin(t * 0.6 + u.seed) * 0.04;
-  u.head.rotation.y = (1 - w) * Math.sin(t * 0.33 + u.seed) * 0.3;
-  u.head.rotation.x = -0.04 * w + (1 - w) * Math.sin(t * 0.47 + u.seed * 2) * 0.06 + (carrying ? -0.15 : 0);
+  u.head.rotation.y = (1 - w) * (1 - a) * Math.sin(t * 0.33 + u.seed) * 0.3;
+  u.head.rotation.x = -0.04 * w - 0.1 * r * w + (1 - w) * Math.sin(t * 0.47 + u.seed * 2) * 0.06 + (carrying ? -0.15 : 0) - 0.15 * a * up;
   // blink
   u.blink -= dt;
   if (u.blink < 0) { u.blinkT = 0.16; u.blink = 2 + Math.random() * 3.5; }
