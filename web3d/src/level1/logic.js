@@ -500,6 +500,7 @@ export class Level1 {
     this.attempts = 1;
     this.firstItem = null;
     this.steer = { x: 0, z: 0 };     // stick or keys: which way, and how hard
+    this.vel = { x: 0, z: 0 };       // how Minu is actually moving (eases toward steer)
     this.route = null;               // where Minu is walking by itself (see goTo)
     this.events = [];                // sounds and moments for the scene
   }
@@ -591,11 +592,18 @@ export class Level1 {
 
   moveMinu(dt) {
     const m = this.minu;
-    const len = Math.hypot(this.steer.x, this.steer.z);
+    // Minu speeds up and slows down over a fraction of a second, like a real walk, instead of
+    // starting and stopping dead. Turning is quick but smooth too.
+    const v = this.vel;
+    const k = 1 - Math.exp(-14 * dt);
+    v.x += (this.steer.x - v.x) * k;
+    v.z += (this.steer.z - v.z) * k;
+    const len = Math.hypot(v.x, v.z);
+    if (len < 0.06 && Math.hypot(this.steer.x, this.steer.z) < 0.01) { v.x = v.z = 0; m.moving = false; return; }
     if (len < 0.01) { m.moving = false; return; }
     // A stick can push gently (walk) or all the way (run); keys always push all the way.
     const push = Math.min(1, len);
-    const dx = this.steer.x / len, dz = this.steer.z / len;
+    const dx = v.x / len, dz = v.z / len;
     const step = push * SPEED * dt;
     const ok = (x, z) => walkable(x, z, m.floor);
     let nx = m.x + dx * step, nz = m.z + dz * step;
@@ -631,7 +639,9 @@ export class Level1 {
     }
     m.x = nx; m.z = nz;
     m.moving = true;
-    m.face = Math.atan2(dx, dz);
+    let turn = Math.atan2(dx, dz) - m.face;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    m.face += turn * (1 - Math.exp(-18 * dt));
     this.checkStairs();
   }
 
