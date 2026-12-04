@@ -1,6 +1,6 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS } from './logic.js';
+import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { decorate } from './decor.js';
@@ -52,6 +52,21 @@ export class Level1View {
     this.guideStar = makeGuideStar();
     this.guideStar.scale.setScalar(0.9);
     this.root.add(this.guideStar);
+    // The trail: a line of soft glowing dots on the floor from Minu to the next thing to do,
+    // with a ripple running along it the way to go. It shows the way round walls and to the stairs.
+    this.trail = [];
+    this.trailT = 0;
+    this.trailPts = [];
+    const dotGeo = new THREE.CircleGeometry(0.075, 20);
+    dotGeo.rotateX(-Math.PI / 2);
+    const dotMat = new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.85, depthWrite: false });
+    for (let i = 0; i < 40; i++) {
+      const d = new THREE.Mesh(dotGeo, dotMat);
+      d.visible = false;
+      d.renderOrder = 2;
+      this.root.add(d);
+      this.trail.push(d);
+    }
     this.rhino = makeRhino();
     this.rhino.scale.setScalar(1.3);
     this.rhino.visible = false;
@@ -125,6 +140,41 @@ export class Level1View {
   // See-through walls. Any wall between the camera and one of these points (Minu's head and
   // middle) fades to a ghost, and comes back slowly once it's out of the way. Holding the
   // fade a moment stops walls flickering when the line of sight just grazes a corner.
+  updateTrail(dt, t, tg) {
+    const m = this.lv.minu;
+    this.trailT -= dt;
+    if (!tg || this.lv.stairs) this.trailPts = [];
+    else if (this.trailT <= 0) {
+      // work the way out again a few times a second, as Minu moves
+      this.trailT = 0.35;
+      const path = findPath(m.x, m.z, tg.x, tg.z, m.floor) || [];
+      const pts = [];
+      let px = m.x, pz = m.z, carry = 0.7;          // start a little ahead of Minu's feet
+      for (const q of path) {
+        const len = Math.hypot(q.x - px, q.z - pz);
+        let d = carry;
+        while (d < len && pts.length < this.trail.length) {
+          pts.push({ x: px + ((q.x - px) * d) / len, z: pz + ((q.z - pz) * d) / len });
+          d += 0.5;
+        }
+        carry = d - len;
+        px = q.x; pz = q.z;
+      }
+      // stop short of the thing itself
+      this.trailPts = pts.slice(0, Math.max(0, pts.length - 1));
+    }
+    const y = m.floor * FLOOR_H + 0.03;
+    this.trail.forEach((d, i) => {
+      const p = this.trailPts[i];
+      d.visible = !!p;
+      if (!p) return;
+      d.position.set(p.x, y, p.z);
+      // a ripple that runs away from Minu, toward where to go
+      const wave = Math.max(0, Math.sin(i * 0.7 - t * 6));
+      d.scale.setScalar(0.75 + wave * 0.7);
+    });
+  }
+
   // How far from `from` along `dir` the first showing wall is (null if none within `far`).
   wallHit(from, dir, far) {
     const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -289,7 +339,7 @@ export class Level1View {
       this.held = null;
       if (m.holding) {
         const g = makeItem(m.holding);
-        g.scale.setScalar(1.2);
+        g.scale.setScalar(0.85);
         keepReadable(g, this.layout.flip);
         this.minu.userData.hands.add(g);
         this.held = { id: m.holding, group: g };
@@ -305,8 +355,10 @@ export class Level1View {
       this.guideStar.visible = true;
       this.guideStar.position.lerp(want, Math.min(1, dt * 6));
       this.guideStar.rotation.y = t * 2;
+      this.updateTrail(dt, t, tg);
     } else {
       this.guideStar.visible = false;
+      this.updateTrail(dt, t, null);
     }
     this.guideTarget = tg;
 
