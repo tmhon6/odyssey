@@ -144,6 +144,55 @@ async function start() {
   }
   // Walls (and stairs) between the camera and Minu fade away, in every camera.
   const eye = new THREE.Vector3(), eye2 = new THREE.Vector3();
+  // -- the film camera -----------------------------------------------------------------
+  // Two touches that make the view feel filmed rather than bolted on. On Play, an opening crane
+  // shot: the camera starts wide and low beside the house and sweeps round and in to where the
+  // game's camera wants to be, with black film bars that slide away as it lands (any key or tap
+  // skips it). And all the time, a very gentle drift, like a camera held by a steady hand.
+  const intro = { t: 0, len: 3.6, from: null };
+  const stillMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const drift = new THREE.Vector3(), rel = new THREE.Vector3();
+  const smoother = (k) => k * k * k * (k * (k * 6 - 15) + 10);
+  function startIntro() {
+    if (stillMotion || topView !== null || params.has('wide') || params.has('shots')) return;
+    intro.t = intro.len;
+    intro.from = null;
+    document.body.classList.add('bars');
+  }
+  function endIntro() {
+    intro.t = 0;
+    document.body.classList.remove('bars');
+  }
+  function filmCamera(dt, target) {
+    if (intro.t > 0) {
+      intro.t = Math.max(0, intro.t - dt);
+      // Work round the target in spherical terms, so the camera arcs rather than cutting across.
+      rel.subVectors(camera.position, target);
+      const end = { r: rel.length(), yaw: Math.atan2(rel.x, rel.z), el: Math.asin(THREE.MathUtils.clamp(rel.y / rel.length(), -1, 1)) };
+      intro.from ??= { r: end.r * 3.2 + 8, yaw: end.yaw - 1.25, el: 0.2 };
+      const k = smoother(1 - intro.t / intro.len);
+      let dy = end.yaw - intro.from.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      const r = THREE.MathUtils.lerp(intro.from.r, end.r, k);
+      const yaw = intro.from.yaw + dy * k;
+      const el = THREE.MathUtils.lerp(intro.from.el, end.el, k);
+      camera.position.set(target.x + Math.sin(yaw) * Math.cos(el) * r, target.y + Math.sin(el) * r, target.z + Math.cos(yaw) * Math.cos(el) * r);
+      if (intro.t < 0.9) document.body.classList.remove('bars');
+      if (intro.t === 0) endIntro();
+      return;
+    }
+    if (stillMotion || topView !== null || params.has('shots')) return;
+    // A slow, small wander made of a few unrelated waves: never a repeating wobble.
+    const s = performance.now() / 1000;
+    const d = camera.position.distanceTo(target) * 0.0045;
+    drift.set(
+      Math.sin(s * 0.31) * 0.6 + Math.sin(s * 0.73 + 1.3) * 0.3,
+      Math.sin(s * 0.27 + 2.1) * 0.5 + Math.sin(s * 0.61) * 0.25,
+      Math.sin(s * 0.19 + 0.7) * 0.4,
+    ).multiplyScalar(d);
+    camera.position.add(drift);
+  }
+
   function placeCamera(dt) {
     // Turning and tilting ease in, so the view never jumps.
     look.yaw += (look.yawGoal - look.yaw) * ease(12, dt);
@@ -197,6 +246,7 @@ async function start() {
       target = camSmooth.at;
       camYaw = Math.atan2(camera.position.x - target.x, camera.position.z - target.z);
     }
+    filmCamera(dt, target);
     // See-through walls: anything between the camera and Minu's head or middle fades out.
     if (topView === null) {
       eye.copy(minuAt); eye.y += 1.3;
@@ -323,8 +373,11 @@ async function start() {
     audio.music(true);
     mode = 'play';
     show(null);
+    startIntro();
   }
   $('play').onclick = begin;
+  // Any key, tap or click lands the opening shot straight away.
+  for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, () => { if (intro.t > 0 && intro.t < intro.len - 0.3) endIntro(); }, true);
   $('pause').onclick = () => { if (mode === 'play') { mode = 'paused'; show('paused'); audio.music(false); } };
   $('resume').onclick = () => { mode = 'play'; show(null); audio.music(true); };
   $('restart').onclick = () => { view.reset(); mode = 'play'; show(null); audio.music(true); };

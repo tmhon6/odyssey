@@ -6,7 +6,7 @@
 import * as THREE from 'three/webgpu';
 import * as T from './textures.js';
 import { pbr } from './models.js';
-import { uv, vec3, mix, pow, sin, time, positionLocal, positionWorld } from 'three/tsl';
+import { uv, vec3, mix, pow, sin, time, positionLocal, positionWorld, smoothstep } from 'three/tsl';
 
 function rng(seed) {
   let s = (seed * 2654435761) >>> 0;
@@ -18,9 +18,18 @@ const shared = {};
 function leafMat(kind) {
   const key = 'leaf' + kind;
   if (!shared[key]) {
-    shared[key] = new THREE.MeshStandardMaterial({
+    const m = new THREE.MeshStandardNodeMaterial({
       map: T.foliage(kind), alphaTest: 0.45, vertexColors: true, roughness: 0.8, metalness: 0,
     });
+    // The crown sways slowly in the breeze and each spray of leaves flutters on its own, so the
+    // dappled shadows on the lawn and through the windows move too.
+    const wp = positionWorld;
+    const sway = sin(time.mul(0.9).add(wp.x.mul(0.15)).add(wp.z.mul(0.1))).mul(0.06)
+      .add(sin(time.mul(0.37).add(wp.z.mul(0.07))).mul(0.05));
+    const flutter = sin(time.mul(4.3).add(wp.x.mul(3.1)).add(wp.y.mul(2.3)).add(wp.z.mul(2.7))).mul(0.025);
+    const k = positionLocal.y.mul(0.12).clamp(0, 1);
+    m.positionNode = positionLocal.add(vec3(sway.mul(k).add(flutter), flutter.mul(0.6), sway.mul(k).mul(0.5).sub(flutter)));
+    shared[key] = m;
   }
   return shared[key];
 }
@@ -300,10 +309,13 @@ export function grassTufts(areas, count, seed = 5, y = 0) {
   const wp = positionWorld;
   const wave = sin(time.mul(1.3).add(wp.x.mul(0.45)).add(wp.z.mul(0.3))).mul(0.6)
     .add(sin(time.mul(2.7).add(wp.x.mul(1.7)).sub(wp.z.mul(1.1))).mul(0.25));
-  const bend = t.mul(t).mul(wave).mul(0.035);
-  material.positionNode = positionLocal.add(vec3(bend, 0, bend.mul(0.5)));
+  // and now and then a gust that rolls across the lawn in a band, pressing the blades over so their
+  // paler sides catch the light
+  const gust = smoothstep(0.55, 1.0, sin(time.mul(0.55).sub(wp.x.mul(0.13)).sub(wp.z.mul(0.09))));
+  const bend = t.mul(t).mul(wave.mul(0.045).add(gust.mul(0.11)));
+  material.positionNode = positionLocal.add(vec3(bend, bend.mul(-0.3), bend.mul(0.5)));
   // light through the blade toward a low sun behind it
-  material.emissiveNode = vec3(0.05, 0.06, 0.012).mul(t.mul(t));
+  material.emissiveNode = vec3(0.05, 0.06, 0.012).mul(t.mul(t)).add(vec3(0.05, 0.055, 0.03).mul(gust).mul(t));
   const geo = clumpGeometry(seed);
   const m = new THREE.InstancedMesh(geo, material, count);
   m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);

@@ -261,3 +261,14 @@ button { font: inherit; cursor: pointer; color: inherit; }
 #pianokeys .on { filter: brightness(0.8); background: #ffd98a; }
 #pianokeys .b.on { background: #a7803a; }
 #pianoexit { font-size: 15px; padding: 6px 16px; }
+
+/* Film bars for the opening shot: they slide in from the top and bottom, then away as it lands. */
+body::before, body::after {
+  content: ''; position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 50;
+  pointer-events: none; transition: height 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+body::before { top: 0; }
+body::after { bottom: 0; }
+body.bars::before, body.bars::after { height: 11vh; }
+@media (orientation: landscape) { body.bars::before, body.bars::after { height: 12vh; } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { display: none; } }
