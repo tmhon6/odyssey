@@ -72,6 +72,7 @@ const SOUNDS = {
   land: (t) => { noise(t, 0.06, 0.12); tone(110, t, 0.08, { type: 'sine', slide: -40, vol: 0.25 }); },
   boing: (t) => { tone(180, t, 0.22, { type: 'sine', slide: 420, vol: 0.28 }); tone(360, t + 0.02, 0.18, { type: 'triangle', slide: 300, vol: 0.1 }); },
   step: (t) => noise(t, 0.035, 0.05),
+  marble: (t) => { tone(1568, t, 0.12, { type: 'sine', vol: 0.22 }); tone(2093, t + 0.07, 0.25, { type: 'sine', vol: 0.18 }); tone(3136, t + 0.12, 0.2, { type: 'triangle', vol: 0.05 }); },
 };
 
 export function play(name) {

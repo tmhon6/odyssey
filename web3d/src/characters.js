@@ -401,10 +401,10 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   const spine = new THREE.Group();         // twists a little against the hips when walking
   body.add(spine);
   const top = cotton(shirt), bottom = cotton(pants, false), sk = skinMat(skin);
-  const torso = put(spine, G.get('shirt'), top);
+  const torso = put(spine, G.get('shirt'), top, { scale: [1.08, 1, 1.1] });
   put(spine, G.get('collar'), cotton(lighter(shirt, 0.12).getStyle()), { pos: [0, 1.236, 0.004], rot: [Math.PI / 2 - 0.12, 0, 0], scale: [1, 0.7, 1] });
   put(spine, G.get('neck'), sk);
-  put(body, G.get('pelvis'), bottom);
+  put(body, G.get('pelvis'), bottom, { scale: [1.08, 1, 1.1] });
   // a chest stripe on Minu's shirt, a star patch on Jinu's
   if (style === 'minu') {
     put(spine, lathe([[0.1455, 0.965], [0.1485, 0.985], [0.1475, 1.005], [0.1445, 0.985]], { sz: 0.66, seg: 40 }), cotton('#f1ede4'), { cast: false });
@@ -420,10 +420,10 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   for (const s of [-1, 1]) {
     const hip = new THREE.Group();
     hip.position.set(s * 0.068, 0.71, 0);
-    put(hip, G.get('thigh'), bottom);
+    put(hip, G.get('thigh'), bottom, { scale: [1.25, 1, 1.25] });
     const knee = new THREE.Group();
     knee.position.y = -0.33;
-    put(knee, G.get('shin'), bottom);
+    put(knee, G.get('shin'), bottom, { scale: [1.2, 1, 1.2] });
     const foot = new THREE.Group();
     foot.position.y = -0.3;
     put(foot, G.get('shoe'), plain(shoes, 0.55), { pos: [0, -0.035, 0.03] });
@@ -436,16 +436,17 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
     legs.push(hip); knees.push(knee); feet.push(foot);
 
     const sh = new THREE.Group();
-    sh.position.set(s * 0.17, 1.13, 0);
+    sh.position.set(s * 0.18, 1.13, 0);
     sh.rotation.z = s * 0.1;
-    put(sh, G.get('sleeve'), top);
-    put(sh, G.get('upperArm'), sk);
+    put(sh, G.get('sleeve'), top, { scale: [1.22, 1.05, 1.22] });
+    put(sh, G.get('upperArm'), sk, { scale: [1.25, 1, 1.25] });
     const elbow = new THREE.Group();
     elbow.position.y = -0.25;
-    put(elbow, G.get('forearm'), sk);
+    put(elbow, G.get('forearm'), sk, { scale: [1.22, 1, 1.22] });
     const hand = new THREE.Group();
     hand.position.y = -0.2;
     hand.rotation.z = -s * 0.05;
+    hand.scale.setScalar(1.15);
     put(hand, G.get('palm'), sk, { pos: [0, -0.035, 0.004] });
     put(hand, G.get('thumb'), sk, { pos: [-s * 0.006, -0.025, 0.03], rot: [0.5, 0, -s * 0.2] });
     elbow.add(hand);
@@ -457,7 +458,7 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   const neck = new THREE.Group();
   neck.position.set(0, 1.28, 0);
   head.position.set(0, 0.105, 0.012);
-  head.scale.setScalar(1.1);              // a slightly big head reads as young and friendly
+  head.scale.setScalar(1.2);              // a bigger head reads as young and friendly
   neck.add(head);
   spine.add(neck);
   // Where a carried thing goes: held up over the head.

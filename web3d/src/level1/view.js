@@ -178,6 +178,35 @@ export class Level1View {
     this.camY = this.lv.minu.floor * FLOOR_H;
     this.camZ = this.lv.minu.z * 0.8;
     this.syncItems();
+    this.makeMarbles();
+  }
+
+  // Glass marbles with a coloured swirl inside, hovering and turning slowly so they catch the eye.
+  makeMarbles() {
+    for (const g of this.marbleMeshes || []) this.root.remove(g);
+    const cols = ['#ff5a5a', '#3d9bff', '#38c172', '#ffb627', '#b46bff', '#ff7ac6'];
+    const glass = this.marbleGlass ??= new THREE.MeshPhysicalMaterial({ color: '#e9f6ff', roughness: 0.04, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.55, depthWrite: false });
+    const geo = this.marbleGeo ??= new THREE.SphereGeometry(0.12, 24, 16);
+    const swirlGeo = this.swirlGeo ??= new THREE.TorusKnotGeometry(0.06, 0.019, 48, 6, 2, 3);
+    const glowGeo = this.glowGeo ??= new THREE.RingGeometry(0.14, 0.26, 32);
+    this.marbleMeshes = this.lv.marbles.map((b, i) => {
+      const g = new THREE.Group();
+      const c = cols[i % cols.length];
+      const swirl = new THREE.Mesh(swirlGeo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.1, roughness: 0.3 }));
+      g.add(swirl);
+      const shell = new THREE.Mesh(geo, glass);
+      shell.castShadow = true;
+      g.add(shell);
+      // a soft glow ring on the ground below, so they're easy to spot from far away
+      const glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.y = -b.y + 0.02 + (b.y > 1 ? b.y - 1.25 : 0);
+      g.add(glow);
+      g.position.set(b.x, b.floor * FLOOR_H + b.y, b.z);
+      g.userData = { b, swirl, base: g.position.y, spin: 0 };
+      this.root.add(g);
+      return g;
+    });
   }
 
   // Height Minu stands at.
@@ -228,6 +257,21 @@ export class Level1View {
     this.outdoors.group.visible = vf >= 0;
     this.jinu.visible = vf === 1;
     for (const g of this.itemGroups.values()) g.visible = g.userData.floor === vf || (g.userData.floor === 0 && vf === 1);
+    for (const g of this.marbleMeshes) {
+      const u = g.userData;
+      if (u.gone !== undefined) {
+        // picked up: zips up and shrinks away
+        u.gone += dt;
+        g.position.y += dt * 3;
+        g.scale.setScalar(Math.max(0.001, 1 - u.gone * 2.5));
+        g.visible = u.gone < 0.4 && u.b.floor === vf;
+        continue;
+      }
+      g.visible = !u.b.got && (u.b.floor === vf || (u.b.floor === 0 && vf === 1));
+      u.swirl.rotation.y = t * 1.6 + u.b.i;
+      u.swirl.rotation.x = t * 0.9;
+      g.position.y = u.base + Math.sin(t * 2.2 + u.b.i) * 0.05;
+    }
 
     // Held thing, carried overhead.
     if ((this.held?.id ?? null) !== m.holding) {
@@ -332,6 +376,16 @@ export class Level1View {
     const m = this.lv.minu;
     if (e.type === 'land') { this.gait.land = Math.min(1, e.hit / 6); this.dust(m.x, this.minuY(), m.z, 5); }
     if (e.type === 'bounce') { this.gait.land = 0.7; }
+    if (e.type === 'marble') {
+      const g = this.marbleMeshes[e.i];
+      g.userData.gone = 0;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const p = ball('#fff6c8', 0.035, [g.position.x, g.position.y, g.position.z], { lo: true, shadow: false });
+        this.root.add(p);
+        this.flying.push({ o: p, v: new THREE.Vector3(Math.cos(a) * 1.6, 1 + Math.random(), Math.sin(a) * 1.6), life: 0.5, g: 0.3, fade: true, floorY: -99 });
+      }
+    }
     if (e.type === 'jump') { this.gait.land = -0.25; this.dust(m.x, this.minuY(), m.z, 3); }
     if (e.type === 'piano') this.onPiano?.();
     if (e.type === 'laundry') {

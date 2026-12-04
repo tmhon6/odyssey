@@ -45,6 +45,10 @@ button { font: inherit; cursor: pointer; color: inherit; }
 #bag { display: flex; gap: 2px; align-items: center; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.25); }
 #bag span { font-size: 15px; opacity: 0.3; filter: grayscale(1); transition: opacity 0.3s, filter 0.3s; }
 #bag span.in { opacity: 1; filter: none; animation: pop 0.5s ease-out; }
+#marbles { padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.25); color: #bfe3ff; }
+#marbles::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, #63b4ff 30%, #2457c9 75%); box-shadow: 0 0 6px #63b4ff; }
+#marbles.pop { animation: pop 0.5s ease-out; }
 @keyframes pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.4); } 100% { transform: scale(1); } }
 .round {
   width: 38px; height: 38px; border-radius: 50%; border: 0; flex: none;
@@ -195,9 +199,10 @@ button { font: inherit; cursor: pointer; color: inherit; }
   #stickzone { top: 55%; }
   #lookzone { top: 48%; }
   #lookhint { display: none; }
-  #goal { position: static; transform: none; }
-  #hint { bottom: auto; top: calc(54px + var(--safe-t)); }
-  #toast { top: auto; bottom: calc(160px + var(--safe-b)); }
+  #goal { top: calc(44px + var(--safe-t)); gap: 8px; padding: 4px 10px; font-size: 13px; }
+  #bag span { font-size: 13px; }
+  #toast { top: calc(84px + var(--safe-t)); }
+  #hint { bottom: auto; top: calc(84px + var(--safe-t)); }
   #room { top: 16%; font-size: 22px; }
 }
 /* Phone on its side: smaller pills so the house shows. */

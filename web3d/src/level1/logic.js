@@ -156,7 +156,7 @@ export const GRAVITY = 21;           // how fast Minu comes back down after a ju
 export const JUMP_V = 5.8;           // how fast Minu leaves the ground (about 0.8 high)
 export const BOUNCE_V = 7.4;         // a bed throws Minu back up higher
 // Things Minu can jump onto and bounce on, and how high their tops are.
-export const BOUNCY = { 'bunk bed': 0.62, 'big bed': 0.55, 'guest bed': 0.55, couch: 0.45, sofa: 0.45 };
+export const BOUNCY = { 'big bed': 0.55, 'guest bed': 0.55, couch: 0.45, sofa: 0.45 };
 export const REACH = 1.5;            // how close Minu must be to use something
 export const BUS_TIME = 300;         // the bus clock, in seconds (5 minutes)
 export const NEW_DEMAND_EVERY = 30;
@@ -232,6 +232,16 @@ const HOT_WAFFLE_AT = [12.2, 0.95, 1.65, 0];
 // Rhino charges from the far wall of the bedroom, through the laundry, and stops past it.
 export const RHINO = { from: 16.6, hit: 14.0, rest: 12.4, z: 2.6 };
 export const START = { x: 8.8, z: 3.2, floor: 1 };
+
+// Minu's lost marbles, hidden all over the house: run through one to pick it up. Some float
+// over the beds and the sofas, and only a big bounce reaches them. [x, z, floor] or { on: furniture }.
+export const MARBLES = [
+  [7, 0.5, 1], [14.5, 4.8, 1], [11, -3.5, 1], [3, -1.5, 1],
+  [2, -3, 0], [6.6, -1, 0], [16, -5.5, 0], [17.3, 3.6, 0], [4.5, 6.4, 0],
+  [5, 5.6, -1], [12, 2, -1], [15, -5, -1], [10.5, -4.5, -1], [2, -2, -1],
+  { on: 'big bed' }, { on: 'guest bed' }, { on: 'couch' }, { on: 'sofa' },
+];
+const MARBLE_REACH = 0.6;
 
 // Hints for things that can move: `w` says where the thing is this morning.
 const PLACE_HINTS = {
@@ -531,6 +541,32 @@ export class Level1 {
     this.vel = { x: 0, z: 0 };       // how Minu is actually moving (eases toward steer)
     this.route = null;               // where Minu is walking by itself (see goTo)
     this.events = [];                // sounds and moments for the scene
+    // The marbles: where each one is this morning, and which are found.
+    this.marbles = MARBLES.map((m, i) => {
+      if (Array.isArray(m)) {
+        const p = nearestWalkable(m[0], m[1], m[2], 2) || { x: m[0], z: m[1] };
+        return { i, x: p.x, z: p.z, floor: m[2], y: 0.35, got: false };
+      }
+      const f = FURNITURE.find((q) => q.name === m.on);
+      return { i, x: (f.r[0] + f.r[1]) / 2, z: (f.r[2] + f.r[3]) / 2, floor: f.floor, y: BOUNCY[m.on] + 1.25, got: false };
+    });
+    this.found = 0;
+  }
+
+  // Run (or bounce) through a marble to pick it up.
+  collect() {
+    const m = this.minu;
+    for (const b of this.marbles) {
+      if (b.got || b.floor !== m.floor) continue;
+      if (Math.hypot(b.x - m.x, b.z - m.z) > MARBLE_REACH) continue;
+      if (b.y < m.y - 0.2 || b.y > m.y + 0.9) continue;   // too high: jump (or bounce) for it
+      b.got = true;
+      this.found += 1;
+      this.emit('marble', { i: b.i, n: this.found });
+      this.sound('marble');
+      if (this.found === MARBLES.length) this.say(`All ${MARBLES.length} marbles! Amazing!`, 2.5);
+      else if (this.found === 1) this.say('A marble! Find them all!', 2);
+    }
   }
 
   // -- small helpers -------------------------------------------------------
@@ -857,6 +893,7 @@ export class Level1 {
     this.followRoute(dt);
     this.moveMinu(dt);
     this.fall(dt);
+    this.collect();
     this.checkWin();
   }
 
@@ -1109,7 +1146,7 @@ export class Level1 {
 
   // What the day remembers for Dad's questions in Level 17.
   memory() {
-    return { l1_time_left: Math.floor(this.clock), l1_first: this.firstItem || 'glass', l1_attempts: this.attempts };
+    return { l1_time_left: Math.floor(this.clock), l1_first: this.firstItem || 'glass', l1_attempts: this.attempts, l1_marbles: this.found };
   }
 
   // -- hints and guidance ---------------------------------------------------

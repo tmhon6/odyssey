@@ -277,18 +277,18 @@ test('Minu jumps, comes back down, and bounces on the beds', () => {
   assert.ok(top > 0.6 && top < 1.2, `a jump goes about knee-high to a grown-up (${top.toFixed(2)})`);
   assert.equal(lv.minu.air, false, 'and lands');
   assert.equal(lv.minu.y, 0);
-  // Run at the bunk bed and jump onto it.
-  lv.place(14.9, 2.6, 1);
-  lv.setSteer(1, 0);
+  // Run at the guest bed and jump onto it.
+  lv.place(14.6, -3.4, 1);
+  lv.setSteer(0, -1);
   run(lv, 0.15, 1 / 60);
   lv.jump();
   run(lv, 0.6, 1 / 60);
   lv.setSteer(0, 0);
   run(lv, 2, 1 / 60);
   assert.ok(lv.minu.bounces >= 2, `bounces on the bed (${lv.minu.bounces})`);
-  assert.ok(lv.minu.x > 15.75, 'up on the bed');
+  assert.ok(lv.minu.z < -4.3, 'up on the bed');
   // Walk off the end of the bed and land on the floor, clear of the bed.
-  lv.setSteer(-1, 0);
+  lv.setSteer(0, 1);
   run(lv, 1.2, 1 / 60);
   lv.setSteer(0, 0);
   run(lv, 1.5, 1 / 60);
@@ -307,4 +307,28 @@ test('a full push runs, a light push walks', () => {
   run(lv, 1);
   assert.ok(fast > 5, `running (${fast.toFixed(1)})`);
   assert.ok(lv.minu.speed < 2, `walking (${lv.minu.speed.toFixed(1)})`);
+});
+
+test('every marble can be reached, and running through one picks it up', async () => {
+  const { MARBLES } = await import('../src/level1/logic.js');
+  for (const shuffle of [0, 3]) {
+    const lv = new Level1({ shuffle });
+    assert.equal(lv.marbles.length, MARBLES.length);
+    for (const b of lv.marbles) {
+      if (b.y < 1) assert.ok(walkable(b.x, b.z, b.floor), `marble ${b.i} sits where Minu can walk`);
+    }
+  }
+  const lv = new Level1();
+  const b = lv.marbles.find((q) => q.y < 1 && q.floor === 0);
+  lv.place(b.x, b.z, b.floor);
+  lv.update(1 / 60);
+  assert.equal(lv.found, 1);
+  assert.ok(b.got);
+  // a marble over a bed needs a bounce
+  const hi = lv.marbles.find((q) => q.y > 1 && q.floor === 1);
+  lv.place(hi.x, hi.z, hi.floor);
+  lv.update(1 / 60);
+  assert.equal(hi.got, false, 'standing next to the bed is not enough');
+  run(lv, 2, 1 / 60);
+  assert.equal(hi.got, true, 'bouncing on the bed reaches it');
 });

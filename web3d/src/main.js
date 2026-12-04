@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { Level1View } from './level1/view.js';
 import { layoutForDay } from './level1/layouts.js';
-import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, roomAt } from './level1/logic.js';
+import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, BUS_TIME, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
 import { createSky, createLights, createPipeline, QUALITY, QUALITY_ORDER } from './render.js';
 import { mountSwitch } from './switch.js';
@@ -225,8 +225,10 @@ async function start() {
       if (camSmooth.fresh) { camSmooth.at.copy(want); camSmooth.fresh = false; }
       camSmooth.at.lerp(want, ease(9, dt));
       target = camSmooth.at;
-      const pitch = THREE.MathUtils.clamp(0.46 + look.pitch, -0.05, 1.4);
-      const d = (camera.aspect < 1 ? 6.2 : 5.4) * zoom.v;
+      // A little lower and closer than before, so Minu is big on the screen and the rooms feel
+      // like places to be in rather than a model to look down on.
+      const pitch = THREE.MathUtils.clamp(0.38 + look.pitch, -0.05, 1.4);
+      const d = (camera.aspect < 1 ? 5.4 : 4.4) * zoom.v;
       dir.set(Math.sin(look.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(look.yaw) * Math.cos(pitch));
       camera.position.copy(target).addScaledVector(dir, d);
       camYaw = look.yaw;
@@ -283,7 +285,7 @@ async function start() {
   const ui = {
     bus: $('bus'), room: $('room'), toast: $('toast'), bubble: $('bubble'),
     hint: $('hint'), hinttext: $('hinttext'), wants: $('wants'), bag: $('bag'),
-    edge: $('edge'), use: $('use'), useword: $('useword'), tag: $('tag'),
+    edge: $('edge'), use: $('use'), useword: $('useword'), tag: $('tag'), marbles: $('marbles'),
   };
   ui.bag.innerHTML = '🎒 ' + PACK.map((p) => `<span data-id="${p}" title="${ITEMS[p]}">${EMOJI[p]}</span>`).join('');
   const cache = {};
@@ -312,6 +314,9 @@ async function start() {
     const wants = lv.active.map((i) => DEMANDS[i][0]);
     set(ui.wants, 'wants', wants.length ? wants.map((w) => `<span class="ask" title="${DEMAND_SHORT[w]}">${ASK[w]}</span>`).join('') : '<span class="ask">🚿</span>', 'innerHTML');
     for (const s of ui.bag.children) s.classList.toggle('in', lv.packed.includes(s.dataset.id));
+    const mtext = `${lv.found}/${lv.marbles.length}`;
+    if (cache.marbles !== mtext) { ui.marbles.classList.remove('pop'); void ui.marbles.offsetWidth; ui.marbles.classList.add('pop'); }
+    set(ui.marbles, 'marbles', mtext);
     // Say what A will do, so it's clear what is close enough to use.
     const word = lv.busy() ? null : lv.actionWord();
     set(ui.useword, 'useword', shortWord(word));
@@ -328,8 +333,9 @@ async function start() {
     if (p && p.y > 0 && p.y < H) {
       ui.bubble.hidden = false;
       set(ui.bubble, 'bubble', `<b>Jinu:</b> ${lv.jinuSay}`, 'innerHTML');
-      ui.bubble.style.left = `${Math.max(Math.min(150, W / 2), Math.min(W - Math.min(150, W / 2), p.x))}px`;
-      ui.bubble.style.top = `${Math.max(110, p.y)}px`;
+      // Kept clear of the buttons in the bottom corner.
+      ui.bubble.style.left = `${Math.max(Math.min(150, W / 2), Math.min(W - Math.min(150, W / 2) - (camera.aspect > 1 ? 120 : 0), p.x))}px`;
+      ui.bubble.style.top = `${Math.min(H * 0.55, Math.max(110, p.y))}px`;
     } else {
       ui.bubble.hidden = true;
     }
@@ -749,8 +755,15 @@ async function start() {
         mode = 'win';
         audio.music(false);
         const m = view.lv.memory();
-        $('winstats').textContent = `You made the bus with ${Math.floor(m.l1_time_left / 60)}:${String(m.l1_time_left % 60).padStart(2, '0')} to spare` +
-          (m.l1_attempts > 1 ? ` (try ${m.l1_attempts}).` : '!');
+        const used = BUS_TIME - m.l1_time_left;
+        let best = Infinity;
+        try { best = Number(localStorage.getItem('odyssey-l1-best')) || Infinity; } catch { /* fine */ }
+        const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+        const record = m.l1_attempts === 1 && used < best;
+        if (record) { try { localStorage.setItem('odyssey-l1-best', String(used)); } catch { /* fine */ } }
+        $('winstats').innerHTML = `Ready in <b>${clock(used)}</b>${record && best < Infinity ? ' — a new record!' : best < Infinity ? ` (best ${clock(best)})` : ''}` +
+          (m.l1_attempts > 1 ? ` on try ${m.l1_attempts}.` : '.') +
+          `<br>Marbles found: <b>${m.l1_marbles} of ${view.lv.marbles.length}</b>` + (m.l1_marbles === view.lv.marbles.length ? ' 🎉' : '. More are hiding!');
         try { sessionStorage.setItem('odyssey-memory', JSON.stringify(m)); } catch { /* fine */ }
         day += 1;
         try { localStorage.setItem('odyssey-day', String(day)); } catch { /* fine */ }
