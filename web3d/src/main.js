@@ -8,6 +8,7 @@ import { layoutForDay } from './level1/layouts.js';
 import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
 import { createSky, createLights, createPipeline, QUALITY, QUALITY_ORDER } from './render.js';
+import { mountSwitch } from './switch.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -329,6 +330,9 @@ async function start() {
   }
 
   $('use').onclick = () => { if (mode === 'play') view.lv.actNearest(); };
+
+  // -- switch to the 8-bit version (button in the top bar, or Tab) -------------------------
+  mountSwitch({ level: 1, into: document.querySelector('#hud .top'), before: $('full') });
 
   // -- full screen, like Legend of Octo: the first tap asks for it, ⛶ toggles it -------------
   const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
