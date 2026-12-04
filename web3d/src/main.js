@@ -118,7 +118,8 @@ async function start() {
   const CAMERA_NAMES = { follow: '1  Follow', dollhouse: '2  Dollhouse', close: '3  Close up', above: "4  Bird's-eye", movie: '5  Movie' };
   let camMode = 'follow';
   const camSmooth = { pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, fresh: true };
-  let boom = null;                      // how far back the follow camera is, after walls pull it in
+  let boom = null;
+  const input = { x: 0, z: 0 };         // the stick or keys this frame (x right, z down the screen)                      // how far back the follow camera is, after walls pull it in
   let camYaw = 0;                       // which way the camera faces, so the stick walks "away from the camera"
   let steerYaw = 0;                     // the camera direction the stick is read against (see steer)
   const minuAt = new THREE.Vector3(), minuDir = new THREE.Vector3();
@@ -217,7 +218,10 @@ async function start() {
       // Swing round behind Minu while walking, unless a thumb or the arrows are turning the view.
       // Walking toward the camera doesn't spin it round: it only follows within about 110°.
       const lv = view.lv;
-      if (lv.minu.moving && !looking && !lv.stairs) {
+      // Only while heading mostly away from the camera: pushing sideways should walk Minu across
+      // the screen, not send the camera (and so the controls) round in a circle.
+      const ahead = input.z < -0.2 && Math.abs(input.x) < -input.z * 0.8;
+      if (lv.minu.moving && !looking && !lv.stairs && (ahead || lv.route)) {
         let d = behindMinu() - look.yawGoal;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         if (Math.abs(d) < 1.9) look.yawGoal += d * Math.min(1, dt * 1.1);
@@ -548,10 +552,11 @@ async function start() {
   window.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2 && mode === 'play') {
+    // Two fingers both on the right half pinch to zoom. One thumb on the walking stick and the
+    // other on the right is walking and looking at the same time, never a pinch.
+    const right = [...touches.values()].every((t) => t.x > W * 0.5);
+    if (touches.size === 2 && mode === 'play' && !stick && right) {
       pinch = { d: Math.max(20, spread()), zoom: zoom.goal };
-      // a pinch isn't a walk or a turn
-      if (stick) { stick = null; stickEl.hidden = true; stickVec.x = stickVec.z = 0; }
       looking = null;
     }
   }, true);
@@ -723,6 +728,7 @@ async function start() {
     const z = (k('s', 's') ? 1 : 0) - (k('w', 'w') ? 1 : 0);
     const ix = x || z ? x : stickVec.x;
     const iz = x || z ? z : stickVec.z;
+    input.x = ix; input.z = iz;
     // Walking by itself (tap to go, or following the star) until the stick or keys take over.
     if (!ix && !iz && view.lv.route) { steerYaw = camYaw; return; }
     // "Up" on the stick always walks away from the camera, however the view is turned. In the

@@ -194,7 +194,7 @@ const cotton = (c, knit = true) => once('cot' + c + knit, () => {
     color: c, roughness: 0.88, metalness: 0, sheen: 0.8, sheenColor: lighter(c, 0.5), sheenRoughness: 0.55,
     normalMap: knit ? knitNormal() : twillNormal(),
   });
-  m.normalScale.set(0.35, 0.35);
+  m.normalScale.set(0.2, 0.2);
   return withRim(m, 0.12);
 });
 const skinMat = (c) => once('skin' + c, () => withRim(new THREE.MeshPhysicalNodeMaterial({
@@ -209,7 +209,7 @@ const hairMat = (c) => once('hair' + c, () => {
     color: c, roughness: 0.4, metalness: 0, sheen: 0.7, sheenColor: lighter(c, 0.35), sheenRoughness: 0.3,
     normalMap: hairNormal(),
   });
-  m.normalScale.set(0.3, 0.3);
+  m.normalScale.set(0.12, 0.12);   // gentle: strong strands sparkle at phone size
   return withRim(m, 0.1);
 });
 const glossy = (c, rough = 0.12) => once('gl' + c + rough, () => new THREE.MeshPhysicalMaterial({ color: c, roughness: rough, clearcoat: 1, clearcoatRoughness: 0.05 }));
@@ -461,9 +461,9 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
   head.scale.setScalar(1.2);              // a bigger head reads as young and friendly
   neck.add(head);
   spine.add(neck);
-  // Where a carried thing goes: held up over the head.
+  // Where a carried thing goes: held in both hands in front of the tummy.
   const hands = new THREE.Group();
-  hands.position.set(0, 1.66, 0.05);
+  hands.position.set(0, 0.86, 0.27);
   body.add(hands);
   kid.scale.setScalar(scale);
   kid.userData = {
@@ -482,6 +482,7 @@ export function makeKid({ shirt = '#3d7fd9', pants = '#2f3e66', hair = '#2a1d16'
 const WALK_V = 3.4, RUN_V = 5.6;
 export function animateKid(kid, dt, moving, carrying, t, how = null) {
   const u = kid.userData;
+  const cheer = carrying === 'cheer';      // both arms up high
   const ease = (obj, key, want, rate) => { obj[key] += (want - obj[key]) * Math.min(1, dt * rate); };
   const speed = how ? how.speed : moving ? WALK_V : 0;
   const air = !!how?.air;
@@ -507,12 +508,12 @@ export function animateKid(kid, dt, moving, carrying, t, how = null) {
     ease(u.legs[i].rotation, 'x', hip, 18);
     ease(u.knees[i].rotation, 'x', knee, 18);
     u.feet[i].rotation.x = -(u.legs[i].rotation.x + u.knees[i].rotation.x) * 0.55;
-    let arm = carrying ? -2.75 : side * s * (0.45 + 0.35 * r) * w + (1 - w) * Math.sin(t * 1.1 + i) * 0.02;
+    let arm = cheer ? -2.75 : carrying ? -0.95 + side * s * 0.06 * w : side * s * (0.45 + 0.35 * r) * w + (1 - w) * Math.sin(t * 1.1 + i) * 0.02;
     if (!carrying) arm = arm * (1 - a) + a * (-0.9 - 0.9 * up);
     ease(u.arms[i].rotation, 'x', arm, 14);
     // arms out to the side for balance in the air
-    ease(u.arms[i].rotation, 'z', (i ? 1 : -1) * (0.1 + a * 0.5), 10);
-    const elbow = carrying ? -0.3 : -(0.18 + 0.4 * Math.max(0, -u.arms[i].rotation.x) * w + 1.0 * r * w + 0.5 * a);
+    ease(u.arms[i].rotation, 'z', cheer ? (i ? 1 : -1) * 0.1 : carrying ? (i ? -1 : 1) * 0.32 : (i ? 1 : -1) * (0.1 + a * 0.5), 10);
+    const elbow = cheer ? -0.3 : carrying ? -0.85 : -(0.18 + 0.4 * Math.max(0, -u.arms[i].rotation.x) * w + 1.0 * r * w + 0.5 * a);
     ease(u.elbows[i].rotation, 'x', elbow, 14);
   }
   u.spine.rotation.y = s * (0.09 + 0.06 * r) * w;
@@ -528,7 +529,7 @@ export function animateKid(kid, dt, moving, carrying, t, how = null) {
   // head: steady while walking, a slow look around while standing
   u.head.rotation.z = w * s * 0.035 + (1 - w) * Math.sin(t * 0.6 + u.seed) * 0.04;
   u.head.rotation.y = (1 - w) * (1 - a) * Math.sin(t * 0.33 + u.seed) * 0.3;
-  u.head.rotation.x = -0.04 * w - 0.1 * r * w + (1 - w) * Math.sin(t * 0.47 + u.seed * 2) * 0.06 + (carrying ? -0.15 : 0) - 0.15 * a * up;
+  u.head.rotation.x = -0.04 * w - 0.1 * r * w + (1 - w) * Math.sin(t * 0.47 + u.seed * 2) * 0.06 + (cheer ? -0.15 : carrying ? 0.12 : 0) - 0.15 * a * up;
   // blink
   u.blink -= dt;
   if (u.blink < 0) { u.blinkT = 0.16; u.blink = 2 + Math.random() * 3.5; }
