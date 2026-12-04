@@ -71,8 +71,14 @@ a.go { text-decoration: none; box-sizing: border-box; }
 @media (orientation: portrait) {
   #dodgepad { transform: scale(0.82); transform-origin: bottom left; }
   #punchpad { transform: scale(0.82); transform-origin: bottom right; }
-  .boxbar .fighter { min-width: 0; }
-  .boxbar .mid .pill { padding: 4px 8px; font-size: 13px; }
+  .boxbar { flex-wrap: wrap; }
+  .boxbar .fighter { min-width: 0; flex: 1 1 22%; padding: 4px 8px 6px; }
+  .boxbar .fighter.them { order: 2; }
+  .boxbar > button { order: 3; }
+  .boxbar .switch8 { order: 3; padding: 4px 8px; font-size: 12px; }
+  .boxbar .mid { order: 5; flex: 1 1 100%; flex-direction: row; justify-content: center; gap: 10px; }
+  .boxbar .mid .pill { padding: 4px 10px; font-size: 13px; }
+  .say { top: calc(110px + var(--safe-t)); }
 }
 @media (max-height: 500px) {
   #dodgepad { transform: scale(0.78); transform-origin: bottom left; }

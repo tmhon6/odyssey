@@ -8,6 +8,7 @@ import { makeSy, syVisor, gloveUp, boxPose, makeDog, animateDog, makeVisorProp, 
 import { buildPark, RING } from './park.js';
 import { newBout, step, mad, FIGHTERS, ROUNDS } from './bout.js';
 import * as audio from '../audio.js';
+import { mountSwitch } from '../switch.js';
 import { TUNES } from '../sfx.js';
 
 const MINU_Z = 0.42, SY_Z = -0.42;
@@ -140,6 +141,7 @@ async function start() {
     $('hud').hidden = id === 'title';
   }
   const goFull = fullScreen($('full'));
+  mountSwitch({ level: 12, into: document.querySelector('#hud .top'), before: $('full') });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;
   function begin() {
     goFull();
@@ -198,6 +200,9 @@ async function start() {
     $('starbtn').disabled = st.stars === 0;
     $('starbtn').classList.toggle('ready', st.stars > 0);
     $('treatbtn').hidden = st.dog.state !== 'bark';
+    const fighting = mode === 'play' && !['win', 'lose', 'corner'].includes(st.phase);
+    $('dodgepad').hidden = !fighting;
+    $('punchpad').hidden = !fighting;
     $('rhinobtn').disabled = st.rhino === 0 || st.rx >= 0;
     const sayOn = st.mt > 0 && st.msg && ['fight', 'sydown', 'fdown'].includes(st.phase);
     $('say').hidden = !sayOn;
@@ -323,8 +328,8 @@ async function start() {
       want.set(STOOL.x - 1.9, 1.5, STOOL.z - 1.4);
       wantLook.set(STOOL.x, 0.75, STOOL.z);
     } else if (phase === 'win') {
-      want.set(3.4, 1.8, 1.6);
-      wantLook.set(0, 1.2, 0);
+      want.set(portrait ? 1.6 : 2.0, 1.55, portrait ? 3.6 : 2.5);
+      wantLook.set(0.35, 0.95, 0.1);
     } else {
       // high enough to see Sy's face over Minu's head, a little to Minu's left
       const back = portrait ? 4.2 : 2.9;

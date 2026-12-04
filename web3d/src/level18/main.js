@@ -8,6 +8,7 @@ import { buildNight, BED, lieDown } from '../night/rooms.js';
 import { makeItem } from '../models.js';
 import { makeBus, makeToothbrush, makeTreat, makeVisorProp, makeDog, animateDog } from '../cast.js';
 import * as audio from '../audio.js';
+import { mountSwitch } from '../switch.js';
 import { TUNES } from '../sfx.js';
 
 export const THOUGHTS = [
@@ -180,6 +181,7 @@ async function start() {
     $('hud').hidden = id === 'title';
   }
   const goFull = fullScreen($('full'));
+  mountSwitch({ level: 18, into: document.querySelector('#hud .term-top'), before: $('full') });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;
   function begin() {
     goFull();

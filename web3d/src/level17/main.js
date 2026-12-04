@@ -8,6 +8,7 @@ import { animateKid } from '../characters.js';
 import { buildNight, BATH, BED, sitPose, lieDown } from '../night/rooms.js';
 import { Level17, VERBS, WHATS } from './logic.js';
 import * as audio from '../audio.js';
+import { mountSwitch } from '../switch.js';
 import { TUNES } from '../sfx.js';
 
 async function start() {
@@ -221,6 +222,7 @@ async function start() {
     $('hud').hidden = id === 'title';
   }
   const goFull = fullScreen($('full'));
+  mountSwitch({ level: 17, into: document.querySelector('#hud .term-top'), before: $('full') });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;
   function begin() {
     goFull();
@@ -306,8 +308,9 @@ async function start() {
     } else if (room === 'bath') {
       want.set(BATH.x + 1.05, 1.6, 1.45);
       wantLook.set(BATH.x - 0.15, 1.0, -0.9);
+      if (portrait) { want.set(BATH.x + 0.45, 1.85, 1.6); wantLook.set(STOOL.x + 0.4, 1.0, STOOL.z); }
       if (['take', 'squeeze'].includes(act) && actT < 3) { want.set(BATH.x + 0.85, 1.45, 0.75); wantLook.set(BATH.x + 0.1, 1.05, -1.0); }
-      if (['brush', 'count', 'rinse'].includes(act) && actT < 4) { want.set(BATH.x + 1.1, 1.45, 1.35); wantLook.set(STOOL.x + 0.3, 1.15, STOOL.z); }
+      if (['brush', 'count', 'rinse'].includes(act) && actT < 4) { want.set(BATH.x + 1.1, 1.45, 1.35); wantLook.set(STOOL.x + 0.3, 1.15, STOOL.z); if (portrait) want.set(BATH.x + 0.5, 1.6, 1.5); }
       if (act === 'fill' && actT < 2.5) { want.set(BATH.x + 0.9, 1.4, 0.6); wantLook.set(BATH.x + 0.15, 0.95, -1.4); }
       if (lookT > 0) {
         lookT -= dt;
