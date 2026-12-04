@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1030" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Odyssey 3D: Level 17</title>
+  <link rel="stylesheet" href="./src/style.css" />
+  <link rel="stylesheet" href="./src/levels.css" />
+</head>
+<body class="text">
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <div id="scenebadge" class="scenebadge">BATHROOM · 9:15 PM</div>
+    <div class="term-top">
+      <button id="full" class="round" aria-label="Full screen">⛶</button>
+      <button id="pause" class="round" aria-label="Pause">❚❚</button>
+    </div>
+    <div id="term" class="term">
+      <div id="log" class="log" aria-live="polite"></div>
+      <div id="menu" class="menu">
+        <div id="words">
+          <div class="row" id="verbs"><b>VERB</b></div>
+          <div class="row" id="whats"><b>WHAT</b></div>
+        </div>
+        <div id="answers" class="answers" hidden></div>
+        <form id="typeform" class="type" autocomplete="off">
+          <input id="typein" placeholder="…or type it, like: take brush" aria-label="Type a command" enterkeyhint="go" />
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="title" class="screen">
+    <div class="card">
+      <div class="kicker">Odyssey · smooth 3D</div>
+      <h1>Level 17<br /><small>Ithaca · 9:15 pm</small></h1>
+      <p>Dad is home from his trip! But first: teeth. Help Jinu brush, then tell Dad about your day.</p>
+      <ul class="how">
+        <li>Tap a <b>VERB</b>, then a <b>WHAT</b>: like <b>TAKE</b> + <b>BRUSH</b>.</li>
+        <li>Or type it, like in the old text adventures.</li>
+        <li>Stuck? Bob gives a hint after a few tries.</li>
+      </ul>
+      <button id="play" class="go">Start</button>
+      <p class="small"><a href="./index.html">Level 1</a> · <a href="./level12.html">Level 12</a> · <b>Level 17</b> · <a href="./level18.html">Level 18</a> · <a href="../">Choose another version</a></p>
+      <p class="copy">© 2026 TM Hong. All rights reserved. Free to play for personal use.</p>
+    </div>
+  </div>
+
+  <div id="paused" class="screen" hidden>
+    <div class="card">
+      <h2>Paused</h2>
+      <button id="resume" class="go">Keep playing</button>
+      <button id="sound" class="plain">Sound: on</button>
+      <button id="quality" class="plain">Picture: High</button>
+      <button id="restart" class="plain">Start the evening over</button>
+      <p class="small"><a href="./index.html">Level 1</a> · <a href="./level12.html">Level 12</a> · <a href="./level18.html">Level 18</a></p>
+      <p class="small" id="gfx"></p>
+    </div>
+  </div>
+
+  <div id="done" class="screen soft" hidden>
+    <div class="card">
+      <div class="kicker">Lights out</div>
+      <h1>"Sounds like a big day."</h1>
+      <a class="go" href="./level18.html">Fall asleep: Level 18 ▶</a>
+      <button id="again" class="plain">Play the evening again</button>
+    </div>
+  </div>
+
+  <div id="fail" class="screen" hidden>
+    <div class="card"><h2>Oops</h2><p id="failmsg"></p></div>
+  </div>
+
+  <script type="module" src="./src/level17/main.js"></script>
+</body>
+</html>
