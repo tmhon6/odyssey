@@ -83,7 +83,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 }
 #edge.left { left: calc(8px + var(--safe-l)); animation-direction: alternate-reverse; }
 #edge.right { right: calc(8px + var(--safe-r)); }
-@keyframes nudge { to { transform: translateX(4px); } }
+@keyframes nudge { to { translate: 4px 0; } }
 
 #hint {
   position: absolute; left: 50%; transform: translateX(-50%); width: min(92vw, 460px);
@@ -149,7 +149,16 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .btn.c { right: 96px; top: -10px; width: 54px; height: 54px; background: #6a6f90; font-size: 18px; }
 .btn.c[disabled] { opacity: 0.35; }
 .btn.d { right: 160px; top: -6px; width: 56px; height: 56px; background: #e0a32a; color: #3a2a10; font-size: 22px; }
-#edge { pointer-events: auto; cursor: pointer; }
+#edge { pointer-events: auto; cursor: pointer; transform: translateY(-50%); }
+#tag {
+  position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
+  background: rgba(255,255,255,0.92); color: var(--ink); font-weight: bold; font-size: 14px;
+  padding: 4px 10px 4px 4px; border-radius: 14px; box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+}
+#tag b {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px;
+  border-radius: 50%; background: var(--green); color: #fff; font-size: 13px;
+}
 #doing {
   position: absolute; right: 0; bottom: 100%; margin-bottom: 6px; white-space: nowrap;
   background: #fff; color: var(--ink); font-weight: bold; font-size: 14px; padding: 6px 12px;

@@ -8,6 +8,7 @@ import { layoutForDay } from './level1/layouts.js';
 import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
 import { createSky, createLights, createPipeline, QUALITY, QUALITY_ORDER } from './render.js';
+import { mountSwitch } from './switch.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -109,88 +110,98 @@ async function start() {
   const topView = params.has('top') ? Number(params.get('top')) || 0 : null;
   if (topView !== null) { view.forceUp = topView; camera.far = 400; scene.fog = null; }
   if (params.has('wide')) view.forceUp = 0;
-  // Camera views, picked with the number keys 1 to 5 (like the train game).
-  const CAMERAS = ['dollhouse', 'close', 'shoulder', 'above', 'movie'];
-  const CAMERA_NAMES = { dollhouse: '1  Dollhouse', close: '2  Close up', shoulder: '3  Over the shoulder', above: "4  Bird's-eye", movie: '5  Movie' };
-  let camMode = 'dollhouse';
+  // Camera views, picked with the number keys 1 to 5. "Follow" (the first) is a third-person
+  // camera like in adventure games: it sits behind Minu, swings round gently as Minu walks, and
+  // can be turned, tilted and zoomed by hand.
+  const CAMERAS = ['follow', 'dollhouse', 'close', 'above', 'movie'];
+  const CAMERA_NAMES = { follow: '1  Follow', dollhouse: '2  Dollhouse', close: '3  Close up', above: "4  Bird's-eye", movie: '5  Movie' };
+  let camMode = 'follow';
   const camSmooth = { pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, fresh: true };
   let camYaw = 0;                       // which way the camera faces, so the stick walks "away from the camera"
   let steerYaw = 0;                     // the camera direction the stick is read against (see steer)
   const minuAt = new THREE.Vector3(), minuDir = new THREE.Vector3();
+  // Zoom: pinch, the mouse wheel, or + and -. 1 is the normal distance.
+  const ZOOM_MIN = 0.45, ZOOM_MAX = 2.2;
+  const zoom = { v: 1, goal: 1 };
+  const setZoom = (z) => { zoom.goal = THREE.MathUtils.clamp(z, ZOOM_MIN, ZOOM_MAX); };
+  const ease = (rate, dt) => 1 - Math.exp(-rate * dt);   // smooth, and the same at any frame rate
+  const yawLimit = () => (camMode === 'dollhouse' ? YAW_MAX : Infinity);
+  const behindMinu = () => { view.minu.getWorldDirection(minuDir); return Math.atan2(minuDir.x, minuDir.z) + Math.PI; };
   function setCamera(name) {
     if (!CAMERAS.includes(name)) return;
     camMode = name;
     camSmooth.fresh = true;
-    look.yawGoal = 0; look.pitchGoal = 0;
+    // The follow camera keeps looking the way it was; the others start straight on.
+    const yaw = name === 'follow' ? camYaw : 0;
+    look.yaw = look.yawGoal = yaw;
+    look.pitch = look.pitchGoal = 0;
     flashLabel(CAMERA_NAMES[name]);
   }
-  // When a wall hides Minu, the camera rises up and over (around what it looks at) until Minu
-  // shows again, in every camera, then settles back down once the way is clear.
-  const hover = { lift: 0 };
-  const eye = new THREE.Vector3(), probe = new THREE.Vector3(), off = new THREE.Vector3();
-  function liftOverWalls(target, dt) {
-    view.minu.getWorldPosition(eye);
-    eye.y += 1.0;
-    off.copy(camera.position).sub(target);
-    const d = off.length();
-    const yaw = Math.atan2(off.x, off.z);
-    const elev0 = Math.asin(THREE.MathUtils.clamp(off.y / d, -1, 1));
-    const top = Math.max(elev0, 1.5);
-    const at = (e) => {
-      const el = Math.min(top, elev0 + e);
-      return probe.set(target.x + Math.sin(yaw) * Math.cos(el) * d, target.y + Math.sin(el) * d, target.z + Math.cos(yaw) * Math.cos(el) * d);
-    };
-    let need = 0;
-    if (view.blocked(eye, at(0))) {
-      need = top - elev0;
-      for (let e = 0.15; e < top - elev0; e += 0.15) if (!view.blocked(eye, at(e))) { need = e + 0.1; break; }
-    }
-    hover.lift += (need - hover.lift) * Math.min(1, dt * (need > hover.lift ? 6 : 1.5));
-    if (hover.lift > 0.005) camera.position.copy(at(hover.lift));
+  function resetView() {
+    look.yawGoal = camMode === 'follow' ? behindMinu() : 0;
+    look.pitchGoal = 0;
+    setZoom(1);
   }
+  // Walls (and stairs) between the camera and Minu fade away, in every camera.
+  const eye = new THREE.Vector3(), eye2 = new THREE.Vector3();
   function placeCamera(dt) {
-    look.yaw += (look.yawGoal - look.yaw) * Math.min(1, dt * 12);
-    look.pitch += (look.pitchGoal - look.pitch) * Math.min(1, dt * 12);
-    const { x, y, z } = view.cameraFocus(dt, viewW);
+    // Turning and tilting ease in, so the view never jumps.
+    look.yaw += (look.yawGoal - look.yaw) * ease(12, dt);
+    look.pitch += (look.pitchGoal - look.pitch) * ease(12, dt);
+    zoom.v += (zoom.goal - zoom.v) * ease(10, dt);
+    const { x, y, z } = view.cameraFocus(dt, viewW * zoom.v);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     let target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), z);
+    view.minu.getWorldPosition(minuAt);
     if (camMode === 'dollhouse') {
       // Look down a little more on a tall phone screen, so the floor fills it.
       const elev = Math.atan(camera.aspect < 1 ? 0.72 : 0.42) + look.pitch;
       dir.set(Math.sin(look.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(look.yaw) * Math.cos(elev));
       const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-      const dW = viewW / 2 / Math.tan(hfov / 2);
-      const dH = (camera.aspect < 1 ? 4.2 : 3.3) / Math.tan(vfov / 2);
+      const dW = (viewW * zoom.v) / 2 / Math.tan(hfov / 2);
+      const dH = ((camera.aspect < 1 ? 4.2 : 3.3) * zoom.v) / Math.tan(vfov / 2);
       camera.position.copy(target).addScaledVector(dir, Math.max(dW, dH));
       camYaw = look.yaw;
+    } else if (camMode === 'follow') {
+      // Swing round behind Minu while walking, unless a thumb or the arrows are turning the view.
+      // Walking toward the camera doesn't spin it round: it only follows within about 110°.
+      const lv = view.lv;
+      if (lv.minu.moving && !looking && !lv.stairs) {
+        let d = behindMinu() - look.yawGoal;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        if (Math.abs(d) < 1.9) look.yawGoal += d * Math.min(1, dt * 1.1);
+      }
+      const want = minuAt.clone().add(new THREE.Vector3(0, 1.15, 0));
+      if (camSmooth.fresh) { camSmooth.at.copy(want); camSmooth.fresh = false; }
+      camSmooth.at.lerp(want, ease(9, dt));
+      target = camSmooth.at;
+      const pitch = THREE.MathUtils.clamp(0.46 + look.pitch, -0.05, 1.4);
+      const d = (camera.aspect < 1 ? 6.2 : 5.4) * zoom.v;
+      dir.set(Math.sin(look.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(look.yaw) * Math.cos(pitch));
+      camera.position.copy(target).addScaledVector(dir, d);
+      camYaw = look.yaw;
     } else {
-      view.minu.getWorldPosition(minuAt);
-      view.minu.getWorldDirection(minuDir);
-      const facing = Math.atan2(minuDir.x, minuDir.z);
       let yaw = look.yaw, elev = 0.5, d = 7, lift = 1.1;
-      if (camMode === 'shoulder') {
-        // behind Minu, turning (slowly) with the way Minu faces
-        let dy = facing + Math.PI - camSmooth.yaw;
-        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        camSmooth.yaw += dy * Math.min(1, dt * (view.lv.minu.moving ? 1.6 : 0.6));
-        yaw = camSmooth.yaw + look.yaw; elev = 0.32; d = 2.7; lift = 1.25;
-      } else if (camMode === 'above') { elev = 1.32; d = 15; lift = 0.5; }
+      if (camMode === 'close') { elev = 0.42; d = 3.6; lift = 1.15; }
+      else if (camMode === 'above') { elev = 1.32; d = 15; lift = 0.5; }
       else if (camMode === 'movie') { yaw = look.yaw + Math.sin(performance.now() / 9000) * 0.9; elev = 0.42 + Math.sin(performance.now() / 7000) * 0.12; d = 9; }
       elev += look.pitch;
+      d *= zoom.v;
       target = minuAt.clone().add(new THREE.Vector3(0, lift, 0));
       dir.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev));
       const want = target.clone().addScaledVector(dir, d);
       if (camSmooth.fresh) { camSmooth.pos.copy(want); camSmooth.at.copy(target); camSmooth.fresh = false; }
-      camSmooth.pos.lerp(want, Math.min(1, dt * 5));
-      camSmooth.at.lerp(target, Math.min(1, dt * 8));
+      camSmooth.pos.lerp(want, ease(6, dt));
+      camSmooth.at.lerp(target, ease(9, dt));
       camera.position.copy(camSmooth.pos);
       target = camSmooth.at;
       camYaw = Math.atan2(camera.position.x - target.x, camera.position.z - target.z);
     }
-    if (topView === null) liftOverWalls(target, dt);
-    if (camMode !== 'shoulder') {
-      view.minu.getWorldDirection(minuDir);
-      camSmooth.yaw = Math.atan2(minuDir.x, minuDir.z) + Math.PI;
+    // See-through walls: anything between the camera and Minu's head or middle fades out.
+    if (topView === null) {
+      eye.copy(minuAt); eye.y += 1.3;
+      eye2.copy(minuAt); eye2.y += 0.6;
+      view.fadeWalls(camera.position, [eye, eye2], dt);
     }
     camera.lookAt(target);
     post?.setFocus?.(camera.position.distanceTo(target));
@@ -221,7 +232,7 @@ async function start() {
   const ui = {
     bus: $('bus'), room: $('room'), jinu: $('jinu'), toast: $('toast'), bubble: $('bubble'),
     hint: $('hint'), hinttext: $('hinttext'), hands: $('hands'), wants: $('wants'), bag: $('bag'),
-    drop: $('drop'), pack: $('pack'), edge: $('edge'), use: $('use'), doing: $('doing'),
+    drop: $('drop'), pack: $('pack'), edge: $('edge'), use: $('use'), doing: $('doing'), tag: $('tag'),
   };
   ui.bag.innerHTML = PACK.map((p) => `<span data-id="${p}" title="${ITEMS[p]}">${EMOJI[p]}</span>`).join('');
   const cache = {};
@@ -267,15 +278,31 @@ async function start() {
 
     // When the next thing to do is in another room, point the way.
     const tg = view.guideTarget;
-    const gp = tg && !tg.pack ? view.screenOf(tg.x, tg.floor * FLOOR_H + 1, tg.z, W, H) : null;
-    if (gp && !gp.on && lv.state === 'play') {
-      const right = gp.x > W / 2;
+    const gy = tg ? tg.floor * FLOOR_H + 1 : 0;
+    const gp = tg && !tg.pack ? view.screenOf(tg.x, gy, tg.z, W, H) : null;
+    if (tg && !tg.pack && !gp?.on && lv.state === 'play') {
+      // Off screen, or behind the camera: a pill on that side of the screen points the way.
+      const right = gp ? gp.x > W / 2 : view.sideOf(tg.x, gy, tg.z) > 0;
       ui.edge.hidden = false;
       ui.edge.className = right ? 'right' : 'left';
+      ui.edge.style.top = `${gp ? Math.max(H * 0.22, Math.min(H * 0.62, gp.y)) : H * 0.4}px`;
       const name = tg.stairs ? `Stairs ${tg.stairs === 'up' ? '⬆' : '⬇'}` : ROOMS[roomAt(tg.x, tg.z, tg.floor)].name;
       set(ui.edge, 'edge', right ? `${name} ▶` : `◀ ${name}`);
     } else {
       ui.edge.hidden = true;
+    }
+
+    // Over the thing Minu is next to, a little label says what A will do to it.
+    const near = word ? lv.nearest() : null;
+    const at = near && (near.kind === 'spot' ? SPOTS[near.name] : lv.item(near.uid));
+    const tp = at && lv.state === 'play' ? view.screenOf(at.x, at.floor * FLOOR_H + 1.25, at.z, W, H) : null;
+    if (tp?.on) {
+      ui.tag.hidden = false;
+      set(ui.tag, 'tag', `<b>A</b> ${word}`, 'innerHTML');
+      ui.tag.style.left = `${Math.max(70, Math.min(W - 70, tp.x))}px`;
+      ui.tag.style.top = `${Math.max(90, tp.y)}px`;
+    } else {
+      ui.tag.hidden = true;
     }
   }
 
@@ -330,6 +357,9 @@ async function start() {
 
   $('use').onclick = () => { if (mode === 'play') view.lv.actNearest(); };
 
+  // -- switch to the 8-bit version (button in the top bar, or Tab) -------------------------
+  mountSwitch({ level: 1, into: document.querySelector('#hud .top'), before: $('full') });
+
   // -- full screen, like Legend of Octo: the first tap asks for it, ⛶ toggles it -------------
   const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   if (!canFull) $('full').hidden = true;     // iPhone: use Share > Add to Home Screen instead
@@ -353,6 +383,8 @@ async function start() {
   let stick = null;                   // { id, bx, by } where the thumb landed (it follows a long drag)
   const stickVec = { x: 0, z: 0 };
   zone.addEventListener('pointerdown', (e) => {
+    // A mouse turns the view wherever it drags (WASD walks); only fingers use the stick.
+    if (e.pointerType === 'mouse') { startLook(e, zone); return; }
     if (mode !== 'play' || stick) return;
     audio.unlock();
     zone.setPointerCapture?.(e.pointerId);
@@ -369,7 +401,7 @@ async function start() {
   const endStick = (e) => {
     if (!stick || e.pointerId !== stick.id) return;
     // A quick tap (no drag) walks Minu to the place, or the thing, under the finger.
-    const tap = stick.far < 10 && performance.now() - stick.t0 < 350;
+    const tap = stick.far < 10 && performance.now() - stick.t0 < 350 && !pinch;
     stick = null;
     if (tap && e.type === 'pointerup') tapGo(e.clientX, e.clientY);
     stickEl.hidden = true;
@@ -398,27 +430,30 @@ async function start() {
   const lookZone = $('lookzone');
   let looking = null;                 // { id, x, y, yaw, pitch, t }
   let lastLookTap = 0;
-  lookZone.addEventListener('pointerdown', (e) => {
+  lookZone.addEventListener('pointerdown', (e) => startLook(e, lookZone));
+  function startLook(e, el) {
     if (mode !== 'play' || looking) return;
-    lookZone.setPointerCapture?.(e.pointerId);
+    el.setPointerCapture?.(e.pointerId);
     looking = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: look.yawGoal, pitch: look.pitchGoal, moved: false, t0: performance.now() };
     $('lookhint').hidden = true;
-  });
-  lookZone.addEventListener('pointermove', (e) => {
-    if (!looking || e.pointerId !== looking.id) return;
+  }
+  const moveLook = (e) => {
+    if (!looking || e.pointerId !== looking.id || pinch) return;
     const dx = e.clientX - looking.x, dy = e.clientY - looking.y;
     if (Math.hypot(dx, dy) > 6) looking.moved = true;
     const k = 2.2 / Math.max(320, Math.min(W, H) * 1.6);
-    const yawMax = camMode === 'dollhouse' ? YAW_MAX : Math.PI;
+    const yawMax = yawLimit();
     look.yawGoal = THREE.MathUtils.clamp(looking.yaw - dx * k, -yawMax, yawMax);
     look.pitchGoal = THREE.MathUtils.clamp(looking.pitch + dy * k * 0.7, PITCH_MIN, PITCH_MAX);
-  });
+  };
+  lookZone.addEventListener('pointermove', moveLook);
+  zone.addEventListener('pointermove', moveLook);
   const endLook = (e) => {
     if (!looking || e.pointerId !== looking.id) return;
     // A quick double tap puts the view back to straight on.
     if (!looking.moved) {
       const now = performance.now();
-      if (now - lastLookTap < 350) { look.yawGoal = 0; look.pitchGoal = 0; }
+      if (now - lastLookTap < 350) resetView();
       else if (e.type === 'pointerup' && now - looking.t0 < 350) tapGo(e.clientX, e.clientY);
       lastLookTap = now;
     }
@@ -426,6 +461,39 @@ async function start() {
   };
   lookZone.addEventListener('pointerup', endLook);
   lookZone.addEventListener('pointercancel', endLook);
+  zone.addEventListener('pointerup', endLook);
+  zone.addEventListener('pointercancel', endLook);
+
+  // -- zoom: two fingers pinch anywhere, or the mouse wheel ------------------------------------
+  const touches = new Map();          // every finger on the screen: id -> {x, y}
+  let pinch = null;                   // { d, zoom } while two fingers are down
+  const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2 && mode === 'play') {
+      pinch = { d: Math.max(20, spread()), zoom: zoom.goal };
+      // a pinch isn't a walk or a turn
+      if (stick) { stick = null; stickEl.hidden = true; stickVec.x = stickVec.z = 0; }
+      looking = null;
+    }
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size >= 2) setZoom(pinch.zoom * (pinch.d / Math.max(20, spread())));
+  }, true);
+  const lift = (e) => {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+  };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+  window.addEventListener('wheel', (e) => {
+    if (mode !== 'play') return;
+    e.preventDefault();
+    setZoom(zoom.goal * Math.exp(e.deltaY * 0.0012));
+  }, { passive: false });
 
   // -- tap to go: walk to the place (or the thing) under the finger or the mouse ------------
   const tapRay = new THREE.Raycaster(), tapNdc = new THREE.Vector2(), tapHit = new THREE.Vector3();
@@ -552,7 +620,9 @@ async function start() {
     if (['b', 'j'].includes(k)) $('pack').click();
     if (['x', 'q'].includes(k)) view.lv.drop();
     if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
-    if (k === 'r') { look.yawGoal = 0; look.pitchGoal = 0; }
+    if (k === 'r') resetView();
+    if (k === '+' || k === '=') setZoom(zoom.goal / 1.2);
+    if (k === '-' || k === '_') setZoom(zoom.goal * 1.2);
     if (k === 'g') goStar();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -566,8 +636,8 @@ async function start() {
     const turn = (k('arrowleft', '[') ? 1 : 0) - (k('arrowright', ']') ? 1 : 0);
     // Each arrow moves the view the same way as sliding a thumb that way on the right side.
     const tilt = (k('arrowdown', 'arrowdown') ? 1 : 0) - (k('arrowup', 'arrowup') ? 1 : 0);
-    const yawMax = camMode === 'dollhouse' ? YAW_MAX : Math.PI;
-    if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.4, -yawMax, yawMax);
+    const yawMax = yawLimit();
+    if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.6, -yawMax, yawMax);
     if (tilt) look.pitchGoal = THREE.MathUtils.clamp(look.pitchGoal + tilt * dt * 0.8, PITCH_MIN, PITCH_MAX);
     const x = (k('d', 'd') ? 1 : 0) - (k('a', 'a') ? 1 : 0);
     const z = (k('s', 's') ? 1 : 0) - (k('w', 'w') ? 1 : 0);
@@ -579,7 +649,7 @@ async function start() {
     // cameras that swing round behind Minu, the direction is held while the stick is held, so
     // turning Minu doesn't turn the controls under your thumb.
     if (!ix && !iz) steerYaw = camYaw;
-    else if (camMode === 'dollhouse' || camMode === 'above') steerYaw = camYaw;
+    else if (camMode !== 'close' && camMode !== 'movie') steerYaw = camYaw;
     else {
       let d = camYaw - steerYaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -649,7 +719,7 @@ async function start() {
       slow = frames = checkT = 0;
     }
   });
-  window.__odyssey = { view, renderer, gpuName, begin, look, lights, scene, hover, camera, quality: () => qName };
+  window.__odyssey = { view, renderer, gpuName, begin, look, zoom, lights, scene, camera, quality: () => qName };
 }
 
 start().catch((err) => {

@@ -9,6 +9,9 @@ classic kind of game.
 - **Smooth 3D** (https://tmhon6.github.io/odyssey/3d/): Level 1 so far. Best on a phone held sideways.
 - **8-bit** (https://tmhon6.github.io/odyssey/8bit/): Levels 1, 12, 17 and 18. Tap "Ready to start!" once to begin.
 
+While playing, the **8-BIT** button (top bar in 3D) or the **3D** button (bottom right in 8-bit) switches to
+the other version at the same level. Tap it twice, so a stray tap doesn't end the level. On a computer, press Tab.
+
 © 2026 TM Hong. All rights reserved. Free to play for personal use.
 
 ## Smooth 3D version (in progress)
@@ -43,10 +46,13 @@ further to go faster. Walk onto the stairs to go up or down (the basement steps 
 in the kitchen). Walk up to a thing
 and press **A** to use it (a ring shows what A will use, and a label says
 what it will do). **BAG** packs what you're holding, and **DROP** puts it down.
-Drag anywhere on the right half (away from the buttons) to turn and tilt the
-view; walking follows the way you're looking, and a double tap there puts the
-view back. If a wall gets between the camera and Minu, the camera rises
-over the wall so Minu stays in view. The first tap goes full screen, and ⛶ toggles it. A floating star
+The camera follows behind Minu like an adventure game and swings round
+smoothly as Minu walks. Drag anywhere on the right half (away from the buttons)
+to turn and tilt the view; walking follows the way you're looking, and a double
+tap there puts the view back. Pinch with two fingers to zoom in and out (on a
+computer, use the mouse wheel and drag with the mouse to turn). Walls between
+the camera and Minu turn see-through, so Minu never gets lost behind one. When
+the next thing to do is off screen, a yellow sign at the edge points the way. The first tap goes full screen, and ⛶ toggles it. A floating star
 shows what to do next. Tap a place (or click it) and Minu walks there by
 itself, finding the way around furniture and up or down stairs; tap a thing and
 Minu walks up to it and uses it. The **★ GO** button (or G) walks Minu to the
@@ -55,11 +61,12 @@ next thing to do and does it.
 | Keyboard | |
 |---|---|
 | WASD | Walk (the left thumb) |
-| Arrow keys | Turn and tilt the view (the right thumb) |
+| Arrow keys / mouse drag | Turn and tilt the view (the right thumb) |
+| Mouse wheel, + / − | Zoom in and out |
 | Space / Z | A: use |
 | B | Bag |
 | X | Drop |
-| 1–5 | Cameras: dollhouse, close up, over the shoulder, bird's-eye, movie |
+| 1–5 | Cameras: follow (the default), dollhouse, close up, bird's-eye, movie |
 | R | Reset the view |
 | G | Follow the star (walk to the next thing and do it) |
 | Click | Walk to that place or thing |
