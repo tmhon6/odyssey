@@ -68,6 +68,10 @@ const SOUNDS = {
   knock: (t) => { for (let i = 0; i < 3; i++) { tone(140, t + i * 0.13, 0.08, { type: 'square', vol: 0.3, slide: -40 }); noise(t + i * 0.13, 0.04, 0.15); } },
   stairs: (t) => { for (let i = 0; i < 5; i++) tone(300 + i * 60, t + i * 0.12, 0.06, { type: 'triangle', vol: 0.2 }); },
   tap: (t) => tone(1200, t, 0.03, { type: 'sine', vol: 0.12 }),
+  jump: (t) => tone(330, t, 0.12, { type: 'sine', slide: 260, vol: 0.18 }),
+  land: (t) => { noise(t, 0.06, 0.12); tone(110, t, 0.08, { type: 'sine', slide: -40, vol: 0.25 }); },
+  boing: (t) => { tone(180, t, 0.22, { type: 'sine', slide: 420, vol: 0.28 }); tone(360, t + 0.02, 0.18, { type: 'triangle', slide: 300, vol: 0.1 }); },
+  step: (t) => noise(t, 0.035, 0.05),
 };
 
 export function play(name) {

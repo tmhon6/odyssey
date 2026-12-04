@@ -29,12 +29,12 @@ function playMorning(lv) {
   use(lv, 'fridge'); use(lv, 'cup'); use(lv, 'door');
   use(lv, 'freezer'); use(lv, 'toaster'); run(lv, 3); use(lv, 'hotwaffle'); use(lv, 'door');
   use(lv, 'laundry'); run(lv, 2);
-  use(lv, 'rhino'); lv.pack();
-  use(lv, 'bob'); lv.pack();
+  use(lv, 'rhino');
+  use(lv, 'bob');
   run(lv, 60);
   use(lv, 'dresser'); use(lv, 'door');
   use(lv, 'socks'); use(lv, 'door');
-  for (const id of ['lunchbox', 'yellowy', 'homework']) { use(lv, id); assert.equal(lv.pack(), 'packed'); }
+  for (const id of ['lunchbox', 'yellowy', 'homework']) { use(lv, id); assert.ok(lv.packed.includes(id), `${id} goes straight in the backpack`); }
   run(lv, 30);
   use(lv, 'sneakers'); use(lv, 'door');
   assert.equal(lv.delivered.length, DEMANDS.length);

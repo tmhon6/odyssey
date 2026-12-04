@@ -64,6 +64,8 @@ export class Level1View {
     this.itemGroups = new Map();   // uid -> group in the house
     this.held = null;              // { id, group }
     this.flying = [];              // laundry, dust and confetti bits
+    this.gait = { speed: 0, air: false, vy: 0, turn: 0, land: 0 };   // how Minu moves, for the animation
+    this.lastStep = 0;
     this.camX = 0;
     this.camY = 0;
     this.camZ = 0;
@@ -198,11 +200,22 @@ export class Level1View {
 
     const m = lv.minu;
     const y = this.minuY();
-    this.minu.position.set(m.x, y, m.z);
+    this.minu.position.set(m.x, y + (lv.stairs ? 0 : m.y), m.z);
     let d = m.face - this.minu.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    this.minu.rotation.y += d * Math.min(1, dt * 12);
-    animateKid(this.minu, dt, m.moving, !!m.holding, t);
+    const turn = d * Math.min(1, dt * 12);
+    this.minu.rotation.y += turn;
+    this.gait.speed = lv.stairs ? 3 : m.speed;
+    this.gait.air = m.air && !lv.stairs;
+    this.gait.vy = m.vy;
+    this.gait.turn = dt > 0 ? turn / dt : 0;
+    animateKid(this.minu, dt, m.moving || !!lv.stairs, !!m.holding, t, this.gait);
+    this.gait.land = 0;
+    // Little puffs of dust from running feet.
+    if (m.moving && !m.air && m.speed > 4.6 && !lv.stairs) {
+      const ph = Math.floor(this.minu.userData.phase / Math.PI);
+      if (ph !== this.lastStep) { this.lastStep = ph; this.dust(m.x, y, m.z, 1); }
+    }
 
     // The floors above Minu hide, so the camera can see in. In the basement the whole house and
     // the garden hide, and the earth around the basement shows instead.
@@ -316,6 +329,10 @@ export class Level1View {
 
   onEvent(e) {
     if (e.type === 'sound') audio.play(e.name);
+    const m = this.lv.minu;
+    if (e.type === 'land') { this.gait.land = Math.min(1, e.hit / 6); this.dust(m.x, this.minuY(), m.z, 5); }
+    if (e.type === 'bounce') { this.gait.land = 0.7; }
+    if (e.type === 'jump') { this.gait.land = -0.25; this.dust(m.x, this.minuY(), m.z, 3); }
     if (e.type === 'piano') this.onPiano?.();
     if (e.type === 'laundry') {
       for (const p of this.parts.laundryPieces) {
@@ -327,6 +344,16 @@ export class Level1View {
         p.visible = false;
       }
       this.spots.laundry.visible = false;
+    }
+  }
+
+  // Soft dust kicked up by feet: n little puffs that drift out and fade.
+  dust(x, y, z, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const p = ball('#e9dccb', 0.05 + Math.random() * 0.05, [x + Math.cos(a) * 0.15, y + 0.05, z + Math.sin(a) * 0.15], { lo: true, shadow: false });
+      this.root.add(p);
+      this.flying.push({ o: p, v: new THREE.Vector3(Math.cos(a) * 0.8, 0.35 + Math.random() * 0.3, Math.sin(a) * 0.8), life: 0.45, g: 0, fade: true, floorY: y });
     }
   }
 

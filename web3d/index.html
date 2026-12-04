@@ -12,37 +12,28 @@
   <canvas id="view"></canvas>
 
   <div id="hud" hidden>
-    <div id="stickzone" aria-label="Drag here to walk"><div id="stickhint">Drag here<br />to walk</div></div>
-    <div id="lookzone" aria-label="Drag here to turn the view"><div id="lookhint">Drag here<br />to look</div></div>
+    <div id="stickzone" aria-label="Drag here to walk"><div id="stickhint">Drag to<br />walk</div></div>
+    <div id="lookzone" aria-label="Drag here to turn the view"><div id="lookhint">Drag to<br />look</div></div>
     <div id="stick" hidden><div id="knob"></div></div>
     <div class="top">
       <div id="bus" class="pill">🚌 5:00</div>
-      <div id="room" class="pill">Hallway</div>
-      <div id="jinu" class="pill">Jinu 0/5</div>
-      <button id="full" class="round" aria-label="Full screen">⛶</button>
+      <div id="goal" class="pill"><span id="wants"></span><span id="bag" aria-label="Backpack"></span></div>
       <button id="pause" class="round" aria-label="Pause">❚❚</button>
     </div>
-    <div class="panel">
-      <div><b>Hands:</b> <span id="hands">empty</span></div>
-      <div id="wants"></div>
-      <div id="bag" aria-label="Backpack"></div>
-    </div>
+    <div id="room" aria-live="polite"></div>
     <div id="toast" hidden></div>
     <div id="bubble" hidden></div>
     <div id="edge" hidden></div>
     <div id="tag" hidden></div>
     <div id="hint" hidden><span class="bob" aria-hidden="true"></span><span id="hinttext"></span></div>
-    <div id="keyhint" aria-live="polite"><div class="label"></div><div class="keys">WASD walk · click a place to go there · G follow the star · arrows or mouse drag turn the view · wheel or + / − zoom · Space use · B bag · X drop · 1–5 cameras (1 follow) · R reset view · Tab 8-bit version · ? shows this again</div></div>
+    <div id="keyhint" aria-live="polite"><div class="label"></div><div class="keys">WASD walk (Shift to walk slowly) · Space jump or use · E use · arrows or mouse drag turn the view · wheel or + / − zoom · G follow the star · X put down · 1–5 cameras · R reset view · Tab 8-bit version · ? shows this again</div></div>
     <div id="piano" hidden>
       <div id="pianokeys"></div>
       <button id="pianoexit" class="go">Stand up <small>(Esc)</small></button>
     </div>
     <div id="pad">
-      <div id="doing" hidden></div>
-      <button id="use" class="btn a" aria-label="Use">A<small>USE</small></button>
-      <button id="pack" class="btn b" aria-label="Backpack">🎒<small>BAG</small></button>
-      <button id="drop" class="btn c" aria-label="Put down">⬇<small>DROP</small></button>
-      <button id="gostar" class="btn d" aria-label="Go to the star">★<small>GO</small></button>
+      <button id="jump" class="btn j" aria-label="Jump"><span>⤒</span><small>JUMP</small></button>
+      <button id="use" class="btn a" aria-label="Use"><span>A</span><small id="useword">USE</small></button>
     </div>
   </div>
 
@@ -53,14 +44,13 @@
       <p>Jinu is locked in the bathroom! Bring him what he asks for and pack the backpack before the bus comes.</p>
       <p id="daynote" class="small" hidden></p>
       <ul class="how">
-        <li>Put your thumb <b>anywhere on the left</b> and drag to walk.</li>
-        <li>Walk up to a thing and press <b>A</b> to use it.</li>
-        <li><b>🎒 BAG</b> packs what you're holding.</li>
-        <li>Drag on the <b>right</b> to turn the view. Double tap there to put it back.</li>
-        <li>Follow the <b>floating star</b> if you're stuck.</li>
+        <li>Thumb on the <b>left</b>: drag to walk. Push all the way to run.</li>
+        <li><b>A</b> grabs, packs and gives. <b>JUMP</b> jumps. Try the beds!</li>
+        <li>Thumb on the <b>right</b>: drag to look around.</li>
+        <li>Stuck? Follow the <b>floating star</b>.</li>
       </ul>
       <button id="play" class="go">Play</button>
-      <p class="small">Best played sideways. On a computer: WASD to walk, arrow keys to turn the view, Space to use, B for the bag, 1–5 for cameras, ? for all the keys.</p>
+      <p class="small">Best played sideways. On a computer: WASD to run, Space to jump or use, arrow keys or the mouse to look, ? for all the keys.</p>
       <p class="small"><b>Level 1</b> · <a href="./level12.html">Level 12</a> · <a href="./level17.html">Level 17</a> · <a href="./level18.html">Level 18</a> · <a href="../">Choose another version</a></p>
       <p class="copy">© 2026 TM Hong. All rights reserved. Free to play for personal use.</p>
     </div>
@@ -73,6 +63,8 @@
       <button id="sound" class="plain">Sound: on</button>
       <button id="quality" class="plain">Picture: High</button>
       <button id="restart" class="plain">Start the morning over</button>
+      <button id="full" class="plain">Full screen</button>
+      <button id="showbag" class="plain">🎒 What's in the backpack?</button>
       <p class="small" id="gfx"></p>
     </div>
   </div>

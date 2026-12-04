@@ -15,6 +15,7 @@ const params = new URLSearchParams(location.search);
 const canvas = $('view');
 
 const EMOJI = { lunchbox: '🍱', homework: '📄', bob: '🐱', yellowy: '⭐', rhino: '🦏' };
+const ASK = { glass: '🥛', hotwaffle: '🧇', shirt: '🎽', socks: '🧦', sneakers: '👟' };
 
 async function start() {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: params.has('webgl') });
@@ -220,7 +221,7 @@ async function start() {
         d = Math.atan2(Math.sin(d), Math.cos(d));
         if (Math.abs(d) < 1.9) look.yawGoal += d * Math.min(1, dt * 1.1);
       }
-      const want = minuAt.clone().add(new THREE.Vector3(0, 1.15, 0));
+      const want = minuAt.clone().add(new THREE.Vector3(0, 1.15 - view.lv.minu.y * 0.6, 0));
       if (camSmooth.fresh) { camSmooth.at.copy(want); camSmooth.fresh = false; }
       camSmooth.at.lerp(want, ease(9, dt));
       target = camSmooth.at;
@@ -280,34 +281,41 @@ async function start() {
 
   // -- HUD ----------------------------------------------------------------------
   const ui = {
-    bus: $('bus'), room: $('room'), jinu: $('jinu'), toast: $('toast'), bubble: $('bubble'),
-    hint: $('hint'), hinttext: $('hinttext'), hands: $('hands'), wants: $('wants'), bag: $('bag'),
-    drop: $('drop'), pack: $('pack'), edge: $('edge'), use: $('use'), doing: $('doing'), tag: $('tag'),
+    bus: $('bus'), room: $('room'), toast: $('toast'), bubble: $('bubble'),
+    hint: $('hint'), hinttext: $('hinttext'), wants: $('wants'), bag: $('bag'),
+    edge: $('edge'), use: $('use'), useword: $('useword'), tag: $('tag'),
   };
-  ui.bag.innerHTML = PACK.map((p) => `<span data-id="${p}" title="${ITEMS[p]}">${EMOJI[p]}</span>`).join('');
+  ui.bag.innerHTML = '🎒 ' + PACK.map((p) => `<span data-id="${p}" title="${ITEMS[p]}">${EMOJI[p]}</span>`).join('');
   const cache = {};
   const set = (el, key, val, prop = 'textContent') => {
     if (cache[key] !== val) { cache[key] = val; el[prop] = val; }
   };
+  // The room's name shows for a moment each time Minu walks into a new room.
+  let roomShown = '', roomTimer = 0;
+  function showRoom(name) {
+    if (name === roomShown) return;
+    roomShown = name;
+    ui.room.textContent = name;
+    ui.room.classList.add('show');
+    clearTimeout(roomTimer);
+    roomTimer = setTimeout(() => ui.room.classList.remove('show'), 1600);
+  }
+  // A short word for the A button itself (the label over the thing says the rest).
+  const shortWord = (w) => (w ? w.split(' ')[0].toUpperCase() : 'USE');
 
   function updateHud() {
     const lv = view.lv;
     const secs = Math.ceil(lv.clock);
     set(ui.bus, 'bus', `🚌 ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`);
     ui.bus.classList.toggle('warn', secs <= 30 && lv.state === 'play');
-    set(ui.room, 'room', view.roomName);
-    set(ui.jinu, 'jinu', `Jinu ${lv.delivered.length}/5`);
-    set(ui.hands, 'hands', lv.minu.holding ? ITEMS[lv.minu.holding] : 'empty');
-    const wants = lv.active.map((i) => DEMAND_SHORT[DEMANDS[i][0]]).join(', ');
-    set(ui.wants, 'wants', `Jinu wants: ${wants || 'nothing right now'}`);
+    if (mode === 'play' && !lv.stairs) showRoom(view.roomName);
+    const wants = lv.active.map((i) => DEMANDS[i][0]);
+    set(ui.wants, 'wants', wants.length ? wants.map((w) => `<span class="ask" title="${DEMAND_SHORT[w]}">${ASK[w]}</span>`).join('') : '<span class="ask">🚿</span>', 'innerHTML');
     for (const s of ui.bag.children) s.classList.toggle('in', lv.packed.includes(s.dataset.id));
-    ui.drop.disabled = !lv.minu.holding;
-    ui.pack.classList.toggle('pulse', PACK.includes(lv.minu.holding));
     // Say what A will do, so it's clear what is close enough to use.
     const word = lv.busy() ? null : lv.actionWord();
-    ui.doing.hidden = !word;
-    if (word) set(ui.doing, 'doing', word);
-    ui.use.classList.toggle('ready', !!word && !!lv.nearest());
+    set(ui.useword, 'useword', shortWord(word));
+    ui.use.classList.toggle('ready', !!word);
 
     ui.toast.hidden = !(lv.msgT > 0 && lv.msg);
     if (!ui.toast.hidden) set(ui.toast, 'toast', lv.msg);
@@ -391,12 +399,8 @@ async function start() {
   };
   $('retry').onclick = () => { view.lv.retry(); mode = 'play'; show(null); audio.music(true); };
   $('again').onclick = () => { view.setLayout(pickLayout()); showDay(view.layout); mode = 'play'; show(null); audio.music(true); };
-  $('bagclose').onclick = () => { mode = 'play'; show(null); };
-  $('drop').onclick = () => { if (mode === 'play') view.lv.drop(); };
-  $('pack').onclick = () => {
-    if (mode !== 'play') return;
-    if (view.lv.pack() === 'open') openBag();
-  };
+  $('bagclose').onclick = () => { mode = 'paused'; show('paused'); };
+  $('showbag').onclick = () => { if (mode === 'paused') openBag(); };
   function openBag() {
     const lv = view.lv;
     $('baglist').innerHTML = PACK.map((p) => {
@@ -408,10 +412,18 @@ async function start() {
     show('bag-open');
   }
 
-  $('use').onclick = () => { if (mode === 'play') view.lv.actNearest(); };
+  // A and JUMP answer the moment a thumb touches them (no waiting for the finger to lift).
+  const press = (id, fn) => $(id).addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (mode !== 'play') return;
+    audio.unlock();
+    fn();
+  });
+  press('use', () => view.lv.actNearest());
+  press('jump', () => view.lv.jump());
 
   // -- switch to the 8-bit version (button in the top bar, or Tab) -------------------------
-  mountSwitch({ level: 1, into: document.querySelector('#hud .top'), before: $('full') });
+  mountSwitch({ level: 1, into: document.querySelector('#hud .top'), before: $('pause') });
 
   // -- full screen, like Legend of Octo: the first tap asks for it, ⛶ toggles it -------------
   const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -575,7 +587,6 @@ async function start() {
     view.lv.goToGuide();
   }
   ui.edge.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); goStar(); });
-  $('gostar').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); goStar(); });
 
   // -- the key help strip and camera names (like the train game) -----------------------------------
   const keyhint = $('keyhint');
@@ -663,14 +674,17 @@ async function start() {
     if (mode === 'title' && (k === 'enter' || k === ' ')) { begin(); return; }
     if (mode === 'honk' && (k === 'enter' || k === ' ' || k === 'x')) { $('retry').click(); return; }
     if (mode === 'win' && (k === 'enter' || k === ' ')) { $('again').click(); return; }
-    if (mode === 'bag' && ['b', 'z', 'j', 'escape', 'enter', ' ', 'x'].includes(k)) { $('bagclose').click(); return; }
+    if (mode === 'bag' && ['b', 'z', 'j', 'escape', 'enter', ' ', 'x'].includes(k)) { $('bagclose').click(); $('resume').click(); return; }
     if (mode === 'paused' && ['enter', 'p', 'escape'].includes(k)) { $('resume').click(); return; }
     if (mode !== 'play') return;
     if (k.startsWith('arrow') || k === ' ') e.preventDefault();
     if (k === '?' || k === '/' || k === 'h') { showKeys(); return; }
     if (k >= '1' && k <= '5') { setCamera(CAMERAS[Number(k) - 1]); return; }
-    if ([' ', 'z', 'k', 'e'].includes(k)) { audio.unlock(); view.lv.actNearest(); }
-    if (['b', 'j'].includes(k)) $('pack').click();
+    // Space: use the thing in reach, or jump if there's nothing. E (or Z, K) always uses.
+    if (k === ' ') { audio.unlock(); if (view.lv.actionWord() && view.lv.nearest()) view.lv.actNearest(); else view.lv.jump(); }
+    if (['z', 'k', 'e'].includes(k)) { audio.unlock(); view.lv.actNearest(); }
+    if (['j', 'c'].includes(k)) { audio.unlock(); view.lv.jump(); }
+    if (k === 'b') { mode = 'paused'; openBag(); }
     if (['x', 'q'].includes(k)) view.lv.drop();
     if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
     if (k === 'r') resetView();
@@ -692,6 +706,7 @@ async function start() {
     const yawMax = yawLimit();
     if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.6, -yawMax, yawMax);
     if (tilt) look.pitchGoal = THREE.MathUtils.clamp(look.pitchGoal + tilt * dt * 0.8, PITCH_MIN, PITCH_MAX);
+    view.lv.running = !keys.has('shift');
     const x = (k('d', 'd') ? 1 : 0) - (k('a', 'a') ? 1 : 0);
     const z = (k('s', 's') ? 1 : 0) - (k('w', 'w') ? 1 : 0);
     const ix = x || z ? x : stickVec.x;

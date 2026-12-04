@@ -122,16 +122,15 @@ test('the whole morning can be won', () => {
   run(lv, 2);
   assert.equal(lv.laundry, false);
   use(lv, 'rhino');
-  assert.equal(lv.pack(), 'packed');
+  assert.ok(lv.packed.includes('rhino'), 'picking up Rhino packs him');
   use(lv, 'bob');
-  lv.pack();
   run(lv, 60);                       // Jinu asks for the next things on a timer
   use(lv, 'dresser');
   assert.equal(holding(lv), 'shirt');
   use(lv, 'door');
   use(lv, 'socks');
   use(lv, 'door');
-  for (const id of ['lunchbox', 'yellowy', 'homework']) { use(lv, id); assert.equal(lv.pack(), 'packed'); }
+  for (const id of ['lunchbox', 'yellowy', 'homework']) { use(lv, id); assert.ok(lv.packed.includes(id), `${id} goes straight in the backpack`); }
   run(lv, 30);
   use(lv, 'sneakers');
   use(lv, 'door');
@@ -266,4 +265,46 @@ test('following the star does the morning\'s first steps by itself', () => {
     for (let t = 0; t < 25 && lv.route; t += 1 / 30) lv.update(1 / 30);
   }
   assert.ok(lv.delivered.length >= 1 || lv.minu.holding, 'made progress');
+});
+
+test('Minu jumps, comes back down, and bounces on the beds', () => {
+  const lv = new Level1();
+  lv.place(9, 3, 1);
+  assert.ok(lv.jump(), 'can jump from the floor');
+  assert.equal(lv.jump(), false, 'no jumping again in mid-air');
+  let top = 0;
+  for (let i = 0; i < 60; i++) { lv.update(1 / 60); top = Math.max(top, lv.minu.y); }
+  assert.ok(top > 0.6 && top < 1.2, `a jump goes about knee-high to a grown-up (${top.toFixed(2)})`);
+  assert.equal(lv.minu.air, false, 'and lands');
+  assert.equal(lv.minu.y, 0);
+  // Run at the bunk bed and jump onto it.
+  lv.place(14.9, 2.6, 1);
+  lv.setSteer(1, 0);
+  run(lv, 0.15, 1 / 60);
+  lv.jump();
+  run(lv, 0.6, 1 / 60);
+  lv.setSteer(0, 0);
+  run(lv, 2, 1 / 60);
+  assert.ok(lv.minu.bounces >= 2, `bounces on the bed (${lv.minu.bounces})`);
+  assert.ok(lv.minu.x > 15.75, 'up on the bed');
+  // Walk off the end of the bed and land on the floor, clear of the bed.
+  lv.setSteer(-1, 0);
+  run(lv, 1.2, 1 / 60);
+  lv.setSteer(0, 0);
+  run(lv, 1.5, 1 / 60);
+  assert.equal(lv.minu.air, false, 'back on the floor');
+  assert.ok(walkable(lv.minu.x, lv.minu.z, 1), 'standing somewhere Minu can walk');
+});
+
+test('a full push runs, a light push walks', () => {
+  const lv = new Level1();
+  lv.place(1, -3, 0);
+  lv.setSteer(1, 0);
+  run(lv, 1);
+  const fast = lv.minu.speed;
+  lv.place(1, -3, 0);
+  lv.setSteer(0.5, 0);
+  run(lv, 1);
+  assert.ok(fast > 5, `running (${fast.toFixed(1)})`);
+  assert.ok(lv.minu.speed < 2, `walking (${lv.minu.speed.toFixed(1)})`);
 });
