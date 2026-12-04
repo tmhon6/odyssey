@@ -28,6 +28,7 @@ export class Level1View {
     this.walls = [];
     house.traverse((o) => { if (o.userData.wall) this.walls.push(o); });
     this.ray = new THREE.Raycaster();
+    this.faded = new Set();
     // where a tap sent Minu: a ring on the floor
     this.goal = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 36), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.85, depthWrite: false }));
     this.goal.rotation.x = -Math.PI / 2;
@@ -119,15 +120,45 @@ export class Level1View {
     this.goalT = 0;
   }
 
-  // Is there a wall (on a floor that's showing) between these two points?
-  blocked(from, to) {
-    const d = to.clone().sub(from);
-    const far = d.length();
-    this.ray.set(from, d.normalize());
-    this.ray.near = 0.05;
-    this.ray.far = far;
+  // See-through walls. Any wall between the camera and one of these points (Minu's head and
+  // middle) fades to a ghost, and comes back slowly once it's out of the way. Holding the
+  // fade a moment stops walls flickering when the line of sight just grazes a corner.
+  fadeWalls(camPos, points, dt) {
     const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-    return this.ray.intersectObjects(this.walls.filter(shown), false).length > 0;
+    const live = points.length ? this.walls.filter(shown) : [];
+    const d = new THREE.Vector3();
+    for (const p of points) {
+      d.copy(camPos).sub(p);
+      const far = d.length();
+      if (far < 0.1) continue;
+      this.ray.set(p, d.normalize());
+      this.ray.near = 0.05;
+      this.ray.far = far;
+      for (const h of this.ray.intersectObjects(live, false)) {
+        h.object.userData.fadeHold = 0.4;
+        this.faded.add(h.object);
+      }
+    }
+    for (const m of this.faded) {
+      const u = m.userData;
+      u.fadeHold = (u.fadeHold || 0) - dt;
+      const want = u.fadeHold > 0 ? 1 : 0;
+      u.fade = (u.fade || 0) + (want - (u.fade || 0)) * (1 - Math.exp(-(want ? 14 : 6) * dt));
+      if (want === 0 && u.fade < 0.02) {
+        u.fade = 0;
+        if (u.solid) { m.material = u.solid; u.solid = null; }
+        this.faded.delete(m);
+        continue;
+      }
+      if (!u.solid) {
+        u.solid = m.material;
+        const ghost = (mat) => { const g = mat.clone(); g.transparent = true; g.depthWrite = false; return g; };
+        u.ghost ??= Array.isArray(u.solid) ? u.solid.map(ghost) : ghost(u.solid);
+        m.material = u.ghost;
+      }
+      const op = 1 - 0.85 * u.fade;
+      for (const g of [].concat(m.material)) g.opacity = op * ([].concat(u.solid)[0].opacity ?? 1);
+    }
   }
 
   reset() {
@@ -372,6 +403,11 @@ export class Level1View {
     const v = new THREE.Vector3(this.worldX(x), y, z).project(this.camera);
     if (v.z > 1) return null;
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+  }
+
+  // Is a point to the camera's right (> 0) or left (< 0)? Works for points behind it too.
+  sideOf(x, y, z) {
+    return new THREE.Vector3(this.worldX(x), y, z).applyMatrix4(this.camera.matrixWorldInverse).x;
   }
 
   get roomName() { return this.lv.roomName; }
