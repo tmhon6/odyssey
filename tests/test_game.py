@@ -10,6 +10,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+import pygame  # noqa: E402
 import pytest  # noqa: E402
 
 from game import level12, net, netplay  # noqa: E402
@@ -166,3 +167,39 @@ def test_each_level_runs_and_draws(game, n):
         game.controls._sticky.add(btn)
         tick(game, 0.3)
     tick(game, 3)
+
+
+def test_switch_to_3d_keeps_the_level(game):
+    from game import switch
+    from game.scenes import CardScene, TitleScene
+    g = game
+    assert switch.level_of(TitleScene(g)) is None
+    assert switch.level_of(CardScene(g, 12)) == 12
+    for n in (1, 12, 17, 18):
+        assert switch.level_of(g.make_level(n)) == n
+    assert switch.url_3d(1) == ("../3d/", "../3d/")
+    assert switch.url_3d(None) == ("../3d/", "../3d/")
+    assert switch.url_3d(17) == ("../3d/level17.html", "../3d/")
+    assert switch.level_from_hash("#level=12", {1: 0, 12: 0}) == 12
+    assert switch.level_from_hash("#level=5", {1: 0, 12: 0}) is None
+    assert switch.level_from_hash("", {1: 0}) is None
+
+    # One tap asks "SURE?"; a second tap goes; Tab goes at once.
+    g._switch(g.make_level(12))
+    g.switch_wait, g.switched_to = 0.0, None
+    c = g.controls
+    c.pressed = {"switch"}
+    c.key_events = []
+    g._update_switch(1 / 60, c)
+    assert g.switched_to is None and c.switch_label == "SURE?"
+    g._update_switch(1 / 60, c)
+    assert g.switched_to == "../3d/level12.html"
+    g.switched_to = None
+    c.pressed = set()
+    g._update_switch(4.0, c)
+    assert c.switch_label == "3D"
+    c.key_events = [pygame.K_TAB]
+    g._update_switch(1 / 60, c)
+    assert g.switched_to == "../3d/level12.html"
+    c.key_events = []
+    g.quit_to_title()
