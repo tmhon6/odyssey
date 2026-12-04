@@ -11,7 +11,7 @@ import * as THREE from 'three/webgpu';
 import {
   pass, uniform, vec2, vec3, vec4, float, mix, smoothstep, pow, max, dot, normalize, exp, length,
   positionLocal, positionWorld, positionWorldDirection, cameraPosition, screenUV, texture, output, Fn,
-  mrt, normalView, builtinAOContext, luminance, time,
+  mrt, normalView, builtinAOContext, luminance, time, hash, screenCoordinate, floor,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -36,15 +36,15 @@ export const QUALITY_ORDER = ['high', 'medium', 'low'];
 // sRGB colours, turned to linear by THREE.Color.
 const C = (h) => new THREE.Color(h);
 const ATMOS = {
-  zenith: C('#3f6fae'),
-  mid: C('#8fb0d4'),
+  zenith: C('#2f63b4'),          // a deep, clear blue overhead
+  mid: C('#86b2e0'),
   horizonSun: C('#ffd3a0'),      // the horizon under the sun: warm gold
   horizonAway: C('#d7d9dc'),     // the other way: pale and cool
   glow: C('#ffc27a'),            // the glare round a low sun
   hazeSun: C('#eec596'),
   hazeAway: C('#c9c6c0'),
-  cloudLit: C('#fff1de'),
-  cloudShade: C('#a7adbd'),
+  cloudLit: C('#fff4e4'),
+  cloudShade: C('#9fa9c2'),
   ground: C('#6d5a3e'),          // light thrown up by the sunny ground (for the environment light)
   sun: C('#ffc68a'),
 };
@@ -125,10 +125,10 @@ function makeSky({ disc, clouds, ground }) {
       // Fair-weather clouds: shape from the noise, lit by comparing the density a step toward the sun.
       const proj = rd.xz.div(up.add(0.12)).toVar();
       const drift = vec2(time.mul(0.0011), time.mul(0.0004));
-      const p = proj.mul(0.11).add(drift).toVar();
+      const p = proj.mul(0.085).add(drift).toVar();
       const d0 = density(p).toVar();
       const d1 = density(p.add(sunFlat().mul(0.014)));
-      const body = smoothstep(0.52, 0.72, d0).toVar();
+      const body = smoothstep(0.49, 0.66, d0).toVar();
       const lit = d0.sub(d1).mul(7).add(0.5).clamp(0, 1);
       const thin = body.mul(body.oneMinus()).mul(4);
       const cloud = mix(col(ATMOS.cloudShade), col(ATMOS.cloudLit), lit).toVar();
@@ -167,7 +167,11 @@ export function createSky(scene, renderer) {
     const dist = length(v).toVar();
     const rd = v.div(max(dist, 1e-4));
     const depth = max(dist.sub(40), 0).mul(0.0055);
-    const T = exp(vec3(0.85, 1.0, 1.2).mul(depth).negate());
+    const T = exp(vec3(0.85, 1.0, 1.2).mul(depth).negate()).toVar();
+    // A thin sunlit air even across the house, so the far side of a room is a little softer and
+    // paler than the near side: painters' aerial perspective, and it makes the rooms feel deep.
+    const near = max(dist.sub(10), 0).mul(0.005).min(0.07);
+    T.mulAssign(near.oneMinus());
     return vec4(output.rgb.mul(T).add(hazeColor(rd).mul(T.oneMinus())), output.a);
   })();
 
@@ -188,9 +192,9 @@ export function createSky(scene, renderer) {
 export function createLights(scene) {
   // Soft light from the sky (cool) and back up from the floor (warm): enough that kids can see into
   // every corner, while the sun still makes clear shadows.
-  const hemi = new THREE.HemisphereLight('#d2dcef', '#8a6a48', 0.62);
+  const hemi = new THREE.HemisphereLight('#cddaf2', '#8f6a44', 0.56);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(ATMOS.sun, 7.0);
+  const sun = new THREE.DirectionalLight(ATMOS.sun, 8.2);
   sun.castShadow = true;
   sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
   sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
@@ -201,7 +205,7 @@ export function createLights(scene) {
   sun.shadow.camera.layers.enable(LAYER_SHADOW_ONLY);
   scene.add(sun, sun.target);
   // A faint warm light from where we stand, so faces are never lost in the dark.
-  const fill = new THREE.DirectionalLight('#ffe6cc', 0.45);
+  const fill = new THREE.DirectionalLight('#ffe6cc', 0.38);
   scene.add(fill, fill.target);
   return {
     sun, hemi, fill,
@@ -220,9 +224,11 @@ export function createLights(scene) {
   };
 }
 
-// The post effects: ambient occlusion in corners and under things, bloom on light brighter than
-// white, then the grade: a gentle contrast curve, cool shadows and warm highlights, a little more
-// colour, and a soft vignette. (The tone mapping comes after this, in the renderer.)
+// The post effects, aiming for a filmed, painterly look rather than a flat game picture:
+// ambient occlusion in corners and under things; a lens that keeps Minu sharp and lets the near and
+// far parts of the house melt softly; a wide warm glow round bright light (like halation on film);
+// then the grade: a gentle S-curve, cool shadows and warm highlights, a little more colour, a soft
+// oval vignette and a fine moving film grain. (The tone mapping comes after this, in the renderer.)
 export function createPipeline(renderer, scene, camera, samples, aoScale = 0, depthOfField = false) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera, { samples });
@@ -241,28 +247,34 @@ export function createPipeline(renderer, scene, camera, samples, aoScale = 0, de
   }
   let color = scenePass.getTextureNode('output');
   // A soft blur on what is far from the focus (Minu), like a real lens: it gives the rooms depth.
-  const focus = uniform(12), range = uniform(9);
-  if (depthOfField) color = dof(color, scenePass.getViewZNode(), focus, range, uniform(0.9));
-  const glow = bloom(color, 0.22, 0.55, 1.2);
+  const focus = uniform(12), range = uniform(6);
+  if (depthOfField) color = dof(color, scenePass.getViewZNode(), focus, range, uniform(1.15));
+  const glow = bloom(color, 0.26, 0.7, 1.3);
   const grade = Fn(() => {
-    const lit = color.add(glow).rgb;
-    // contrast around middle grey, in linear light
+    // the glow is a little warmer than the light it comes from, as on film
+    const lit = color.add(glow.mul(vec3(1.12, 0.97, 0.8))).rgb;
+    // an S-curve around middle grey, in linear light: richer darks, the highlights rolled softly
     const mid = float(0.18);
-    const c = pow(max(lit.div(mid), 0), vec3(1.04)).mul(mid).toVar();
-    // split toning: shadows lean blue-teal, highlights lean warm
+    const c = pow(max(lit.div(mid), 0), vec3(1.07)).mul(mid).toVar();
+    // split toning: shadows lean blue-teal, highlights lean warm gold
     const l = luminance(c);
-    const shadowTint = vec3(0.97, 0.99, 1.04), highTint = vec3(1.05, 1.0, 0.92);
+    const shadowTint = vec3(0.95, 0.99, 1.07), highTint = vec3(1.06, 1.0, 0.9);
     const k = smoothstep(0.02, 0.6, l);
     c.assign(c.mul(mix(shadowTint, highTint, k)));
     // a touch more colour in the middle tones
-    c.assign(mix(vec3(luminance(c)), c, 1.12));
-    const r = length(screenUV.sub(0.5)).mul(1.3);
-    return max(c.mul(float(1).sub(pow(r, 2.4).mul(0.22))), 0);
+    c.assign(mix(vec3(luminance(c)), c, 1.14));
+    // an oval vignette that only darkens the far corners
+    const d = screenUV.sub(0.5).mul(vec2(1.0, 1.25));
+    const v = float(1).sub(smoothstep(0.32, 0.9, length(d)).mul(0.3));
+    // fine film grain, new every frame, stronger in the darks where film shows it
+    const n = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1973.0)).add(floor(time.mul(24)).mul(7919.0))).sub(0.5);
+    const grain = float(1).add(n.mul(mix(float(0.07), float(0.025), smoothstep(0.0, 0.4, l))));
+    return max(c.mul(v).mul(grain), 0);
   });
   pipeline.outputNode = vec4(grade(), float(1));
   return {
     pipeline, render: () => pipeline.render(), dispose: () => pipeline.dispose?.(),
     // how far the camera is from what it looks at
-    setFocus(d) { focus.value = d; range.value = Math.max(8, d * 1.6); },
+    setFocus(d) { focus.value = d; range.value = Math.max(4.5, d * 0.55); },
   };
 }

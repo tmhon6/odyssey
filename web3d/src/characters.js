@@ -4,7 +4,7 @@
 // The toys are plush: minky fabric with a sheen, and a few layers of fuzz that stand off the
 // surface so their outline looks soft. All designs are original.
 import * as THREE from 'three/webgpu';
-import { positionLocal, normalLocal } from 'three/tsl';
+import { positionLocal, normalLocal, normalView, positionViewDirection, dot, pow, float, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // -- little helpers ------------------------------------------------------------------------------
@@ -180,42 +180,49 @@ const irisTex = (c) => once('iris' + c, () => {
 });
 
 // -- materials -----------------------------------------------------------------------------------
+// A soft warm light round the edges of the figures, as painters put on a figure against the light:
+// it lifts them off the room behind and makes the shapes read as round.
+const rimGlow = (k, c = [1, 0.86, 0.68]) => {
+  const f = float(1).sub(dot(normalView, positionViewDirection).clamp(0, 1));
+  return vec3(...c).mul(pow(f, 3).mul(k));
+};
+const withRim = (m, k) => { m.emissiveNode = rimGlow(k); return m; };
 // Cotton: a soft sheen where the light grazes it, a knit texture, and (in vertex colours) a touch
 // of shade in the folds.
 const cotton = (c, knit = true) => once('cot' + c + knit, () => {
-  const m = new THREE.MeshPhysicalMaterial({
+  const m = new THREE.MeshPhysicalNodeMaterial({
     color: c, roughness: 0.88, metalness: 0, sheen: 0.8, sheenColor: lighter(c, 0.5), sheenRoughness: 0.55,
     normalMap: knit ? knitNormal() : twillNormal(),
   });
   m.normalScale.set(0.35, 0.35);
-  return m;
+  return withRim(m, 0.12);
 });
-const skinMat = (c) => once('skin' + c, () => new THREE.MeshPhysicalMaterial({
+const skinMat = (c) => once('skin' + c, () => withRim(new THREE.MeshPhysicalNodeMaterial({
   color: c, roughness: 0.52, metalness: 0, sheen: 0.35, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.4,
-}));
+}), 0.14));
 // The face has vertex colours for rosy cheeks.
-const faceMat = (c) => once('face' + c, () => new THREE.MeshPhysicalMaterial({
+const faceMat = (c) => once('face' + c, () => withRim(new THREE.MeshPhysicalNodeMaterial({
   color: c, roughness: 0.5, metalness: 0, sheen: 0.35, sheenColor: new THREE.Color('#ffb59a'), sheenRoughness: 0.4, vertexColors: true,
-}));
+}), 0.14));
 const hairMat = (c) => once('hair' + c, () => {
-  const m = new THREE.MeshPhysicalMaterial({
+  const m = new THREE.MeshPhysicalNodeMaterial({
     color: c, roughness: 0.4, metalness: 0, sheen: 0.7, sheenColor: lighter(c, 0.35), sheenRoughness: 0.3,
     normalMap: hairNormal(),
   });
   m.normalScale.set(0.3, 0.3);
-  return m;
+  return withRim(m, 0.1);
 });
 const glossy = (c, rough = 0.12) => once('gl' + c + rough, () => new THREE.MeshPhysicalMaterial({ color: c, roughness: rough, clearcoat: 1, clearcoatRoughness: 0.05 }));
 const plain = (c, rough = 0.7) => once('pl' + c + rough, () => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0 }));
 const glint = () => once('glint', () => new THREE.MeshBasicMaterial({ color: '#ffffff' }));
 // Minky plush: soft sheen, fine fibres; vertex colours carry stripes and patches.
 const plush = (c, sheen = 0.5) => once('plush' + c + sheen, () => {
-  const m = new THREE.MeshPhysicalMaterial({
+  const m = new THREE.MeshPhysicalNodeMaterial({
     color: c, roughness: 0.95, metalness: 0, sheen: 1, sheenColor: lighter(c, sheen), sheenRoughness: 0.5,
     normalMap: furNormal(), vertexColors: true,
   });
   m.normalScale.set(0.5, 0.5);
-  return m;
+  return withRim(m, 0.12);
 });
 // One fuzz layer: the same shape pushed out along its normals, with see-through gaps between fibres.
 // Outer layers keep fewer fibres, so the edge fades out softly.
@@ -629,7 +636,7 @@ export function makeYellowy() {
   const { geo, rim } = once('starGeo', () => starGeometry(0.27, 0.135, 0.085));
   const body = put(g, geo, once('yelM', () => {
     const m = plush(yel, 0.6).clone();
-    m.emissive = new THREE.Color('#5a3a00'); m.emissiveIntensity = 0.18;
+    m.emissiveNode = rimGlow(0.15).add(vec3(0.1, 0.045, 0).mul(0.18));
     return m;
   }), { pos: [0, 0.3, 0] });
   fuzz(body, yel);
