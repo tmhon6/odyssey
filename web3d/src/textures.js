@@ -762,3 +762,23 @@ export function gravelPBR(seed = 61) {
     return { c: tint(col, 0.85 + f * 0.2), h, r: 0.92 - (p > 0.72 ? 0.2 : 0) };
   }, { bump: 3 });
 }
+
+// A street, painted: worn asphalt with a dashed yellow centre line and white edge lines.
+// u runs across the road (0..1 = kerb to kerb), v along it; one tile is one dash and gap.
+export function asphaltPBR(seed = 71) {
+  const big = valueNoise(seed), grit = valueNoise(seed + 1), crack = valueNoise(seed + 2);
+  const tar = lin('#3c3e42'), worn = lin('#5a5b5e'), yel = lin('#e2b43a'), wht = lin('#e8e6df');
+  return bake(512, (u, v) => {
+    const b = fbm(big, u, v, 4, 4), g = grit(u * 200, v * 200, 200);
+    let c = lerp3(tar, worn, b * 0.8 + g * 0.2);
+    let h = g * 0.5, r = 0.82 + g * 0.1;
+    const ck = crack(u * 12, v * 12, 12);
+    if (Math.abs(ck - 0.5) < 0.012) { c = tint(c, 0.6); h = 0; }
+    // paint: worn a little where wheels run
+    const wear = 0.75 + fbm(big, u * 3 + 0.3, v * 3, 4, 3) * 0.35;
+    const line = (on, col) => { if (on) { c = lerp3(c, col, Math.min(1, wear) * (0.8 + g * 0.2)); h = 0.65; r = 0.6; } };
+    line(Math.abs(u - 0.5) < 0.009 && v % 1 < 0.55, yel);
+    line(Math.abs(u - 0.05) < 0.008 || Math.abs(u - 0.95) < 0.008, wht);
+    return { c, h, r };
+  }, { bump: 2 });
+}
