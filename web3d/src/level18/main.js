@@ -1,6 +1,7 @@
 // Level 18 in smooth 3D: the dream. The game plays itself, like an arcade "attract mode": Minu
 // drifts off in the bottom bunk with Bob, Yellowy and Rhino, Jinu snores up top, the things of the
-// day float through the moonlight, and Minu answers Dad's last question: yes.
+// day float through the moonlight, and Dad asks one last question. The player types Minu's answer
+// (or lets him say the book's "yes"), and Dad answers back.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
 import { createStage, fullScreen, screenOf, params, $ } from '../stage.js';
@@ -10,6 +11,7 @@ import { makeBus, makeToothbrush, makeTreat, makeVisorProp, makeDog, animateDog 
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
 import { TUNES } from '../sfx.js';
+import { respond, BOOK_YES, MAX_ANSWER } from './answer.js';
 
 export const THOUGHTS = [
   'jinu in the bathroom again and the bus coming',
@@ -24,7 +26,8 @@ export const THOUGHTS = [
   'tomorrow is another day maybe pancakes',
 ];
 export const YES = ['yes', 'yes', 'I', 'said', 'yes', 'I', 'will', 'yes'];
-export const T = { thoughts: 5, dad: 70, yes: 76, fade: 84, end: 89 };
+// ask: the dream waits here for the player's answer; reply: Dad answers back.
+export const T = { thoughts: 5, dad: 70, ask: 72.5, yes: 76, reply: 80, fade: 86, end: 91 };
 
 async function start() {
   const stage = await createStage({
@@ -72,9 +75,34 @@ async function start() {
 
   // -- the timeline ------------------------------------------------------------------------------
   let t = 0, mode = 'title';
+  let answer = null;                   // what respond() made of the player's answer, once given
+  const box = $('answer'), field = $('answerfield');
+  field.maxLength = MAX_ANSWER;
+  function askDad() {
+    if (box.hidden === false) return;
+    box.hidden = false;
+    field.value = '';
+    // On a computer the cursor is ready in the box; on a phone a tap opens the keyboard.
+    setTimeout(() => field.focus({ preventScroll: true }), 300);
+  }
+  function giveAnswer(text) {
+    if (answer) return;
+    answer = respond(text);
+    box.hidden = true;
+    field.blur();
+    audio.unlock();
+    audio.play('chime');
+    t = T.yes;
+  }
+  $('answerform').addEventListener('submit', (e) => { e.preventDefault(); giveAnswer(field.value); });
+  $('justyes').onclick = () => giveAnswer(BOOK_YES);
+  // typing in the box must never set off the game's own keys
+  field.addEventListener('keydown', (e) => e.stopPropagation());
   const thoughtEl = $('thought'), yesEl = $('bigyes'), veil = $('veil');
   function reset() {
     t = 0;
+    answer = null;
+    box.hidden = true;
     veil.style.transition = 'none'; veil.style.opacity = '0';
     yesEl.style.opacity = '0';
     thoughtEl.style.opacity = '0';
@@ -91,17 +119,26 @@ async function start() {
         line = THOUGHTS[i];
       }
     }
-    if (t >= T.dad && t < T.yes + 1) { line = 'Dad: Are you going to be a good boy?'; a = Math.min(1, t - T.dad); dadLine = true; }
-    if (t >= T.yes) {
-      const n = Math.min(YES.length, 1 + Math.floor((t - T.yes) / 0.9));
-      line = YES.slice(0, n).join(' ');
+    if (t >= T.dad && t < T.yes) { line = 'Dad: Are you going to be a good boy?'; a = Math.min(1, t - T.dad); dadLine = true; }
+    if (t >= T.yes && answer) {
+      const words = answer.said === BOOK_YES ? YES : answer.said.split(' ');
+      const step = Math.min(0.9, 3.2 / words.length);
+      const n = Math.min(words.length, 1 + Math.floor((t - T.yes) / step));
+      line = words.slice(0, n).join(' ');
       a = 1; dadLine = false;
-      yesEl.style.opacity = n === YES.length ? '1' : '0';
+      if (yesEl.textContent !== answer.big) {
+        yesEl.textContent = answer.big;
+        const L = answer.big.length;      // a longer answer glows a little smaller, so it fits
+        yesEl.style.fontSize = L <= 4 ? '' : `min(${Math.max(8, 26 - L * 1.1).toFixed(1)}vw, ${Math.max(44, 150 - L * 7)}px)`;
+        yesEl.style.whiteSpace = 'nowrap';
+      }
+      yesEl.style.opacity = n === words.length && t < T.reply ? '1' : '0';
+      if (t >= T.reply) { line = answer.dad; dadLine = true; a = Math.min(1, (t - T.reply) * 1.5); }
     }
     if (thoughtEl.textContent !== line) thoughtEl.textContent = line;
     thoughtEl.style.opacity = String(a);
     thoughtEl.classList.toggle('dad', dadLine);
-    $('demo').style.visibility = Math.floor(t) % 2 === 0 && t < T.fade ? 'visible' : 'hidden';
+    $('demo').style.visibility = Math.floor(t) % 2 === 0 && t < T.dad ? 'visible' : 'hidden';
     if (t >= T.fade) veil.style.opacity = '1';
   }
 
@@ -209,7 +246,8 @@ async function start() {
   let faded = false;
   stage.run((dt) => {
     if (mode === 'play') {
-      t += dt;
+      // the dream holds still while Dad waits for an answer
+      if (t >= T.ask && !answer) { t = T.ask; askDad(); } else t += dt;
       text();
       if (t >= T.fade - 1 && !faded) { faded = true; audio.fadeMusic(4); }
       if (t >= T.end) { mode = 'end'; audio.music(false); show('end'); faded = false; }
