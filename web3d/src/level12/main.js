@@ -390,7 +390,7 @@ async function start() {
       poseSy(dt, t);
       poseDog(dt, t);
       poseRhino(dt, t);
-      animateKid(jinu, dt, false, true, t);
+      animateKid(jinu, dt, false, 'cheer', t);
       jinu.position.y = Math.abs(Math.sin(t * 5)) * 0.14;
       for (const [i, seat] of park.seats.entries()) seat.rotation.x = Math.sin(t * 1.1 + i * 2) * 0.12;
       yellowy.rotation.z = Math.sin(t * 2) * 0.06;
