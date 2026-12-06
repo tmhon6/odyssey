@@ -39,6 +39,9 @@ export const ROOMS = [
   { name: 'Unfinished basement', floor: -1, rects: [[0, 8.65, -7.2, 0.7], [0, 3.1, 0.7, 2.9]], open: true },
 ];
 
+// Walls: [x0, z0, x1, z1] along x or along z. The side at z = 7.2 is a dollhouse cut-away: its
+// walls (side: true) are there only while the camera is inside the house, so you never see out
+// through them, and they're left out when a camera films from outside.
 // Walls: [x0, z0, x1, z1] along x or along z. "ext" walls are the outside of the house.
 // open: gaps Minu can walk through; shut: doors that stay closed. Both as [from, to] along the wall.
 export const WALLS = [
@@ -54,7 +57,7 @@ export const WALLS = [
   { floor: 0, a: [8.5, 4.7], b: [11.5, 4.7] },
   { floor: 0, a: [2.8, 4.7], b: [2.8, 7.2] },
   { floor: 0, a: [11.5, 4.7], b: [11.5, 7.2], open: [[5.3, 6.6]] },                         // down to the basement
-  { floor: 0, ext: true, side: true, a: [2.8, 7.2], b: [11.5, 7.2] },                       // the outside wall beside the stairs
+  { floor: 0, ext: true, side: true, a: [0, 7.2], b: [21, 7.2] },                          // the cut-away side (see below)
   // upstairs
   { floor: 1, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
   { floor: 1, ext: true, a: [0, -7.2], b: [0, 7.2] },
@@ -68,11 +71,12 @@ export const WALLS = [
   { floor: 1, a: [0, 2.5], b: [6.0, 2.5], shut: [[0.9, 2.1]] },
   { floor: 1, a: [6.0, 2.5], b: [6.0, 7.2], shut: [[3.15, 4.65]] },                          // Jinu's door
   { floor: 1, a: [2.75, 2.5], b: [2.75, 7.2] },
-  { floor: 1, ext: true, side: true, a: [6.0, 7.2], b: [11.6, 7.2] },                       // the outside wall of the stairwell
+  { floor: 1, ext: true, side: true, a: [0, 7.2], b: [17.2, 7.2] },                         // the cut-away side
   // basement
   { floor: -1, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
   { floor: -1, ext: true, a: [0, -7.2], b: [0, 7.2] },
   { floor: -1, ext: true, a: [17.2, -7.2], b: [17.2, 7.2] },
+  { floor: -1, ext: true, side: true, a: [0, 7.2], b: [17.2, 7.2] },                        // the cut-away side
   { floor: -1, a: [8.65, -7.2], b: [8.65, 4.7], open: [[1.9, 3.4]] },
   { floor: -1, a: [8.65, -2.45], b: [17.2, -2.45], open: [[9.9, 11.5], [14.5, 15.9]] },
   { floor: -1, a: [13.1, -7.2], b: [13.1, -2.45] },

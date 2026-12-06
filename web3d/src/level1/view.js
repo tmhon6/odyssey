@@ -1,6 +1,6 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, FRONT_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath } from './logic.js';
+import { Level1, HOUSE_W, FRONT_Z, BACK_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { decorate } from './decor.js';
@@ -191,7 +191,8 @@ export class Level1View {
   // the camera films from outside, so it never blocks the view.
   showSideWalls(camPos) {
     const p = this.root.worldToLocal((this._sideP ??= new THREE.Vector3()).copy(camPos));
-    const on = p.z < FRONT_Z - 0.05;
+    // inside = within the house's walls and below its roof (the bird's-eye view looks down from above)
+    const on = p.z < FRONT_Z - 0.05 && p.z > BACK_Z && p.x > -0.1 && p.x < HOUSE_W + 0.1 && p.y < 2 * FLOOR_H;
     for (const w of this.sideWalls) w.visible = on;
   }
 
