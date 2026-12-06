@@ -152,8 +152,23 @@ test('Jinu says when an item is not what he asked for', () => {
   const lv = new Level1();
   use(lv, 'socks');
   use(lv, 'door');
-  assert.equal(holding(lv), 'socks');
   assert.match(lv.jinuSay, /didn't ask/);
+  assert.equal(holding(lv), null, 'he takes it anyway');
+  assert.equal(lv.jinuHas.id, 'socks');
+});
+
+test('if Jinu already has the thing when he asks for it, it counts', () => {
+  const lv = new Level1();
+  const later = DEMANDS[2][0];
+  lv.minu.holding = later;
+  lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
+  lv.useSpot('door');
+  assert.equal(lv.jinuHas.id, later);
+  lv.jinuHas.t = 999;                                // he holds on to it
+  lv.nextDemand = 2; lv.demandTimer = 0;
+  lv.update(0.01);
+  assert.ok(lv.delivered.includes(2));
+  assert.match(lv.jinuSay, /already HAVE/);
 });
 
 test('the bus leaves when the clock runs out, and you can try again', () => {
@@ -602,7 +617,11 @@ test('Jinu has something to say about every silly thing handed through the door'
     lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
     lv.useSpot('door');
     assert.equal(lv.jinuSay, JINU_GIFTS[id]);
-    assert.equal(holding(lv), id, 'Minu keeps it');
+    assert.equal(holding(lv), null, 'Jinu takes it');
+    assert.equal(lv.jinuHas.id, id);
+    assert.equal(lv.actionWord(), 'Ask for it back');
+    lv.useSpot('door');
+    assert.equal(holding(lv), id, 'and gives it back when asked');
   }
 });
 
@@ -614,8 +633,10 @@ test("Jinu doesn't know what odd things are: he guesses, then gets it", () => {
     for (const line of [...lines, lines[0]]) {
       lv.useSpot('door');
       assert.equal(lv.jinuSay, line);
+      assert.equal(lv.jinuHas.id, id);
+      lv.useSpot('door');                            // ask for it back
     }
-    assert.equal(holding(lv), id, 'Minu keeps it');
+    assert.equal(holding(lv), id);
   }
   // the plain everyday things he knows right away
   for (const id of ['ball', 'banana', 'apple', 'book']) assert.ok(JINU_GIFTS[id] && !JINU_PUZZLED[id]);
@@ -629,17 +650,42 @@ test('anything from the freezer puzzles Jinu, but he still takes what he asked f
   lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
   lv.useSpot('door');
   assert.equal(lv.jinuSay, JINU_FROSTY[0]);
+  lv.useSpot('door');                                // ask for it back
   lv.useSpot('door');
   assert.equal(lv.jinuSay, JINU_FROSTY[1]);
+  lv.useSpot('door');
   lv.t += 60;                                        // it has thawed out
   lv.useSpot('door');
   assert.equal(lv.jinuSay, JINU_GIFTS.ball);
+  lv.useSpot('door');
   const want = lv.active[0], wid = DEMANDS[want][0];
   lv.minu.holding = wid;
   lv.putIn('freezer', wid);
   lv.useSpot('door');
   assert.equal(lv.jinuSay, JINU_FROSTY_THANKS);
   assert.ok(lv.delivered.includes(want));
+});
+
+test('Jinu keeps a thing he did not need for a while, then pushes it back out the door', () => {
+  const lv = new Level1();
+  lv.minu.holding = 'duck';
+  lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
+  lv.useSpot('door');
+  assert.equal(holding(lv), null);
+  const n = lv.floor.length;
+  for (let i = 0; i < 100; i++) lv.update(0.1);
+  assert.equal(lv.jinuHas, null);
+  assert.equal(lv.floor.length, n + 1);
+  const f = lv.floor.at(-1);
+  assert.equal(f.id, 'duck');
+  assert.equal(f.floor, 1);
+  // handing a second thing makes him push the first one out
+  lv.minu.holding = 'ball';
+  lv.useSpot('door');
+  lv.minu.holding = 'apple';
+  lv.useSpot('door');
+  assert.equal(lv.jinuHas.id, 'apple');
+  assert.ok(lv.floor.some((g) => g.id === 'ball'));
 });
 
 test('things can be tucked into the big bed and put on seats', () => {
