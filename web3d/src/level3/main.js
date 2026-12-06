@@ -5,6 +5,8 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
 import { makeMaze, nextStep } from './maze.js';
+import { buildPlayground } from './playground.js';
+import { coarse } from '../stage.js';
 
 const S = 2.2;           // metres per maze tile
 const EYE = 1.25;
@@ -16,22 +18,16 @@ level({
   a: null, b: 'DRIFT', fov: 70,
   setup(k) {
     const { scene, camera, input } = k;
-    k.light({ sky: '#bfe0ff', fog: [10, 34, '#cfe6ff'], sun: 2.8, dir: [8, 14, 4], size: 22 });
     const maze = makeMaze(9, 9, rng(Math.floor(Math.random() * 1000) + 1));   // a new maze each time the page loads
     const N = maze.length;
     const world = (i) => (i - (N - 1) / 2) * S;
     const tileOf = (v) => Math.round(v / S + (N - 1) / 2);
     const wall = (x, z) => x < 0 || z < 0 || x >= N || z >= N || maze[z][x] === 1;
-    k.ground(N * S + 30, N * S + 30, '#8cbf5a');
-    scene.add(box(N * S, 0.04, N * S, '#e5cf9a', [0, 0.01, 0], { rough: 1, shadow: false }));
-    // hedges, with a few walls as playground things instead
+    // the playground: sky, warm low sun, leafy hedges, gravel, grass, trees and the school beyond
     const walls = [];
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (maze[z][x]) walls.push([x, z]);
-    const hedge = new THREE.InstancedMesh(new THREE.BoxGeometry(S, 1.9, S), mat('#4f7f3a', { rough: 0.95 }), walls.length);
-    hedge.castShadow = hedge.receiveShadow = true;
-    const m4 = new THREE.Matrix4();
-    walls.forEach(([x, z], i) => { m4.makeTranslation(world(x), 0.95, world(z)); hedge.setMatrixAt(i, m4); });
-    scene.add(hedge);
+    const pg = buildPlayground({ scene, renderer: k.stage.renderer, maze, S, world, walls, wall });
+    pg.setQuality(k.stage.quality);
     const r = rng(9);
     const open = [];
     for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) if (!maze[z][x]) open.push([x, z]);
@@ -39,9 +35,15 @@ level({
     const slides = [];
     for (const [x, z] of open.filter(([x, z]) => (x + z) % 6 === 0).slice(0, 6)) {
       const g = new THREE.Group();
-      g.add(box(0.5, 0.06, 1.6, '#e85d5d', [0, 0.7, 0], { rough: 0.4 }));
-      g.children[0].rotation.x = 0.5;
-      g.add(cyl(0.04, 0.04, 1.3, '#d0d6e0', [0.25, 0.65, -0.7], { metal: 0.6 }), cyl(0.04, 0.04, 1.3, '#d0d6e0', [-0.25, 0.65, -0.7], { metal: 0.6 }));
+      // the chute: a wide plastic slide with raised sides
+      const chute = new THREE.Group();
+      const col = ['#e85d5d', '#3f8fd9', '#f2b632'][slides.length % 3];
+      chute.add(box(0.62, 0.05, 1.7, col, [0, 0, 0], { rough: 0.3 }));
+      for (const sd of [-1, 1]) chute.add(box(0.05, 0.16, 1.7, col, [sd * 0.31, 0.07, 0], { rough: 0.3 }));
+      chute.position.set(0, 0.7, 0); chute.rotation.x = 0.5;
+      g.add(chute);
+      g.add(cyl(0.04, 0.04, 1.3, '#d0d6e0', [0.25, 0.65, -0.7], { metal: 0.85, rough: 0.25 }), cyl(0.04, 0.04, 1.3, '#d0d6e0', [-0.25, 0.65, -0.7], { metal: 0.85, rough: 0.25 }));
+      for (let i = 0; i < 4; i++) g.add(box(0.5, 0.04, 0.12, '#9aa3ad', [0, 0.25 + i * 0.3, -0.7], { metal: 0.6, rough: 0.35 }));
       g.position.set(world(x) + 0.35, 0, world(z) + 0.35);
       g.rotation.y = r() * 6;
       scene.add(g);
@@ -50,20 +52,27 @@ level({
     // Seal and his twin, white sea lions
     function seal() {
       const g = new THREE.Group();
-      const w = mat('#f4f4f0', { rough: 0.5 });
+      const w = mat('#f4f4f0', { rough: 0.28 });
       g.add(ball(0.32, w, [0, 0.3, 0]), ball(0.22, w, [0, 0.62, 0.15]));
       g.children[0].scale.set(1, 0.9, 1.4);
       g.add(ball(0.04, '#111', [0.08, 0.68, 0.34]), ball(0.04, '#111', [-0.08, 0.68, 0.34]), ball(0.05, '#333', [0, 0.6, 0.37]));
+      for (const s of [-1, 1]) { const f = ball(0.12, w, [s * 0.28, 0.1, 0.1]); f.scale.set(1.2, 0.25, 0.7); f.rotation.y = s * 0.5; g.add(f); }
+      const tail = ball(0.14, w, [0, 0.08, -0.45]); tail.scale.set(1.4, 0.25, 0.6); g.add(tail);
       return g;
     }
     const seals = [0, 1].map((j) => { const s = seal(); const [x, z] = slides[j * 3 % slides.length]; s.position.set(world(x) - 0.6, 0, world(z) - 0.5); scene.add(s); return s; });
 
     // the friends
     const NAMES = ['Aya', 'Theo', 'Nina', 'Omar', 'Lily'];
+    const rich = !coarse && k.stage.qName !== 'low';
     const friends = NAMES.map((name, j) => {
-      const kid = cast.kid(['#e07a5f', '#9a8fd0', '#f2cc8f', '#5fb3c9', '#d97ab3'][j], { hair: ['#1d1410', '#7a4a2a', '#3a2a1a', '#1d1410', '#6b3e26'][j] });
+      // the detailed kids on computers; the light ones on phones and at Low (they're the whole cast here)
+      const look = { hair: ['#1d1410', '#7a4a2a', '#3a2a1a', '#1d1410', '#6b3e26'][j], pants: ['#3a3f55', '#5a4a3a', '#2f4a66', '#4a3a55', '#3a5560'][j], shoes: ['#e0e0e0', '#c94f4f', '#3a3a3a', '#f2cc8f', '#ffffff'][j], skin: ['#eabf9b', '#c98e6a', '#f0c8a8', '#8a5a3e', '#e8b896'][j] };
+      const shirt = ['#e07a5f', '#9a8fd0', '#f2cc8f', '#5fb3c9', '#d97ab3'][j];
+      const kid = rich ? cast.hero(shirt, look) : cast.kid(shirt, look);
       scene.add(kid);
-      const ring = cyl(0.5, 0.5, 0.03, mat('#ffd23f', { emissive: '#ffd23f', glow: 1 }), [0, 0.03, 0], { shadow: false });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.035, 8, 40), mat('#ffd23f', { emissive: '#ffd23f', glow: 1.2 }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04;
       kid.add(ring);
       return { name, kid, ring, tx: 0, tz: 0, x: 0, z: 0, tagged: false };
     });
@@ -76,6 +85,39 @@ level({
     const itNum = textPlane('3', { w: 0.6, h: 0.6, bg: 'transparent', fg: '#ff4a4a', font: 'bold 400px Trebuchet MS, sans-serif' });
     itNum.material.depthTest = false; itNum.renderOrder = 10; itNum.visible = false; scene.add(itNum);
     let itNumShown = 0;
+
+    // the tag: a ring of light rushes out from the friend and a puff of sparkles flies up
+    const pop = { t: 0, x: 0, z: 0 };
+    const shock = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), mat('#fff2a8', { emissive: '#ffd23f', glow: 2.2, opacity: 0.9 }));
+    shock.rotation.x = -Math.PI / 2; shock.visible = false; scene.add(shock);
+    const sparkGeo = new THREE.OctahedronGeometry(0.07);
+    const sparks = Array.from({ length: 16 }, (_, i) => {
+      const m = new THREE.Mesh(sparkGeo, mat(i % 2 ? '#ffe680' : '#ffffff', { emissive: i % 2 ? '#ffd23f' : '#fff6d0', glow: 2.5 }));
+      m.visible = false; m.userData.v = new THREE.Vector3(); scene.add(m); return m;
+    });
+    function tagBurst(f, color) {
+      pop.t = 1; pop.x = f.x; pop.z = f.z;
+      shock.material = mat('#fff2a8', { emissive: color, glow: 2.2, opacity: 0.9 });
+      sparks.forEach((s, i) => {
+        const a = (i / sparks.length) * Math.PI * 2;
+        s.position.set(f.x, 1.0, f.z);
+        s.userData.v.set(Math.cos(a) * (1.2 + Math.random()), 2 + Math.random() * 2, Math.sin(a) * (1.2 + Math.random()));
+      });
+    }
+    function updateBurst(dt, t) {
+      pop.t = Math.max(0, pop.t - dt * 1.3);
+      const on = pop.t > 0;
+      shock.visible = on;
+      if (on) { const r2 = 0.3 + (1 - pop.t) * 2.6; shock.position.set(pop.x, 0.08, pop.z); shock.scale.set(r2, r2, 1 + (1 - pop.t) * 2); }
+      for (const s of sparks) {
+        s.visible = on;
+        if (!on) continue;
+        s.userData.v.y -= dt * 6;
+        s.position.addScaledVector(s.userData.v, dt);
+        s.rotation.y += dt * 8;
+        s.scale.setScalar(Math.max(0.01, pop.t * 1.4));
+      }
+    }
 
     // a mini map, like an arcade maze
     const map = document.createElement('canvas');
@@ -143,6 +185,10 @@ level({
 
     return {
       reset,
+      // for screenshots (?shots): end the counting now, or stand somewhere and look a given way
+      endCount: () => { if (phase === 'count') phaseT = 0.01; },
+      stand: (tx, tz, y) => { me.x = world(tx); me.z = world(tz); yaw = y; },
+      back: (d) => { me.x -= Math.sin(yaw) * d; me.z -= Math.cos(yaw) * d; },
       near: () => { const f = friends.find((x) => !x.tagged); me.x = f.x - Math.sin(yaw) * 0.5; me.z = f.z - Math.cos(yaw) * 0.5; },
       update(dt, t, mode) {
         const run = mode === 'play';
@@ -184,13 +230,13 @@ level({
             if (!frozen) moveFriend(f, isChaser ? 3.15 : mode2 === 'flee' ? 3.0 : 1.6, dt, mode2);
             const near = Math.hypot(f.x - me.x, f.z - me.z) < 0.85;
             if (phase === 'hunt' && near && !f.tagged) {
-              f.tagged = true; f.ring.visible = false; tags++;
+              f.tagged = true; f.ring.visible = false; tags++; tagBurst(f, '#ffd23f');
               k.play('tag'); k.score(`Tagged ${tags} / ${friends.length}`);
               if (tags >= friends.length) { k.remember({ level3: { seals: sealsFound.size } }); k.win(`Minu tagged everyone${sealsFound.size ? ` and found ${sealsFound.size === 2 ? 'Seal and his twin' : 'Seal'}` : ''}. The bell rings: recess is over!`, 'Tag, you got them all!'); }
               else { chaser = f; phase = 'run'; phaseT = 10; k.big(`${f.name} is it!<small>No tag-backs! Run!</small>`); k.goal(`Run from ${f.name}! 10`); }
             }
             if (phase === 'run' && isChaser && near && phaseT < 10 - FREEZE) {
-              k.say(`${f.name} got you! Count again, then it's your turn.`, 2.4); k.play('hit');
+              k.say(`${f.name} got you! Count again, then it's your turn.`, 2.4); k.play('hit'); tagBurst(f, '#ff5a5a');
               chaser = null;
               count(2.5, '<div style="font:bold 28px Trebuchet MS">You\'re it again!</div>');
               break;
@@ -206,6 +252,10 @@ level({
           });
         }
         for (const f of friends) animateKid(f.kid, dt, run, null, t, { speed: f === chaser ? 4 : 2.6 });
+        pg.follow(me.x, me.z);
+        pg.setQuality(k.stage.quality);
+        pg.animate(t);
+        updateBurst(dt, t);
         friends.forEach((f) => { f.ring.material = f === chaser ? mat('#ff5a5a', { emissive: '#ff5a5a', glow: 1.4 }) : mat('#ffd23f', { emissive: '#ffd23f', glow: 1 }); });
         seals.forEach((s, j) => { s.rotation.y = Math.sin(t + j) * 0.6; });
         const bob = run && Math.abs(input.y) > 0.1 ? Math.sin(t * 11) * 0.04 : 0;
