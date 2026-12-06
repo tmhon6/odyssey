@@ -208,7 +208,7 @@ export const START_ITEMS = [
   ['socks', 14.6, 0, 5.4, 1, 'on our bedroom floor'],
   ['cup', 19.1, 0.82, 3.6, 0, 'on the kitchen table'],
   ['lunchbox', 15.4, 0, 5.6, 0, 'on the kitchen floor'],
-  ['yellowy', 4.2, 0.55, -6.3, 0, 'on the living room couch'],
+  ['yellowy', 16.35, 1.86, 3.1, 1, "up on Jinu's bed, the top bunk in our bedroom"],
   ['homework', 4.2, 0.5, -4.2, 0, 'on the living room table'],
   ['sneakers', 0.8, 0, 3.1, 0, 'by the front door, downstairs in the living room'],
 ];
@@ -262,7 +262,7 @@ const HINTS = {
   lunchbox: "Jinu's lunchbox is on the kitchen floor. Pick it up and put it in the bag.",
   homework: 'The homework is on the living room table. Put it in the bag.',
   bob: "Don't forget me! I'm on the bunk bed. Put me in the bag.",
-  yellowy: 'Yellowy is on the living room couch. Put her in the bag.',
+  yellowy: "Yellowy is up on Jinu's bed, the top bunk. Put her in the bag.",
   rhino: 'Rhino is under the laundry pile in our bedroom. Press A by the pile!',
 };
 
@@ -357,7 +357,7 @@ export const ROOM_SWAPS = {
 // Things that get their own place instead of shifting with the rest (they'd block a doorway
 // or end up outside the room): where their middle goes.
 export const SWAP_SPOTS = { armchair: [16.5, -0.6], 'guest dresser': [15.6, 6.85] };
-const ITEM_MOD = { bob: 'bedroom', socks: 'bedroom', yellowy: 'living', homework: 'living' };
+const ITEM_MOD = { bob: 'bedroom', socks: 'bedroom', yellowy: 'bedroom', homework: 'living' };
 const SPOT_MOD = { dresser: 'bedroom', laundry: 'bedroom' };
 const BASE = {
   furn: FURNITURE.map((f) => [...f.r]),
