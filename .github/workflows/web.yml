@@ -82,6 +82,8 @@ jobs:
         with:
           fetch-depth: 0
       - name: Tag the version and publish a release
+        # Needs Settings > Actions > General > Workflow permissions: "Read and write". Until then it only warns.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
