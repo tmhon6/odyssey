@@ -730,3 +730,35 @@ export function carpetPBR(field = '#7a2e2a', border = '#e8d9b8', accent = '#2f3f
     return { c: tint(c, (0.86 + n * 0.16) * (0.92 + p * 0.12)), h: h + p * 0.4, r: 0.95 };
   }, { bump: 1.5 });
 }
+
+// A clipped hedge, seen up close: layers of small leaves with dark gaps between, the outer leaves
+// catching the light. Tiles about every 1.2 m.
+export function hedgePBR(seed = 51) {
+  const big = valueNoise(seed), l1 = valueNoise(seed + 1), l2 = valueNoise(seed + 2);
+  const deep = lin('#14240f'), mid = lin('#355a26'), tip = lin('#6f9443'), dry = lin('#8a8a48');
+  return bake(512, (u, v) => {
+    const b = fbm(big, u, v, 3, 3);
+    const a = l1(u * 26, v * 26, 26), c = l2(u * 46 + 0.5, v * 46 + 0.5, 46);
+    const leaf = Math.max(a, c * 0.92);
+    const h = Math.pow(leaf, 2.2);
+    let col = lerp3(deep, mid, Math.min(1, h * 1.8));
+    if (h > 0.45) col = lerp3(col, tip, (h - 0.45) * 1.6);
+    if (b > 0.68) col = lerp3(col, dry, (b - 0.68) * 1.2);
+    return { c: tint(col, 0.75 + b * 0.4), h, r: 0.7 + (1 - h) * 0.25 };
+  }, { bump: 3.5 });
+}
+
+// A playground path: packed sandy gravel with small pebbles and a few wood chips.
+export function gravelPBR(seed = 61) {
+  const big = valueNoise(seed), peb = valueNoise(seed + 1), fine = valueNoise(seed + 2);
+  const sand = lin('#c9b48a'), dark = lin('#8f7d5e'), stone = lin('#d9d2c4'), chip = lin('#9a6a3e');
+  return bake(512, (u, v) => {
+    const b = fbm(big, u, v, 4, 4);
+    const p = peb(u * 80, v * 80, 80), f = fine(u * 160, v * 160, 160);
+    let col = lerp3(sand, dark, b * 0.7);
+    let h = f * 0.3;
+    if (p > 0.74) { col = lerp3(col, stone, Math.min(0.55, (p - 0.74) * 3)); h = 0.3 + (p - 0.74) * 2.5; }
+    else if (p < 0.12) { col = lerp3(col, chip, (0.12 - p) * 6); h = 0.25; }
+    return { c: tint(col, 0.85 + f * 0.2), h, r: 0.92 - (p > 0.72 ? 0.2 : 0) };
+  }, { bump: 3 });
+}
