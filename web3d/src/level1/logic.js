@@ -566,7 +566,7 @@ export class Level1 {
       this.found += 1;
       this.emit('marble', { i: b.i, n: this.found });
       this.sound('marble');
-      if (this.found === MARBLES.length) this.say(`All ${MARBLES.length} marbles! Amazing!`, 2.5);
+      if (this.found === MARBLES.length) { this.say(`🏆 All ${MARBLES.length} marbles! You unlocked the Golden Marble Kart for the race to school!`, 4); this.sound('win'); this.emit('allmarbles', {}); }
       else if (this.found === 1) this.say('A marble! Find them all!', 2);
     }
   }
