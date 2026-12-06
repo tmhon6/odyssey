@@ -21,6 +21,9 @@ audio.addSounds(({ tone, noise }) => ({
   splash: (t) => { noise(t, 0.35, 0.18); tone(500, t, 0.2, { type: 'sine', slide: -300, vol: 0.15 }); },
   click: (t) => { tone(2400, t, 0.012, { type: 'square', vol: 0.12 }); noise(t, 0.02, 0.1); },
   boom: (t) => { noise(t, 0.9, 0.45); tone(110, t, 0.6, { type: 'sawtooth', slide: -80, vol: 0.35 }); tone(60, t + 0.05, 0.8, { type: 'sine', vol: 0.5 }); },
+  shush: (t) => { noise(t, 0.7, 0.08); noise(t + 0.1, 0.5, 0.05); },
+  page: (t) => { noise(t, 0.12, 0.06); noise(t + 0.1, 0.08, 0.04); },
+  clank: (t) => { tone(190, t, 0.08, { type: 'square', slide: -60, vol: 0.22 }); [1800, 2300, 2050].forEach((f, i) => tone(f, t + 0.03 + i * 0.04, 0.05, { type: 'triangle', vol: 0.07 })); },
   chime: (t) => [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.22, 1.4, { type: 'sine', vol: 0.12 })),
 }));
 
