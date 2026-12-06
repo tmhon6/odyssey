@@ -147,7 +147,7 @@ function buildWall(group, w, floor) {
   // The two faces: BoxGeometry faces are +x, -x, +y, -y, +z, -z.
   const sideMat = (at, dx, dz) => {
     const name = alongX ? roomLook(floor, at, c + dz * 0.3) : roomLook(floor, c + dx * 0.3, at);
-    if (!name) return w.ext ? outsideMat() : paintMat;
+    if (!name) return w.ext && !(w.side && dz < 0) ? outsideMat() : paintMat;   // the stairwell side is painted inside
     return wallTex(name);
   };
   const matsAt = (at) => (alongX
@@ -161,6 +161,7 @@ function buildWall(group, w, floor) {
       const mats = matsAt((e0 + e1) / 2);
       const wm = alongX ? wallBox(e0, e1, y0, y1, c - h, c + h, mats) : wallBox(c - h, c + h, y0, y1, e0, e1, mats);
       wm.userData.wall = true;                     // the camera looks for walls between it and Minu
+      if (w.side) wm.userData.keep = wm.userData.side = true;   // the outside wall by the stairs never turns see-through
       group.add(wm);
       // a painted baseboard along the bottom of the wall
       if (y0 === 0) {

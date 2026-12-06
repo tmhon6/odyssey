@@ -1,6 +1,6 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath } from './logic.js';
+import { Level1, HOUSE_W, FRONT_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { decorate } from './decor.js';
@@ -27,6 +27,7 @@ export class Level1View {
     const { house, spots, parts } = buildHouse();
     this.walls = [];
     house.traverse((o) => { if (o.userData.wall) this.walls.push(o); });
+    this.sideWalls = this.walls.filter((o) => o.userData.side);
     this.ray = new THREE.Raycaster();
     this.faded = new Set();
     // where a tap sent Minu: a ring on the floor
@@ -183,6 +184,15 @@ export class Level1View {
     this.ray.far = far;
     const h = this.ray.intersectObjects(this.walls.filter(shown), false)[0];
     return h ? h.distance : null;
+  }
+
+  // The outside wall beside the stairs: solid whenever the camera is inside the house, so you
+  // never see out to the yard through it, and left out (like the rest of the cut-away side) when
+  // the camera films from outside, so it never blocks the view.
+  showSideWalls(camPos) {
+    const p = this.root.worldToLocal((this._sideP ??= new THREE.Vector3()).copy(camPos));
+    const on = p.z < FRONT_Z - 0.05;
+    for (const w of this.sideWalls) w.visible = on;
   }
 
   fadeWalls(camPos, points, dt) {

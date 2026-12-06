@@ -54,6 +54,7 @@ export const WALLS = [
   { floor: 0, a: [8.5, 4.7], b: [11.5, 4.7] },
   { floor: 0, a: [2.8, 4.7], b: [2.8, 7.2] },
   { floor: 0, a: [11.5, 4.7], b: [11.5, 7.2], open: [[5.3, 6.6]] },                         // down to the basement
+  { floor: 0, ext: true, side: true, a: [2.8, 7.2], b: [11.5, 7.2] },                       // the outside wall beside the stairs
   // upstairs
   { floor: 1, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
   { floor: 1, ext: true, a: [0, -7.2], b: [0, 7.2] },
@@ -67,6 +68,7 @@ export const WALLS = [
   { floor: 1, a: [0, 2.5], b: [6.0, 2.5], shut: [[0.9, 2.1]] },
   { floor: 1, a: [6.0, 2.5], b: [6.0, 7.2], shut: [[3.15, 4.65]] },                          // Jinu's door
   { floor: 1, a: [2.75, 2.5], b: [2.75, 7.2] },
+  { floor: 1, ext: true, side: true, a: [6.0, 7.2], b: [11.6, 7.2] },                       // the outside wall of the stairwell
   // basement
   { floor: -1, ext: true, a: [0, -7.2], b: [17.2, -7.2] },
   { floor: -1, ext: true, a: [0, -7.2], b: [0, 7.2] },
