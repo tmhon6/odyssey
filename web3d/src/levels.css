@@ -148,6 +148,8 @@ body.dream { background: #05060f; }
   text-shadow: 0 0 18px rgba(140, 150, 255, 0.6); transition: opacity 1s; font-family: Georgia, "Times New Roman", serif;
 }
 .dreamtext.dad { color: #ffe2a8; text-shadow: 0 0 18px rgba(255, 200, 120, 0.6); font-style: normal; }
+.dreamtext.mom { color: #ff6b6b; text-shadow: 0 0 18px rgba(255, 80, 80, 0.7); font-style: normal; font-weight: bold; font-family: system-ui, sans-serif; animation: momshake 0.14s infinite; }
+@keyframes momshake { 0% { transform: translateX(-50%) rotate(-1.5deg); } 50% { transform: translateX(calc(-50% + 4px)) rotate(1.5deg); } 100% { transform: translateX(-50%) rotate(-1.5deg); } }
 .bigyes {
   position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); font-family: Georgia, serif;
   font-size: min(22vw, 140px); color: #fff0d0; text-shadow: 0 0 40px rgba(255, 220, 150, 0.8); opacity: 0; transition: opacity 2s;

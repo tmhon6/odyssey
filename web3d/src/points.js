@@ -48,6 +48,20 @@ export function addPoints(n, why = '') {
   show(`+${fmt(n)}${why ? ` ${why}` : ''}`);
 }
 
+/** Lose points (Level 18: Mom hears Minu say no to Dad). The level's score for the day goes down too. */
+export function losePoints(n, why = '') {
+  if (!n) return 0;
+  if (!started) startRun();
+  n = Math.min(n, dayTotal());           // the day's total never goes below zero
+  if (n <= 0) { show('−0'); return 0; }
+  run -= n;
+  const d = load();
+  d.day[level] = run;
+  save(d);
+  show(`−${fmt(n)}${why ? ` ${why}` : ''}`);
+  return n;
+}
+
 export const runPoints = () => run;
 export const dayTotal = () => sum(load().day);
 export const bestTotal = () => load().best || 0;
