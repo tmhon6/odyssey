@@ -511,6 +511,7 @@ export class Level1View {
     }
     if (e.type === 'jump') { this.gait.land = -0.25; this.dust(m.x, this.minuY(), m.z, 3); }
     if (e.type === 'piano') this.onPiano?.();
+    if (e.type === 'momchat') this.onMomChat?.(e.line);
     if (e.type === 'tv') this.tvOn = e.on;
     if (e.type === 'laundry') {
       for (const p of this.parts.laundryPieces) {

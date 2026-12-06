@@ -581,6 +581,7 @@ export class Level1 {
     this.washerT = 0;                // the washer rumbles while this runs down
     this.momTalks = 0;
     this.momT = 0;                   // Mom turns to Minu and talks while this runs down
+    this.chatting = false;           // true while the box to talk with Mom is open
     this.hint = null; this.hintT = 0;
     this.rhinoRun = null;            // x while Rhino charges
     this.stairs = null;              // { t, up } while Minu takes the stairs
@@ -905,6 +906,8 @@ export class Level1 {
     if (this.washerT > 0) this.washerT -= dt;
     if (this.momT > 0) this.momT -= dt;
     if (this.state === 'win' || this.state === 'honk') { this.stateT += dt; return; }
+    // Talking with Mom: the morning holds still (the bus clock too) and she keeps facing Minu.
+    if (this.chatting) { this.momT = Math.max(this.momT, 0.3); return; }
 
     this.clock -= dt;
     if (this.clock <= 0) {
@@ -1088,6 +1091,7 @@ export class Level1 {
       this.say(`Mom: "${line}"${next}`, 4.5);
       this.sound('blip');
       m.moving = false;
+      this.emit('momchat', { line: `${line}${next}` });   // the page opens a box to talk back
       return true;
     }
     if (kind === 'washer') {

@@ -29,7 +29,7 @@ const pick = (list, s) => list[hash(s) % list.length];
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // Say the player's words back the way Dad would: "i like trains" -> "You like trains?"
 const SWAP = { i: 'you', "i'm": "you're", im: "you're", my: 'your', me: 'you', am: 'are', mine: 'yours', myself: 'yourself', you: 'I', your: 'my', "you're": "I'm", yours: 'mine' };
-function echo(said) {
+export function echo(said) {
   if (!quotable(said)) return '';
   const words = said.replace(/[.!?]+$/, '').split(' ').map((w) => SWAP[w.toLowerCase().replace(/’/g, "'")] ?? w.toLowerCase());
   return cap(words.join(' ')) + '? ';
