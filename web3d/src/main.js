@@ -209,6 +209,7 @@ async function start() {
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     let target = new THREE.Vector3(x, y + (camera.aspect < 1 ? 1.1 : 1.3), z);
     view.minu.getWorldPosition(minuAt);
+    view.showSideWalls(camera.position);   // the outside wall by the stairs, when the camera is inside the house
     if (camMode === 'dollhouse') {
       // Look down a little more on a tall phone screen, so the floor fills it.
       const elev = Math.atan(camera.aspect < 1 ? 0.72 : 0.42) + look.pitch;
