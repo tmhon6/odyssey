@@ -200,8 +200,8 @@ async function start() {
 
   function placeCamera(dt) {
     // Turning and tilting ease in, so the view never jumps.
-    look.yaw += (look.yawGoal - look.yaw) * ease(12, dt);
-    look.pitch += (look.pitchGoal - look.pitch) * ease(12, dt);
+    look.yaw += (look.yawGoal - look.yaw) * ease(18, dt);
+    look.pitch += (look.pitchGoal - look.pitch) * ease(18, dt);
     zoom.v += (zoom.goal - zoom.v) * ease(10, dt);
     const { x, y, z } = view.cameraFocus(dt, viewW * zoom.v);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
@@ -223,7 +223,7 @@ async function start() {
       // Only while heading mostly away from the camera: pushing sideways should walk Minu across
       // the screen, not send the camera (and so the controls) round in a circle.
       const ahead = input.z < -0.2 && Math.abs(input.x) < -input.z * 0.8;
-      if (lv.minu.moving && !looking && !lv.stairs && (ahead || lv.route)) {
+      if (lv.minu.moving && !looking && !turnHeld && !lv.stairs && (ahead || lv.route)) {
         let d = behindMinu() - look.yawGoal;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         if (Math.abs(d) < 1.9) look.yawGoal += d * Math.min(1, dt * 1.1);
@@ -528,7 +528,7 @@ async function start() {
     if (!looking || e.pointerId !== looking.id || pinch) return;
     const dx = e.clientX - looking.x, dy = e.clientY - looking.y;
     if (Math.hypot(dx, dy) > 6) looking.moved = true;
-    const k = 2.2 / Math.max(320, Math.min(W, H) * 1.6);
+    const k = 4.2 / Math.max(320, Math.min(W, H) * 1.6);
     const yawMax = yawLimit();
     look.yawGoal = THREE.MathUtils.clamp(looking.yaw - dx * k, -yawMax, yawMax);
     look.pitchGoal = THREE.MathUtils.clamp(looking.pitch + dy * k * 0.7, PITCH_MIN, PITCH_MAX);
@@ -719,6 +719,7 @@ async function start() {
   window.addEventListener('blur', () => keys.clear());
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') $('pause').click(); });
 
+  let turnHeld = 0;
   function steer(dt) {
     const k = (a, b) => keys.has(a) || keys.has(b);
     // Keyboard, like the two thumbs on a phone: WASD walks (the left side), the arrow keys turn
@@ -727,8 +728,11 @@ async function start() {
     // Each arrow moves the view the same way as sliding a thumb that way on the right side.
     const tilt = (k('arrowdown', 'arrowdown') ? 1 : 0) - (k('arrowup', 'arrowup') ? 1 : 0);
     const yawMax = yawLimit();
-    if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * 1.6, -yawMax, yawMax);
-    if (tilt) look.pitchGoal = THREE.MathUtils.clamp(look.pitchGoal + tilt * dt * 0.8, PITCH_MIN, PITCH_MAX);
+    // Holding an arrow turns quickly at once and a bit faster still the longer it's held.
+    turnHeld = turn || tilt ? Math.min(turnHeld + dt, 0.6) : 0;
+    const rate = 3.2 + turnHeld * 2.5;
+    if (turn) look.yawGoal = THREE.MathUtils.clamp(look.yawGoal + turn * dt * rate, -yawMax, yawMax);
+    if (tilt) look.pitchGoal = THREE.MathUtils.clamp(look.pitchGoal + tilt * dt * rate * 0.5, PITCH_MIN, PITCH_MAX);
     view.lv.running = !keys.has('shift');
     const x = (k('d', 'd') ? 1 : 0) - (k('a', 'a') ? 1 : 0);
     const z = (k('s', 's') ? 1 : 0) - (k('w', 'w') ? 1 : 0);
