@@ -27,6 +27,7 @@ export const SOUND_CAPTIONS = {
   drop: '⬇️ Dropped',
   bounce: '🏀 Boing',
   click: '🔘 Click',
+  flush: '🚽 FLUSH!',
   clang: '🍳 Clang!',
   whoosh: '💨 Whoosh',
   pack: '🎒 Into the backpack',

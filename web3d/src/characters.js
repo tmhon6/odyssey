@@ -505,6 +505,8 @@ export function animateKid(kid, dt, moving, carrying, t, how = null) {
     // tucked up in the air, one knee higher than the other
     hip = hip * (1 - a) + a * (i ? -0.25 - 0.35 * up : -0.75 - 0.2 * up);
     knee = knee * (1 - a) + a * (i ? 0.6 : 1.25);
+    // sitting down: thighs forward, shins hanging down
+    if (how?.sit) { hip = -1.5; knee = 1.45; }
     ease(u.legs[i].rotation, 'x', hip, 18);
     ease(u.knees[i].rotation, 'x', knee, 18);
     u.feet[i].rotation.x = -(u.legs[i].rotation.x + u.knees[i].rotation.x) * 0.55;
@@ -520,6 +522,7 @@ export function animateKid(kid, dt, moving, carrying, t, how = null) {
   // lean forward when running, and into the turns
   ease(u, 'bank', Math.max(-0.22, Math.min(0.22, -(how?.turn || 0) * speed * 0.02)), 8);
   ease(u.body.rotation, 'x', 0.05 * w + 0.16 * r * w, 6);
+  ease(u.spine.rotation, 'x', how?.nap ? -1.2 : how?.sit ? -0.1 : 0, 6);   // napping: lying back
   u.body.rotation.z = u.bank;
   const breathe = Math.sin(t * 2.1 + u.seed);
   const sq = Math.max(-0.25, Math.min(0.3, u.squash));

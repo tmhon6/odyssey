@@ -30,7 +30,7 @@ export const ROOMS = [
   { name: 'Upstairs hall', floor: 1, rects: [[6.0, 8.0, -0.4, 4.9], [8.0, 11.6, 1.8, 4.9], [9.6, 11.6, -0.4, 1.8], [10.0, 11.6, 4.9, 7.2]], open: true },
   { name: 'Our bedroom', floor: 1, rects: [[11.6, 17.2, 0.8, 7.2]], open: true },
   { name: 'Bathroom', floor: 1, rects: [[2.75, 6.0, 2.5, 7.2]], open: false },
-  { name: 'Big bathroom', floor: 1, rects: [[0, 2.75, 2.5, 7.2]], open: false },
+  { name: 'Big bathroom', floor: 1, rects: [[0, 2.75, 2.5, 7.2]], open: true },
   // the basement (floor -1), down the steps from the kitchen
   { name: 'Laundry room', floor: -1, rects: [[8.65, 17.2, -2.45, 7.2]], open: true },
   { name: 'Pantry', floor: -1, rects: [[13.1, 17.2, -7.2, -2.45]], open: true },
@@ -68,7 +68,7 @@ export const WALLS = [
   { floor: 1, a: [8.2, -0.4], b: [17.2, -0.4], open: [[9.8, 11.2]] },
   { floor: 1, a: [11.6, -0.4], b: [11.6, 7.2], open: [[1.3, 2.5]] },
   { floor: 1, a: [11.6, 0.8], b: [17.2, 0.8] },
-  { floor: 1, a: [0, 2.5], b: [6.0, 2.5], shut: [[0.9, 2.1]] },
+  { floor: 1, a: [0, 2.5], b: [6.0, 2.5], open: [[0.9, 2.1]] },               // into the big bathroom
   { floor: 1, a: [6.0, 2.5], b: [6.0, 7.2], shut: [[3.15, 4.65]] },                          // Jinu's door
   { floor: 1, a: [2.75, 2.5], b: [2.75, 7.2] },
   { floor: 1, ext: true, side: true, a: [0, 7.2], b: [17.2, 7.2] },                         // the cut-away side
@@ -114,6 +114,8 @@ export const FURNITURE = [
   { floor: 1, name: 'dresser', mod: 'bedroom', r: [12.85, 14.35, 0.95, 1.55] },
   { floor: 1, name: 'desk', mod: 'bedroom', r: [12.3, 13.7, 6.17, 6.83] },
   { floor: 1, name: 'big bed', r: [2.0, 6.0, -7.2, -4.4] },
+  { floor: 1, name: 'toilet', r: [0.1, 0.8, 4.05, 4.75] },
+  { floor: 1, name: 'vanity', r: [0.15, 0.75, 2.75, 3.65] },
   { floor: 1, name: 'mom', r: [3.1, 3.7, -2.5, -1.9] },             // Mom, standing by the bed
   { floor: 1, name: 'guest bed', mod: 'guest', r: [13.65, 15.55, -7.2, -4.3] },
   { floor: 1, name: 'guest dresser', mod: 'guest', r: [9.35, 10.65, -7.05, -6.55] },
@@ -192,6 +194,9 @@ export const ITEMS = {
   book: 'Picture book',
   apple: 'Apple',
   blocks: 'Toy blocks',
+  plane: 'Paper plane',
+  car: 'Toy car',
+  toothbrush: "Dad's toothbrush",
 };
 export const PACK = ['lunchbox', 'homework', 'bob', 'yellowy', 'rhino'];
 
@@ -228,6 +233,9 @@ export const MISCHIEF = {
   piano: { 2: 'Is that a song or a cat?', 4: 'Play something I know!', 7: "Minu, I'm trying to brush my teeth!", mad: 'MINUUU! THAT PIANO IS SO LOUD!!! 😡' },
   lights: { 2: 'Hey! Who turned off the lights?!', 5: 'Stop flicking the lights, Minu!', 8: 'Is it a disco down there?!', mad: 'MINUUU! LEAVE THE LIGHTS ALONE!!! 😡' },
   tap: { 1: 'Is that water running?', 4: 'Turn off the tap! Mom says save water!', 7: 'Are you flooding the kitchen?!', mad: 'MINUUU! STOP PLAYING WITH THE WATER!!! 😡' },
+  flush: { 1: 'AAAH! The water went COLD! Did you just FLUSH?!', 3: 'STOP FLUSHING! 🥶', 6: "I'm turning into an ice cube in here!", mad: 'MINUUU! STOP FLUSHING THE TOILET!!! 🥶😡' },
+  shower: { 1: "Who's using all the hot water?!", 4: 'Is the other shower on? My water is getting cold!', mad: 'MINUUU! TURN OFF THAT SHOWER!!! 😡' },
+  nap: { 2: 'Minu, are you SLEEPING?! The bus!', mad: 'MINUUU! WAKE UP AND HELP ME!!! 😡' },
   throw: { 2: 'What was that THUMP?', 4: 'Are you throwing things?!', 7: "Mom! Minu's throwing stuff!", mad: 'MINUUU! STOP THROWING THINGS!!! 😡' },
   bounce: { 3: 'Are you jumping on the bed?!', 7: "You'll break it! Then where will we sleep?", mad: 'MINUUU! NO JUMPING ON THE BEDS!!! 😡' },
 };
@@ -240,7 +248,10 @@ export const JUNK = [
   ['apple', 13.5, 0.95, 6.8, 0],
   ['banana', 13.9, 0.95, 1.65, 0],
   ['duck', 14.4, 0, 4.2, -1],
-  ['pillow', 4.0, 0.55, -4.9, 1],
+  ['pillow', 2.6, 0.55, -5.0, 1],
+  ['plane', 10.6, 0, 0.5, 1],
+  ['car', 7.2, 0, 5.8, -1],
+  ['toothbrush', 0.45, 0.84, 3.2, 1],
   ['blocks', 12.6, 0, 4.4, 1],
 ];
 // Put (almost) anything in the toaster, fridge, freezer or washer. What Minu says about it:
@@ -249,6 +260,12 @@ export const PUT_IN = {
   toaster: { any: 'POP! One toasty warm {n}!', banana: 'POP! A hot squishy banana. Yuck... or yum?', apple: 'POP! A baked apple. Smells like pie!', duck: 'POP! A toasty duck. Quack... ouch!', ball: 'BOING! The ball shoots out of the toaster!', pillow: 'POP! The warmest pillow ever. Nap time?', book: 'POP! A toasty story. The pages are all crispy!', socks: 'POP! Warm dino socks. So cozy!', blocks: 'POP! Hot blocks! Ow ow ow!' },
   fridge: { any: 'Brrr! You put the {n} in the fridge... and take it out again. Nice and cold!', duck: 'The duck says: QUACK! (That means "too cold!")', book: 'A cold story! Brrr.', pillow: 'A cool pillow. Ahhh, nice.' },
   freezer: { any: 'You freeze the {n}. It comes out frosty! Brrr!', banana: 'A frozen banana! Banana popsicle!', duck: 'A frozen duck! Quack-sicle!', socks: 'Frozen socks! Jinu will LOVE these. (He will not.)' },
+  toilet: { any: 'SPLOOSH! The {n} goes for a swim in the toilet. You fish it out. EWWW! 🤢', duck: 'The duck LOVES it in there. Quack! (So gross.)', book: 'NOOO! A soggy toilet book! Eww eww eww!', toothbrush: "Dad's toothbrush in the toilet?! Never tell him. NEVER. 🤫", ball: 'Blub blub. A toilet ball. Nobody wants to catch that now!' },
+  shower: { any: 'You give the {n} a nice shower. Squeaky clean!', duck: 'The duck sings in the shower! Quack quack quaaack! 🎶', pillow: 'A soaking wet pillow. SQUISH.', plane: 'Oh no, the paper plane is all soggy now.' },
+  bigBed: { any: "You tuck the {n} into Mom and Dad's bed. Sweet dreams, {n}!" },
+  couch: { any: 'You put the {n} on the couch. Comfy!' },
+  sofa: { any: 'The {n} sits on the sofa and watches TV.' },
+  chair: { any: 'The {n} sits at the table, waiting for breakfast.' },
   sink: { any: 'Splish splash! A wet, shiny {n}.', duck: 'The duck floats in the sink! Quack quack!', book: 'Oh no, a soggy book! Drip drip.', ball: 'The ball bobs in the water. Boing... blub.', pillow: 'A soggy pillow. SQUISH.', socks: 'Wet dino socks. Squelch!', sneakers: 'Washed sneakers! Squeaky clean... and soaking wet.' },
   cupboard: { any: 'You hide the {n} in the cupboard... then take it back out. Great hiding spot!', duck: 'The duck hides with the pots. Quack?', ball: 'The ball rolls around in the cupboard. CLANG CLANG CLANG!' },
   washer: { any: 'Rumble rumble... out comes a squeaky clean {n}!', duck: 'Rumble rumble... the duck went for a swim! Quack quack!', pillow: 'Rumble rumble... the pillow is all fluffy now!', book: 'Rumble rumble... oh no, a soggy book!', socks: 'Rumble rumble... clean dino socks! They smell like flowers.', ball: 'BOINGBOINGBOING! The ball bounces around in the washer!' },
@@ -287,6 +304,29 @@ export const SPOTS = {
   lightBasement: { x: 17.05, z: 3.0, floor: -1, label: 'Light switch' },
   sink: { x: 14.75, z: 6.45, floor: 0, label: 'Kitchen tap' },
   cupboard: { x: 16.15, z: 2.05, floor: 0, label: 'Cupboard' },
+  // the big bathroom (Mom and Dad's), through their room
+  toilet: { x: 0.6, z: 4.4, floor: 1, label: 'Toilet' },
+  shower: { x: 1.4, z: 6.3, floor: 1, label: 'Shower' },
+  // seats and beds
+  couch: { x: 4.2, z: -6.35, floor: 0, label: 'Couch' },
+  sofa: { x: 5.6, z: 3.3, floor: -1, label: 'Sofa' },
+  chair: { x: 19.1, z: 2.6, floor: 0, label: 'Chair' },
+  bigBed: { x: 4.6, z: -5.0, floor: 1, label: "Mom and Dad's bed" },
+};
+// Where Minu sits (or lies) on a seat: height of the seat and which way Minu faces.
+export const SEATS = { couch: { y: 0.45, face: 0 }, sofa: { y: 0.45, face: -Math.PI / 2 }, chair: { y: 0.47, face: 0 }, bigBed: { y: 0.6, face: Math.PI, nap: true } };
+// What Jinu says when Minu hands him something silly through the door.
+export const JINU_GIFTS = {
+  ball: "A ball? I'm in the BATHROOM, Minu!",
+  banana: 'A banana? ...Actually, thanks. I was hungry. *munch*',
+  duck: "A duck! ...I'm brushing my teeth, not having a bath.",
+  pillow: 'A pillow?! I just woke up!',
+  book: "I'll read it on the bus. Now get my STUFF!",
+  apple: 'An apple a day... keeps Minu away? Ha!',
+  blocks: "I'm not five anymore!",
+  plane: 'Whoa, cool plane! ...Still need my stuff though.',
+  car: 'Vroom vroom. Very funny.',
+  toothbrush: "That's DAD'S toothbrush! EWWW! 🤢",
 };
 // Which lamps each light switch works: 'living' (living and dining room), 'kitchen', 'basement'.
 export const SWITCHES = { lightLiving: 'living', lightKitchen: 'kitchen', lightBasement: 'basement' };
@@ -456,7 +496,7 @@ export const ROOM_SWAPS = {
 // or end up outside the room): where their middle goes.
 export const SWAP_SPOTS = { armchair: [16.5, -0.6], 'guest dresser': [15.6, 6.85] };
 const ITEM_MOD = { bob: 'bedroom', socks: 'bedroom', yellowy: 'bedroom', homework: 'living' };
-const SPOT_MOD = { dresser: 'bedroom', laundry: 'bedroom' };
+const SPOT_MOD = { dresser: 'bedroom', laundry: 'bedroom', couch: 'living' };
 const BASE = {
   furn: FURNITURE.map((f) => [...f.r]),
   items: START_ITEMS.map((it) => [...it]),
@@ -620,6 +660,8 @@ export class Level1 {
     this.tapOn = false;
     this.cupboardT = 0;              // the cupboard door stays open while this runs down
     this.finds = 0;
+    this.showerOn = false;
+    this.napT = 0;                   // dozing on the big bed: the bus clock keeps going!
     this.thrown = 0;
     this.packed = [];
     this.delivered = [];
@@ -794,6 +836,7 @@ export class Level1 {
   // bounce Minu back up, a little higher each time.
   jump() {
     const m = this.minu;
+    if (m.sit) { this.standUp(); return true; }
     if (this.busy() || m.air) return false;
     m.vy = JUMP_V;
     m.air = true;
@@ -1046,6 +1089,16 @@ export class Level1 {
     }
     if (this.hintT > 0) this.hintT -= dt;
 
+    // Sitting (or napping): Minu stays put until the stick, A or JUMP gets them up.
+    if (this.minu.sit) {
+      if (this.napT > 0 && (this.napT -= dt) <= 0) {
+        this.clock = Math.max(1, this.clock - 10);
+        this.say('AAH! You fell asleep! The bus is 10 seconds closer! 🚌', 3);
+        this.sound('wrong');
+        this.standUp();
+      } else if (Math.hypot(this.steer.x, this.steer.z) > 0.3) this.standUp();
+      return;
+    }
     this.followRoute(dt);
     this.moveMinu(dt);
     this.fall(dt);
@@ -1061,8 +1114,17 @@ export class Level1 {
 
   // -- using things ---------------------------------------------------------
   // The A button: use whatever is closest, or put down what Minu holds.
+  standUp() {
+    const m = this.minu;
+    if (!m.sit) return;
+    m.x = m.sit.from.x; m.z = m.sit.from.z; m.y = 0;
+    m.sit = null;
+    this.napT = 0;
+  }
+
   actNearest() {
     if (this.busy()) return;
+    if (this.minu.sit && !this.minu.holding) { this.standUp(); return; }
     const best = this.nearest();
     if (best) this.use(best);
     else if (this.minu.holding) this.drop();
@@ -1098,8 +1160,9 @@ export class Level1 {
 
   // A short word for the A button: what pressing it will do.
   actionWord() {
-    const t = this.nearest();
     const h = this.minu.holding;
+    if (this.minu.sit && !h) return 'Get up';
+    const t = this.nearest();
     if (!t) return h ? 'Put down' : null;
     if (t.kind === 'item') {
       const f = this.item(t.uid);
@@ -1116,6 +1179,9 @@ export class Level1 {
     if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : s === 'washer' && this.washerT > 0 ? 'Rumbling!' : MISCHIEF[s].word;
     if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h === 'sneakers' ? 'Toast sneakers?!' : h ? 'Toast it?!' : 'Pop it';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
+    if (SEATS[s]) return h ? (SEATS[s].nap ? 'Tuck it in' : 'Put it there') : SEATS[s].nap ? 'Nap' : 'Sit';
+    if (s === 'toilet') return h ? 'In the toilet?!' : 'Flush';
+    if (s === 'shower') return h ? 'Shower it' : this.showerOn ? 'Shower off' : 'Shower on';
     if (SWITCHES[s]) return this.lights[SWITCHES[s]] ? 'Lights off' : 'Lights on';
     if (s === 'sink') return h ? 'Wash it' : this.tapOn ? 'Tap off' : 'Tap on';
     if (s === 'cupboard') return h ? 'Hide it' : 'Open cupboard';
@@ -1162,7 +1228,8 @@ export class Level1 {
     if (m.holding === 'glass' || m.holding === 'milk') { this.say("Don't throw the milk! It'll splash everywhere."); return false; }
     const sx = Math.sin(m.face), sz = Math.cos(m.face);
     const f = this.addItem(m.holding, m.x + sx * 0.3, m.y + 1.0, m.z + sz * 0.3, m.floor);
-    f.fly = { vx: sx * THROW.speed, vy: THROW.up, vz: sz * THROW.speed, hops: f.id === 'ball' ? 6 : 1 };
+    const fast = f.id === 'plane' ? 1.3 : 1;
+    f.fly = { vx: sx * THROW.speed * fast, vy: f.id === 'plane' ? 0.8 : THROW.up, vz: sz * THROW.speed * fast, hops: f.id === 'ball' ? 6 : 1 };
     if (!walkableAir(f.x, f.z, f.floor)) { f.x = m.x; f.z = m.z; }
     m.holding = null;
     this.thrown++;
@@ -1177,7 +1244,7 @@ export class Level1 {
     for (const f of this.floor) {
       const v = f.fly;
       if (!v) continue;
-      v.vy -= THROW.g * dt;
+      v.vy -= THROW.g * (f.id === 'plane' ? 0.2 : 1) * dt;   // the paper plane glides
       const nx = f.x + v.vx * dt, nz = f.z + v.vz * dt;
       if (walkableAir(nx, f.z, f.floor)) f.x = nx; else v.vx *= -0.45;
       if (walkableAir(f.x, nz, f.floor)) f.z = nz; else v.vz *= -0.45;
@@ -1223,7 +1290,21 @@ export class Level1 {
     if (kind === 'toaster' && (h === 'frozen' || h === 'sneakers')) return false;
     if (kind === 'fridge' && h === 'cup') return false;
     const m = this.minu;
-    const line = (lines[h] || lines.any).replace('{n}', ITEMS[h].toLowerCase());
+    const line = (lines[h] || lines.any).replaceAll('{n}', ITEMS[h].toLowerCase());
+    if (SEATS[kind]) {
+      const sp = SPOTS[kind], st = SEATS[kind];
+      m.holding = null;
+      this.addItem(h, sp.x, st.y, sp.z, sp.floor);
+      this.sound('drop');
+      this.say(line, 3);
+      return true;
+    }
+    if (kind === 'toilet' || kind === 'shower') {
+      if (kind === 'toilet') this.mischief('flush');
+      this.sound(kind === 'toilet' ? 'flush' : 'splash');
+      this.say(line, 3);
+      return true;
+    }
     if (kind === 'sink' || kind === 'cupboard') {
       if (kind === 'sink' && !this.tapOn) { this.tapOn = true; this.emit('tap', { on: true }); }
       if (kind === 'cupboard') this.cupboardT = 1.5;
@@ -1283,6 +1364,38 @@ export class Level1 {
       if (h) { this.say('Put it down first, then play!'); return false; }
       m.moving = false;
       this.emit('piano');
+      return true;
+    }
+    if (SEATS[kind]) {
+      const sp = SPOTS[kind], st = SEATS[kind];
+      m.sit = { kind, from: { x: m.x, z: m.z } };
+      m.x = sp.x; m.z = sp.z; m.y = st.y; m.face = st.face;
+      m.air = false; m.vy = 0; m.moving = false; m.speed = 0;
+      this.vel.x = this.vel.z = 0;
+      this.stopRoute?.();
+      if (st.nap) {
+        this.napT = 3;
+        this.sound('drop');
+        this.say('Zzz... just five more minutes... 😴', 3);
+        this.mischief('nap');
+      } else {
+        this.sound('drop');
+        this.say(['Ahh. Comfy.', 'Sitting down. Just for a second...', 'Best seat in the house!'][this.pranks.sit = ((this.pranks.sit || 0) + 1) % 3], 1.8);
+      }
+      return true;
+    }
+    if (kind === 'toilet') {
+      this.sound('flush');
+      this.say('FLUSH! Whooosh... 🚽', 1.8);
+      this.mischief('flush');
+      return true;
+    }
+    if (kind === 'shower') {
+      this.showerOn = !this.showerOn;
+      this.sound(this.showerOn ? 'splash' : 'click');
+      this.say(this.showerOn ? 'The shower is running! Pssssh...' : 'Shower off.', 1.6);
+      this.emit('shower', { on: this.showerOn });
+      if (this.showerOn) this.mischief('shower');
       return true;
     }
     if (SWITCHES[kind]) {
@@ -1389,6 +1502,7 @@ export class Level1 {
         this.checkWin();
         return true;
       }
+      if (JINU_GIFTS[h]) { this.talk(JINU_GIFTS[h], 3.5); this.sound('wrong'); return true; }
       if (DEMANDS.some((d) => d[0] === h)) this.talk("I didn't ask for that... yet!");
       else if (PACK.includes(h)) this.talk('That goes in my backpack!');
       else this.talk("That's not what I asked for!");
