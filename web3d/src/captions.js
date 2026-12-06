@@ -23,6 +23,8 @@ export const SOUND_CAPTIONS = {
   pick: '✋ Picked up',
   drop: '⬇️ Dropped',
   bounce: '🏀 Boing',
+  click: '🔘 Click',
+  clang: '🍳 Clang!',
   whoosh: '💨 Whoosh',
   pack: '🎒 Into the backpack',
   pour: '🥣 Pouring',

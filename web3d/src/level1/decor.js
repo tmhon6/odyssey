@@ -281,7 +281,7 @@ export function decorate(storeys, basement = null, parts = {}) {
   // shuffled morning), so its light follows it.
   const lamps = [];                 // { floor, on, at: [x, y, z] in `on`'s coordinates, power }
   const anchorOf = { 0: storeys[0], 1: storeys[1], '-1': basement };
-  const lamp = (floor, at, power = 1, on = anchorOf[floor]) => lamps.push({ floor, on, at, power });
+  const lamp = (floor, at, power = 1, on = anchorOf[floor], sw = null) => lamps.push({ floor, on, at, power, sw: sw ?? (floor === -1 ? 'basement' : null) });
 
   for (const q of WINDOWS) curtains(storeys[q.floor], q, roomAt(q.floor, q.x, BACK_Z + 0.5));
   crown(down, 0);
@@ -293,14 +293,14 @@ export function decorate(storeys, basement = null, parts = {}) {
   framed(down, 'sea', 1, { x: 8.37, y: 1.75, z: -5.8, w: 1.1, h: 0.8, nx: -1, nz: 0 });
   framed(down, 'flowers', 4, { x: 8.63, y: 1.7, z: -5.8, w: 0.7, h: 0.9, nx: 1, nz: 0 });
   framed(down, 'hills', 5, { x: 17.07, y: 1.75, z: -5.9, w: 0.8, h: 0.6, nx: -1, nz: 0, frame: 'dark' });
-  lamp(0, tableLamp(rooms.living, 1.95, 0.55, -6.7, { base: '#2f4a5e' }), 1, rooms.living);
+  lamp(0, tableLamp(rooms.living, 1.95, 0.55, -6.7, { base: '#2f4a5e' }), 1, rooms.living, 'living');
   rooms.living.add(box(wood('#4a3326'), 0.5, 0.55, 0.45, [1.95, 0.275, -6.7], { r: 0.02 }));
-  lamp(0, [7.6, 1.55, -6.6], 1.1, rooms.living);                    // the floor lamp by the couch
-  lamp(0, chandelier(rooms.dining, 12.8, 2.25, -3.2), 1.5, rooms.dining);
-  lamp(0, tableLamp(rooms.dining, 13.7, 0.88, -6.8, { base: '#e9e2d0', size: 0.9 }), 0.8, rooms.dining);
+  lamp(0, [7.6, 1.55, -6.6], 1.1, rooms.living, 'living');                   // the floor lamp by the couch
+  lamp(0, chandelier(rooms.dining, 12.8, 2.25, -3.2), 1.5, rooms.dining, 'living');
+  lamp(0, tableLamp(rooms.dining, 13.7, 0.88, -6.8, { base: '#e9e2d0', size: 0.9 }), 0.8, rooms.dining, 'living');
   // the kitchen's ceiling lights (no shades drawn: they would hang in front of the camera)
-  lamp(0, [13.0, 2.4, 1.9], 0.9);
-  lamp(0, [15.2, 2.4, 1.9], 0.9);
+  lamp(0, [13.0, 2.4, 1.9], 0.9, down, 'kitchen');
+  lamp(0, [15.2, 2.4, 1.9], 0.9, down, 'kitchen');
   bookshelf(down, 0.3, -2.2 + 2.6, Math.PI / 2, 1.3, 1.9);
   pottedPlant(down, 7.9, -0.9, 1.3, '#8a7a66');
   pottedPlant(down, 16.6, -6.6, 1.2);
@@ -346,9 +346,10 @@ export function decorate(storeys, basement = null, parts = {}) {
       });
     },
     // `floor` is the storey showing on top (-1 basement, 0 downstairs, 1 upstairs).
-    update(floor, focus) {
+    // `switched`: { living, kitchen, basement }, false where a light switch turned the lamps off.
+    update(floor, focus, switched = {}) {
       if (!lights.length) return;
-      const list = lamps.filter((l) => l.floor === floor && l.on).map((l) => {
+      const list = lamps.filter((l) => l.floor === floor && l.on && (!l.sw || switched[l.sw] !== false)).map((l) => {
         const p = l.on.localToWorld(near.set(...l.at));
         pool.parent?.worldToLocal(p);
         return { l, p: p.clone(), d: (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2 };
