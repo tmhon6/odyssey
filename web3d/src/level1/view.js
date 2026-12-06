@@ -187,7 +187,7 @@ export class Level1View {
 
   fadeWalls(camPos, points, dt) {
     const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-    const live = points.length ? this.walls.filter(shown) : [];
+    const live = points.length ? this.walls.filter((o) => !o.userData.keep && shown(o)) : [];
     const d = new THREE.Vector3();
     for (const p of points) {
       d.copy(camPos).sub(p);
