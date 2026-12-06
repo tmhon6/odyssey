@@ -22,7 +22,7 @@ level({
     scene.add(box(2.6, 0.12, 1.6, '#8a5a3a', [0, 0.85, 0]));
     for (const [x, z] of [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]]) scene.add(cyl(0.06, 0.06, 0.85, '#5a3a22', [x, 0.42, z]));
     const lampLight = new THREE.PointLight('#ffc27a', 14, 7, 1.8);
-    lampLight.position.set(0, 2.4, 0); lampLight.castShadow = true;
+    lampLight.position.set(0, 2.4, 0);
     scene.add(lampLight, cyl(0.25, 0.5, 0.35, mat('#ffcf80', { emissive: '#ffb050', glow: 1.2 }), [0, 2.6, 0], { shadow: false }), cyl(0.01, 0.01, 1.6, '#333', [0, 3.6, 0]));
     // the snack
     const snack = new THREE.Group();

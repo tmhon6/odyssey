@@ -34,7 +34,7 @@ level({
     const room = new THREE.Group(); room.position.set(-200, 0, 0); scene.add(room);
     room.add(box(10, 0.2, 10, '#e8d8c0', [0, -0.1, 0]), box(10, 4, 0.2, '#f6e6f0', [0, 2, -4]), box(0.2, 4, 10, '#e6f0f6', [-5, 2, 0]));
     room.add(box(2.2, 0.6, 1.2, '#ffffff', [-2.5, 0.5, -3]), box(2.4, 0.2, 1.4, '#9ad1d4', [-2.5, 0.9, -3]));
-    const roomMinu = cast.minu(), roomJinu = cast.jinu(), mum = cast.kid('#d97ab3', { scale: 1.3, hair: '#3a2210' });
+    const roomMinu = cast.minu(), roomJinu = cast.jinu(), mum = cast.hero('#d97ab3', { scale: 1.3, hair: '#3a2210' });
     roomMinu.position.set(0, 0, 0.5); roomJinu.position.set(-1.3, 0, 1); mum.position.set(1.6, 0, -0.6); mum.rotation.y = -0.6;
     room.add(roomMinu, roomJinu, mum);
     const baby = new THREE.Group();
