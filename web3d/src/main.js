@@ -202,6 +202,7 @@ async function start() {
     camera.position.add(drift);
   }
 
+  const spot = new THREE.Vector3();
   function placeCamera(dt) {
     // Turning and tilting ease in, so the view never jumps.
     look.yaw += (look.yawGoal - look.yaw) * ease(18, dt);
@@ -239,13 +240,22 @@ async function start() {
       target = camSmooth.at;
       // A little lower and closer than before, so Minu is big on the screen and the rooms feel
       // like places to be in rather than a model to look down on.
-      const pitch = THREE.MathUtils.clamp(0.38 + look.pitch, -0.05, 1.4);
+      let pitch = THREE.MathUtils.clamp(0.38 + look.pitch, -0.05, 1.4);
       const d = (camera.aspect < 1 ? 5.4 : 4.4) * zoom.v;
+      // Indoors the camera stays under the ceiling: it tilts down less rather than rising
+      // through it (from above the ceiling you would see the room below the floor upstairs).
+      const inHouse = view.root.worldToLocal(spot.copy(target));
+      if (!lv.stairs && inHouse.x > -0.1 && inHouse.x < 21.1 && inHouse.z > -7.2 && inHouse.z < 7.2) {
+        const room = Math.max(0.2, Math.floor((minuAt.y + 0.4) / FLOOR_H) * FLOOR_H + 3.1 - 0.35 - target.y);
+        pitch = Math.min(pitch, Math.asin(Math.min(1, room / d)));
+      }
       dir.set(Math.sin(look.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(look.yaw) * Math.cos(pitch));
       // Never film through a wall: if one is between Minu and where the camera wants to be, the
       // camera slides in to this side of it (quickly), and back out again (gently) when clear.
       const hit = view.wallHit(target, dir, d);
-      const want2 = hit === null ? d : Math.max(1.3, hit - 0.3);
+      // It may come right up to Minu's back: never so far that it pokes out through the wall
+      // behind (that showed the yard from inside the kitchen).
+      const want2 = hit === null ? d : Math.max(0.35, hit - 0.35);
       boom = boom === null ? want2 : want2 < boom ? want2 : boom + (want2 - boom) * ease(2.5, dt);
       camera.position.copy(target).addScaledVector(dir, boom);
       camYaw = look.yaw;

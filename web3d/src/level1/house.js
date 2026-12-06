@@ -104,6 +104,7 @@ function carpetMat(field, border, accent) {
 const porcelain = mat('#f4f3ef', { roughness: 0.15 });
 const trimMat = mat('#f4f0e8', { roughness: 0.4 });
 const paintMat = mat('#efe9df', { roughness: 0.7 });
+const ceilMat = mat('#f3eee5', { roughness: 0.9, emissive: '#6e655a' });
 const capMat = mat('#4a3529', { roughness: 0.55 });          // the cut tops of the walls, like dark wood
 function outsideMat() {
   return cached('brick', () => pbr(surf.brick()));
@@ -281,6 +282,44 @@ function shell(group, floor, floors) {
     for (const q of [[0, MAIN_W, BACK_Z, hole[2]], [0, hole[0], hole[2], FRONT_Z], [hole[1], MAIN_W, hole[2], FRONT_Z]]) {
       group.add(box('#ddd5c6', q[1] - q[0], 0.26, q[3] - q[2], [(q[0] + q[1]) / 2, -0.16, (q[2] + q[3]) / 2], { r: 0.02 }));
     }
+  }
+  // Ceilings on every floor: they face down only, so they close the rooms in when the camera
+  // is inside (no sky or yard over the tops of the walls) but are invisible from above, so the
+  // bird's-eye view still looks straight in. Open over the stairs. The view also hides them
+  // whenever the camera films from outside (see showSideWalls).
+  {
+    const [h0, h1, hz0, hz1] = floor === 0 ? STAIRS.hole : floor === -1 ? CELLAR_STAIRS.base : [0, 0, FRONT_Z, FRONT_Z];
+    const parts = [[0, MAIN_W, BACK_Z, hz0], [0, h0, hz0, hz1], [h1, MAIN_W, hz0, hz1], [h0, h1, hz1, FRONT_Z]];
+    if (floor === 0) parts.push([MAIN_W, HOUSE_W, 0.8, FRONT_Z]);
+    for (const q of parts) {
+      if (q[1] - q[0] < 0.01 || q[3] - q[2] < 0.01) continue;
+      const c = mesh(new THREE.PlaneGeometry(q[1] - q[0], q[3] - q[2]), ceilMat, { rot: [Math.PI / 2, 0, 0], pos: [(q[0] + q[1]) / 2, WALL_H, (q[2] + q[3]) / 2], shadow: false });
+      c.castShadow = c.receiveShadow = false;
+      c.userData.ceiling = true;
+      group.add(c);
+    }
+  }
+  // Looking up the stairwell from downstairs (the upstairs is hidden then): its walls and
+  // ceiling, not the sky. They face inward and show only while Minu is downstairs.
+  if (floor === 0) {
+    const [h0, h1, hz0, hz1] = STAIRS.hole;
+    const shaft = new THREE.Group();
+    shaft.name = 'stairShaft';
+    const top = FLOOR_H + WALL_H, y0 = WALL_H - 0.02;
+    const plane = (w, h, pos, ry) => {
+      const c = mesh(new THREE.PlaneGeometry(w, h), ceilMat, { rot: [0, ry, 0], pos, shadow: false });
+      c.receiveShadow = false;
+      c.userData.ceiling = true;
+      shaft.add(c);
+      return c;
+    };
+    plane(h1 - h0, top - y0, [(h0 + h1) / 2, (top + y0) / 2, hz1], Math.PI);           // the cut-away side
+    plane(h1 - h0, top - y0, [(h0 + h1) / 2, (top + y0) / 2, hz0], 0);                 // the back
+    plane(hz1 - hz0, top - y0, [h0, (top + y0) / 2, (hz0 + hz1) / 2], Math.PI / 2);    // the bottom end
+    plane(hz1 - hz0, top - y0, [h1, (top + y0) / 2, (hz0 + hz1) / 2], -Math.PI / 2);   // the top end
+    const lid = plane(h1 - h0, hz1 - hz0, [(h0 + h1) / 2, top, (hz0 + hz1) / 2], 0);
+    lid.rotation.set(Math.PI / 2, 0, 0);
+    group.add(shaft);
   }
   for (const w of WALLS.filter((q) => q.floor === floor)) buildWall(group, w, floor);
   // Closets: tall cupboards with doors.

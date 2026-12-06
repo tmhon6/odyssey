@@ -388,3 +388,22 @@ test("Mom is in Mom and Dad's room and tells Minu to help his brother", () => {
   assert.match(lv.msg, /Help your brother/);
   assert.ok(lv.msg.length > 40);                 // plus what Jinu needs next
 });
+
+test('sneakers in the toaster come out as burnt sneakers, and Jinu still takes them', () => {
+  const lv = new Level1();
+  use(lv, 'sneakers');
+  lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
+  assert.equal(lv.actionWord(), 'Toast sneakers?!');
+  lv.useSpot('toaster');
+  assert.equal(holding(lv), null);
+  for (let i = 0; i < 40; i++) lv.update(0.1);
+  const burnt = lv.floor.find((f) => f.id === 'burnt');
+  assert.ok(burnt);
+  lv.use({ kind: 'item', uid: burnt.uid });
+  assert.equal(holding(lv), 'burnt');
+  lv.active.push(DEMANDS.findIndex((d) => d[0] === 'sneakers'));
+  lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
+  lv.useSpot('door');
+  assert.equal(holding(lv), null);
+  assert.match(lv.jinuSay, /BLACK/);
+});
