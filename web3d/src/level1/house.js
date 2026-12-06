@@ -474,16 +474,16 @@ export function buildHouse() {
     const cab = mat('#e9e6de', { roughness: 0.55 }), top = wood('#a87a4c');
     down.add(box(cab, 4.8, 0.88, 0.62, [14.0, 0.46, 1.65], { r: 0.02 }));
     down.add(box('#2f2c29', 4.8, 0.1, 0.56, [14.0, 0.05, 1.62], { r: 0.01 }));
-    for (let i = 1; i < 8; i++) down.add(box(cab, 0.56, 0.7, 0.03, [11.95 + i * 0.6, 0.5, 1.97], { r: 0.02 }));
-    for (let i = 1; i < 8; i++) down.add(box('#8c8880', 0.1, 0.015, 0.02, [11.95 + i * 0.6, 0.78, 2.0], { r: 0.005, mat: { metalness: 0.8, roughness: 0.3 }, shadow: false }));
-    // the first cupboard door swings open (see the view)
+    for (let i = 0; i < 7; i++) down.add(box(cab, 0.56, 0.7, 0.03, [11.95 + i * 0.6, 0.5, 1.97], { r: 0.02 }));
+    for (let i = 0; i < 7; i++) down.add(box('#8c8880', 0.1, 0.015, 0.02, [11.95 + i * 0.6, 0.78, 2.0], { r: 0.005, mat: { metalness: 0.8, roughness: 0.3 }, shadow: false }));
+    // the last cupboard door swings open (see the view)
     {
       const hinge = new THREE.Group();
       hinge.name = 'cupboardDoor';
-      hinge.position.set(11.95 - 0.28, 0, 1.97);
+      hinge.position.set(16.15 - 0.28, 0, 1.97);
       hinge.add(box(cab, 0.56, 0.7, 0.03, [0.28, 0.5, 0], { r: 0.02 }));
       hinge.add(box('#8c8880', 0.1, 0.015, 0.02, [0.28, 0.78, 0.03], { r: 0.005, mat: { metalness: 0.8, roughness: 0.3 }, shadow: false }));
-      down.add(box('#5a524a', 0.5, 0.6, 0.02, [11.95, 0.5, 1.4], { r: 0.01, shadow: false }));   // the dark inside
+      down.add(box('#5a524a', 0.5, 0.6, 0.02, [16.15, 0.5, 1.4], { r: 0.01, shadow: false }));   // the dark inside
       spots.cupboard = spotGroup('cupboard', hinge);
       down.add(spots.cupboard);
     }
@@ -744,7 +744,7 @@ export function buildHouse() {
   buildBasement(basement);
   // light switches (see SWITCHES in logic.js)
   down.add(spots.lightLiving = lightSwitch('lightLiving', 8.39, -0.2, -Math.PI / 2));
-  down.add(spots.lightKitchen = lightSwitch('lightKitchen', 16.85, 1.36, 0));
+  down.add(spots.lightKitchen = lightSwitch('lightKitchen', 8.61, 2.5, Math.PI / 2));
   basement.add(spots.lightBasement = lightSwitch('lightBasement', 17.09, 3.0, -Math.PI / 2));
 
   // -- the roof over the kitchen addition (part of the upstairs, so it hides with it) --

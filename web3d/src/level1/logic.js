@@ -237,8 +237,8 @@ export const MISCHIEF = {
 export const JUNK = [
   ['ball', 2.2, 0, -1.4, 0],
   ['book', 6.0, 0, 3.6, 0],
-  ['apple', 14.2, 0.95, 6.8, 0],
-  ['banana', 16.0, 0.95, 1.65, 0],
+  ['apple', 13.5, 0.95, 6.8, 0],
+  ['banana', 13.9, 0.95, 1.65, 0],
   ['duck', 14.4, 0, 4.2, -1],
   ['pillow', 4.0, 0.55, -4.9, 1],
   ['blocks', 12.6, 0, 4.4, 1],
@@ -283,10 +283,10 @@ export const SPOTS = {
   mom: { x: 3.4, z: -2.2, floor: 1, label: 'Mom' },
   // switches, taps and cupboards
   lightLiving: { x: 8.35, z: -0.2, floor: 0, label: 'Light switch' },
-  lightKitchen: { x: 16.85, z: 1.4, floor: 0, label: 'Light switch' },
+  lightKitchen: { x: 8.75, z: 2.5, floor: 0, label: 'Light switch' },
   lightBasement: { x: 17.05, z: 3.0, floor: -1, label: 'Light switch' },
   sink: { x: 14.75, z: 6.45, floor: 0, label: 'Kitchen tap' },
-  cupboard: { x: 11.95, z: 2.05, floor: 0, label: 'Cupboard' },
+  cupboard: { x: 16.15, z: 2.05, floor: 0, label: 'Cupboard' },
 };
 // Which lamps each light switch works: 'living' (living and dining room), 'kitchen', 'basement'.
 export const SWITCHES = { lightLiving: 'living', lightKitchen: 'kitchen', lightBasement: 'basement' };
@@ -1071,15 +1071,26 @@ export class Level1 {
   // What the A button would use right now, or null.
   nearest() {
     const m = this.minu;
-    let best = null, bd = REACH;
+    // The closest thing in reach wins, but things Minu faces count as a little closer, and
+    // things to pick up (like a hot waffle on the counter) beat the furniture around them.
+    let best = null, bd = Infinity;
+    const fx = Math.sin(m.face), fz = Math.cos(m.face);
+    const score = (x, z, bonus) => {
+      const d = dist(m.x, m.z, x, z);
+      if (d >= REACH) return Infinity;
+      const facing = d > 1e-3 ? ((x - m.x) * fx + (z - m.z) * fz) / d : 1;
+      return d - 0.3 * facing - bonus;
+    };
     for (const [name, s] of Object.entries(SPOTS)) {
       if (s.floor !== m.floor || (name === 'laundry' && !this.laundry)) continue;
-      const d = dist(m.x, m.z, s.x, s.z);
+      // empty hands: something lying right on it (a waffle popped out of the toaster) comes first
+      if (!m.holding && this.floor.some((f) => f.floor === s.floor && !f.fly && dist(f.x, f.z, s.x, s.z) < 0.8)) continue;
+      const d = score(s.x, s.z, 0);
       if (d < bd) { best = { kind: 'spot', name }; bd = d; }
     }
     for (const f of this.floor) {
       if (f.floor !== m.floor || f.fly) continue;
-      const d = dist(m.x, m.z, f.x, f.z);
+      const d = score(f.x, f.z, 0.2);
       if (d < bd) { best = { kind: 'item', uid: f.uid }; bd = d; }
     }
     return best;

@@ -525,3 +525,16 @@ test('the kitchen tap runs, things get washed in the sink, and the cupboard has 
   assert.equal(holding(lv), 'duck');
   assert.match(lv.msg, /floats/);
 });
+
+test('a hot waffle in the toaster can be grabbed: things to pick up beat the cupboards around them', () => {
+  const lv = new Level1();
+  lv.addItem('hotwaffle', 12.2, 0.95, 1.65, 0);
+  for (const [x, z] of [[12.2, 2.4], [12.6, 2.5], [11.9, 2.5], [12.8, 2.4]]) {
+    lv.place(x, z, 0);
+    lv.minu.face = Math.PI;   // facing the counter
+    assert.equal(lv.actionWord(), 'Grab hot waffle', `standing at ${x}, ${z}`);
+  }
+  lv.place(16.15, 2.6, 0);
+  lv.minu.face = Math.PI;
+  assert.equal(lv.actionWord(), 'Open cupboard');
+});
