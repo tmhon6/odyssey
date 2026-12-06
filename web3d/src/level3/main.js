@@ -3,7 +3,7 @@
 // chases his friends, like a maze-chase arcade game. Whoever he tags becomes "it" and chases him back
 // for a while. Seal and his twin hide among the slides.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
-import { level, cast, box, ball, cyl, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
+import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
 import { makeMaze, nextStep } from './maze.js';
 
 const S = 2.2;           // metres per maze tile
@@ -12,8 +12,8 @@ const EYE = 1.25;
 level({
   n: 3,
   intro: '<i>"Ineluctable modality of the visible."</i> Recess! Minu counts to ten with his eyes shut, then he is <b>it</b>. Tag all five friends in the playground maze. Whoever you tag becomes it and chases you back, so run!',
-  how: ['Drag on the left (or WASD / arrows): up and down to walk, left and right to turn.', 'Touch a friend to tag them. The map shows friends close by, and blinks everyone\'s spot every few seconds.', 'Find Seal and his twin hiding by the slides for a bonus.'],
-  a: null, fov: 70,
+  how: ['Drag on the left (or WASD / arrows): up and down to walk, left and right to turn.', 'Hold <b>DRIFT</b> (Shift) while running and turning to slide round corners. Let go for a burst of speed!', 'Touch a friend to tag them. The map shows friends close by, and blinks everyone\'s spot every few seconds.', 'Find Seal and his twin hiding by the slides for a bonus.'],
+  a: null, b: 'DRIFT', fov: 70,
   setup(k) {
     const { scene, camera, input } = k;
     k.light({ sky: '#bfe0ff', fog: [10, 34, '#cfe6ff'], sun: 2.8, dir: [8, 14, 4], size: 22 });
@@ -68,6 +68,15 @@ level({
       return { name, kid, ring, tx: 0, tz: 0, x: 0, z: 0, tagged: false };
     });
 
+    // no tag-backs: the kid Minu just tagged stands still and counts to 3 before chasing,
+    // with a red ring and a number over their head so the player can see it
+    const FREEZE = 3;
+    const itRing = cyl(0.7, 0.7, 0.03, mat('#ff4a4a', { emissive: '#ff4a4a', glow: 1.4 }), [0, 0.04, 0], { shadow: false });
+    itRing.visible = false; scene.add(itRing);
+    const itNum = textPlane('3', { w: 0.6, h: 0.6, bg: 'transparent', fg: '#ff4a4a', font: 'bold 400px Trebuchet MS, sans-serif' });
+    itNum.material.depthTest = false; itNum.renderOrder = 10; itNum.visible = false; scene.add(itNum);
+    let itNumShown = 0;
+
     // a mini map, like an arcade maze
     const map = document.createElement('canvas');
     map.width = map.height = N * 8;
@@ -78,7 +87,7 @@ level({
     veil.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;display:grid;place-items:center;color:#fff;font:italic 26px Georgia,serif;text-align:center;padding:20px';
     document.body.insertBefore(veil, document.getElementById('khud'));   // under the title and pause cards
 
-    let me, yaw, phase, phaseT, chaser, tags, sealsFound, counted;
+    let me, yaw, phase, phaseT, chaser, tags, sealsFound, counted, vx, vz, driftT, burst;
     const startTile = open.find(([x, z]) => x === 1 && z === 1) || open[0];
     function place(f, [x, z]) { f.x = world(x); f.z = world(z); f.tx = x; f.tz = z; f.kid.position.set(f.x, 0, f.z); }
     function count(secs, text) {
@@ -89,7 +98,7 @@ level({
     function reset() {
       me = { x: world(startTile[0]), z: world(startTile[1]) };
       yaw = wall(startTile[0] + 1, startTile[1]) ? 0 : Math.PI / 2;
-      tags = 0; sealsFound = new Set(); chaser = null;
+      tags = 0; sealsFound = new Set(); chaser = null; vx = 0; vz = 0; driftT = 0; burst = 0;
       const far = open.filter(([x, z]) => x + z > N);
       friends.forEach((f, j) => { f.tagged = false; f.ring.visible = true; place(f, far[(j * 17 + 5) % far.length]); });
       seals.forEach((s) => { s.visible = true; });
@@ -134,6 +143,7 @@ level({
 
     return {
       reset,
+      near: () => { const f = friends.find((x) => !x.tagged); me.x = f.x - Math.sin(yaw) * 0.5; me.z = f.z - Math.cos(yaw) * 0.5; },
       update(dt, t, mode) {
         const run = mode === 'play';
         veil.style.visibility = run || mode === 'paused' ? '' : 'hidden';
@@ -151,24 +161,35 @@ level({
         }
         if (run && phase !== 'count') {
           // walk and turn
-          yaw -= input.x * dt * 2.4;
-          const sp = -input.y * 3.4 * dt;
-          const nx = me.x + Math.sin(yaw) * sp, nz = me.z + Math.cos(yaw) * sp;
+          // drifting: hold DRIFT while running and turning to turn sharper and slide round a corner;
+          // let go after a good slide for a short burst of speed
+          const fwd = -input.y;
+          const drifting = input.bHeld && fwd > 0.3;
+          yaw -= input.x * dt * (drifting ? 3.6 : 2.4);
+          if (drifting) driftT += dt;
+          else { if (driftT > 0.45) { burst = Math.min(1.2, 0.5 + driftT * 0.5); k.play('whoosh'); k.say('Whoosh! Speed burst', 0.9); } driftT = 0; }
+          burst = Math.max(0, burst - dt);
+          const speed = fwd * 3.4 * (burst > 0 ? 1.5 : 1) * (drifting ? 1.08 : 1);
+          const wx = Math.sin(yaw) * speed, wz = Math.cos(yaw) * speed;
+          const grip = drifting ? 2.2 : 14;                     // low grip = the body keeps sliding the old way
+          vx += (wx - vx) * Math.min(1, dt * grip); vz += (wz - vz) * Math.min(1, dt * grip);
+          const nx = me.x + vx * dt, nz = me.z + vz * dt;
           const R = 0.35, free = (x, z) => !wall(tileOf(x + R), tileOf(z + R)) && !wall(tileOf(x - R), tileOf(z - R)) && !wall(tileOf(x + R), tileOf(z - R)) && !wall(tileOf(x - R), tileOf(z + R));
-          if (free(nx, me.z)) me.x = nx;
-          if (free(me.x, nz)) me.z = nz;
+          if (free(nx, me.z)) me.x = nx; else vx = 0;
+          if (free(me.x, nz)) me.z = nz; else vz = 0;
           for (const f of friends) {
             const isChaser = f === chaser;
             const mode2 = isChaser ? 'chase' : f.tagged ? 'wander' : Math.hypot(f.x - me.x, f.z - me.z) < 9 ? 'flee' : 'wander';
-            moveFriend(f, isChaser ? 3.15 : mode2 === 'flee' ? 3.0 : 1.6, dt, mode2);
+            const frozen = isChaser && phase === 'run' && phaseT > 10 - FREEZE;
+            if (!frozen) moveFriend(f, isChaser ? 3.15 : mode2 === 'flee' ? 3.0 : 1.6, dt, mode2);
             const near = Math.hypot(f.x - me.x, f.z - me.z) < 0.85;
             if (phase === 'hunt' && near && !f.tagged) {
               f.tagged = true; f.ring.visible = false; tags++;
               k.play('tag'); k.score(`Tagged ${tags} / ${friends.length}`);
               if (tags >= friends.length) { k.remember({ level3: { seals: sealsFound.size } }); k.win(`Minu tagged everyone${sealsFound.size ? ` and found ${sealsFound.size === 2 ? 'Seal and his twin' : 'Seal'}` : ''}. The bell rings: recess is over!`, 'Tag, you got them all!'); }
-              else { chaser = f; phase = 'run'; phaseT = 10; k.big(`${f.name} is it!<small>Run!</small>`); k.goal(`Run from ${f.name}! 10`); }
+              else { chaser = f; phase = 'run'; phaseT = 10; k.big(`${f.name} is it!<small>No tag-backs! Run!</small>`); k.goal(`Run from ${f.name}! 10`); }
             }
-            if (phase === 'run' && isChaser && near && phaseT < 9.2) {
+            if (phase === 'run' && isChaser && near && phaseT < 10 - FREEZE) {
               k.say(`${f.name} got you! Count again, then it's your turn.`, 2.4); k.play('hit');
               chaser = null;
               count(2.5, '<div style="font:bold 28px Trebuchet MS">You\'re it again!</div>');
@@ -177,7 +198,7 @@ level({
           }
           if (phase === 'run') {
             phaseT -= dt;
-            k.goal(`Run from ${chaser.name}! ${Math.ceil(phaseT)}`);
+            k.goal(phaseT > 10 - FREEZE ? `${chaser.name} counts to ${FREEZE}… no tag-backs, run!` : `Run from ${chaser.name}! ${Math.ceil(phaseT)}`);
             if (phaseT <= 0) { k.big('Safe!'); k.play('star'); chaser = null; phase = 'hunt'; k.goal('Tag your friends'); }
           }
           seals.forEach((s, j) => {
@@ -190,6 +211,18 @@ level({
         const bob = run && Math.abs(input.y) > 0.1 ? Math.sin(t * 11) * 0.04 : 0;
         camera.position.set(me.x, EYE + bob, me.z);
         camera.lookAt(me.x + Math.sin(yaw), EYE - 0.05, me.z + Math.cos(yaw));
+        // lean into a drift, and the view widens a little during a speed burst
+        if (driftT > 0) camera.rotateZ(clamp(input.x, -1, 1) * 0.07);
+        const fov = 70 + (burst > 0 ? 8 : 0);
+        if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+        // the red "it" ring, and the no-tag-backs count over the new chaser's head
+        const cnt = phase === 'run' && chaser && phaseT > 10 - FREEZE ? Math.ceil(phaseT - (10 - FREEZE)) : 0;
+        itRing.visible = !!(phase === 'run' && chaser);
+        if (itRing.visible) { itRing.position.set(chaser.x, 0.04, chaser.z); itRing.scale.setScalar(1 + Math.sin(t * 8) * 0.12); }
+        itNum.visible = cnt > 0;
+        if (cnt && cnt !== itNumShown) { itNum.userData.setText(String(cnt)); k.play('count'); }
+        itNumShown = cnt;
+        if (cnt) { itNum.position.set(chaser.x, 2.2, chaser.z); itNum.quaternion.copy(camera.quaternion); }
         drawMap();
         void clamp;
       },
