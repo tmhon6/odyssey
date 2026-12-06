@@ -719,6 +719,21 @@ export function buildHouse() {
     up.add(box(porcelain, 2.4, 0.08, 1.6, [1.4, 0.05, 6.3], { r: 0.03 }));
     up.add(box(glass, 0.02, 2.0, 1.6, [2.6, 1.0, 6.3], { r: 0.01, shadow: false }));
     sideWindow(up, 0, 4.6, 1.9, 0.9, 0.8, 1);
+    // the shower head, and the water that pours while the shower is on
+    up.add(rod('#c9ced6', 0.07, 0.04, [0.8, 2.0, 6.3], { mat: { metalness: 0.7, roughness: 0.25 } }));
+    up.add(box('#c9ced6', 0.6, 0.03, 0.03, [0.5, 2.05, 6.3], { r: 0.01, mat: { metalness: 0.7, roughness: 0.25 } }));
+    const rain = new THREE.Group();
+    rain.name = 'showerWater';
+    rain.visible = false;
+    const drop = new THREE.MeshStandardMaterial({ color: '#cfe9ff', transparent: true, opacity: 0.55, roughness: 0.05, emissive: '#6fa8d8', emissiveIntensity: 0.3 });
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4, r = 0.04 + (i % 4) * 0.035;
+      rain.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.9, 4), drop, { pos: [0.8 + Math.cos(a) * r, 0, 6.3 + Math.sin(a) * r], shadow: false }));
+    }
+    up.add(rain);
+    spots.toilet = spotGroup('toilet');
+    spots.shower = spotGroup('shower');
+    up.add(spots.toilet, spots.shower);
 
     const big = new THREE.Group();
     big.position.set(4.0, 0, -5.6);

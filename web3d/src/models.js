@@ -203,6 +203,20 @@ export function makeItem(id) {
     case 'blocks':
       [['#e8453c', -0.09, 0.06, 0, 0.2], ['#3e7cc2', 0.09, 0.06, 0.02, -0.3], ['#ffd23f', 0, 0.18, 0, 0.6]].forEach(([c, x, y, z, r]) => g.add(box(c, 0.12, 0.12, 0.12, [x, y, z], { r: 0.015, rot: [0, r, 0] })));
       break;
+    case 'plane':
+      // a folded paper plane: two wings and a keel
+      for (const s of [-1, 1]) g.add(mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.06, 0.22), new THREE.Vector3(s * 0.16, 0.08, -0.16), new THREE.Vector3(0, 0.06, -0.16)]), mat('#fbf8ee', { side: THREE.DoubleSide }), { shadow: false }));
+      g.add(mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.06, 0.22), new THREE.Vector3(0, 0.06, -0.16), new THREE.Vector3(0, 0.0, -0.12)]), mat('#e9e4d4', { side: THREE.DoubleSide }), { shadow: false }));
+      break;
+    case 'car':
+      g.add(box('#3e7cc2', 0.3, 0.09, 0.16, [0, 0.07, 0], { r: 0.03 }));
+      g.add(box('#9fd0f0', 0.15, 0.07, 0.14, [-0.02, 0.14, 0], { r: 0.03 }));
+      for (const [x, z] of [[-0.1, -0.08], [0.1, -0.08], [-0.1, 0.08], [0.1, 0.08]]) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), mat('#222'), { pos: [x, 0.04, z], rot: [Math.PI / 2, 0, 0] }));
+      break;
+    case 'toothbrush':
+      g.add(box('#4aa3df', 0.03, 0.02, 0.22, [0, 0.012, 0], { r: 0.008 }));
+      g.add(box('#ffffff', 0.025, 0.03, 0.05, [0, 0.035, 0.09], { r: 0.006, shadow: false }));
+      break;
     case 'bob': return makeBob();
     case 'yellowy': return makeYellowy();
     case 'rhino': return makeRhino();

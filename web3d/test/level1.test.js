@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS, SEATS, JINU_GIFTS } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -537,4 +537,67 @@ test('a hot waffle in the toaster can be grabbed: things to pick up beat the cup
   lv.place(16.15, 2.6, 0);
   lv.minu.face = Math.PI;
   assert.equal(lv.actionWord(), 'Open cupboard');
+});
+
+test('Minu sits on the couch, the sofa and a kitchen chair, and gets up again', () => {
+  const lv = new Level1();
+  for (const seat of ['couch', 'sofa', 'chair']) {
+    use(lv, seat);
+    assert.equal(lv.minu.sit?.kind, seat);
+    assert.equal(lv.minu.y, SEATS[seat].y);
+    const at = { x: lv.minu.x, z: lv.minu.z };
+    run(lv, 0.5);
+    assert.equal(lv.minu.x, at.x, 'stays sitting');
+    lv.setSteer(0, 1);
+    run(lv, 0.1);
+    lv.setSteer(0, 0);
+    assert.equal(lv.minu.sit, null);
+    assert.ok(walkable(lv.minu.x, lv.minu.z, lv.minu.floor), 'stands somewhere free');
+  }
+});
+
+test('a nap on Mom and Dad\'s bed costs 10 seconds of the bus clock', () => {
+  const lv = new Level1();
+  use(lv, 'bigBed');
+  const clock = lv.clock;
+  run(lv, 3.5);
+  assert.equal(lv.minu.sit, null);
+  assert.ok(clock - lv.clock > 12, 'ten seconds lost, plus the nap itself');
+});
+
+test('the big bathroom: flushing makes Jinu\'s shower cold, and things can go in the toilet', () => {
+  const lv = new Level1();
+  use(lv, 'toilet');
+  assert.match(lv.jinuSay, /COLD/);
+  use(lv, 'shower');
+  assert.equal(lv.showerOn, true);
+  use(lv, 'toothbrush');
+  assert.equal(holding(lv), 'toothbrush');
+  lv.place(SPOTS.toilet.x + 0.8, SPOTS.toilet.z, 1);
+  assert.equal(lv.actionWord(), 'In the toilet?!');
+  lv.useSpot('toilet');
+  assert.match(lv.msg, /Never tell him/);
+});
+
+test('Jinu has something to say about every silly thing handed through the door', () => {
+  const lv = new Level1();
+  for (const id of Object.keys(JINU_GIFTS)) {
+    lv.minu.holding = id;
+    lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
+    lv.useSpot('door');
+    assert.equal(lv.jinuSay, JINU_GIFTS[id]);
+    assert.equal(holding(lv), id, 'Minu keeps it');
+  }
+});
+
+test('things can be tucked into the big bed and put on seats', () => {
+  const lv = new Level1();
+  use(lv, 'pillow');
+  lv.place(SPOTS.bigBed.x, SPOTS.bigBed.z + 0.6, 1);
+  assert.equal(lv.actionWord(), 'Tuck it in');
+  lv.useSpot('bigBed');
+  assert.equal(holding(lv), null);
+  assert.match(lv.msg, /Sweet dreams, pillow/);
+  // and with empty hands, A picks the pillow back up rather than napping
+  assert.equal(lv.actionWord(), 'Grab pillow');
 });

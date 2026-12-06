@@ -1,6 +1,6 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, FRONT_Z, BACK_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath, SWITCHES } from './logic.js';
+import { Level1, HOUSE_W, FRONT_Z, BACK_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath, SWITCHES, SEATS } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { decorate } from './decor.js';
@@ -316,6 +316,9 @@ export class Level1View {
     const m = lv.minu;
     const y = this.minuY();
     this.minu.position.set(m.x, y + (lv.stairs ? 0 : m.y), m.z);
+    // Sitting: the hips go on the seat, so the whole figure drops by the height of the hips.
+    if (!m.sit && !m.air && !this.hipH) this.hipH = this.minu.userData.legs[0].getWorldPosition(this._hip ??= new THREE.Vector3()).y - this.minu.position.y;
+    if (m.sit) this.minu.position.y = y + SEATS[m.sit.kind].y + 0.08 - (this.hipH || 0.7);
     let d = m.face - this.minu.rotation.y;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     const turn = d * Math.min(1, dt * 12);
@@ -323,6 +326,8 @@ export class Level1View {
     this.gait.speed = lv.stairs ? 3 : m.speed;
     this.gait.air = m.air && !lv.stairs;
     this.gait.vy = m.vy;
+    this.gait.sit = !!m.sit;
+    this.gait.nap = lv.napT > 0;
     this.gait.turn = dt > 0 ? turn / dt : 0;
     animateKid(this.minu, dt, m.moving || !!lv.stairs, !!m.holding, t, this.gait);
     this.gait.land = 0;
@@ -466,6 +471,12 @@ export class Level1View {
     if (this.cupDoor) {
       const want = lv.cupboardT > 0 ? -1.7 : 0;
       this.cupDoor.rotation.y += (want - this.cupDoor.rotation.y) * Math.min(1, dt * 10);
+    }
+
+    this.showerWater ??= this.root.getObjectByName('showerWater');
+    if (this.showerWater) {
+      this.showerWater.visible = lv.showerOn;
+      if (lv.showerOn) this.showerWater.position.y = 1.1 - ((t * 3) % 0.3);
     }
 
     // The washer dances while it rumbles.

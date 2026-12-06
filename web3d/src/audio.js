@@ -68,6 +68,7 @@ const SOUNDS = {
   drop: (t) => tone(300, t, 0.15, { type: 'triangle', slide: -150, vol: 0.35 }),
   bounce: (t) => tone(260, t, 0.12, { type: 'sine', slide: 420, vol: 0.35 }),
   splash: (t) => { noise(t, 0.35, 0.2); tone(500, t, 0.2, { type: 'sine', vol: 0.15, slide: -300 }); },
+  flush: (t) => { noise(t, 0.9, 0.22); tone(300, t, 0.6, { type: 'sine', vol: 0.12, slide: -200 }); },
   click: (t) => { tone(1800, t, 0.02, { type: 'square', vol: 0.15 }); noise(t, 0.02, 0.1); },
   clang: (t) => { [523, 740, 988].forEach((f, i) => tone(f, t + i * 0.05, 0.25, { type: 'square', vol: 0.12, slide: -60 })); noise(t, 0.12, 0.15); },
   whoosh: (t) => noise(t, 0.18, 0.12),
