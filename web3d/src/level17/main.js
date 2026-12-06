@@ -1,12 +1,13 @@
 // Level 17 in smooth 3D: a text adventure played over the picture. The words drive what you see:
 // the toothbrush comes off the counter, the toothpaste goes on, Jinu scrubs, the cup fills. Then in
-// the bedroom, Dad sits on the edge of the bunk and asks about the day.
+// the bedroom, Dad sits on the edge of the bunk and asks about the day. In between, Jinu has a
+// bath: the tub fills with bubbles, he gets a bubble beard, and comes out wrapped in a towel.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
 import { createStage, fullScreen, loadMemory, params, $, coarse } from '../stage.js';
 import { animateKid } from '../characters.js';
 import { buildNight, BATH, BED, sitPose, lieDown } from '../night/rooms.js';
-import { Level17, VERBS, WHATS } from './logic.js';
+import { Level17, VERBS, WHATS, BATH_STEP } from './logic.js';
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
 import { TUNES } from '../sfx.js';
@@ -28,9 +29,55 @@ async function start() {
   const { minu, jinu, dad, bob, yellowy, rhino, brush, paste, cup, blob, stream } = night;
   const handOf = (kid, i) => kid.userData.elbows[i].children.find((c) => c.isGroup);
 
+  // -- the bath: water, a mountain of bubbles, a bubble beard and a towel ------------------------------
+  const TUB = new THREE.Vector3(BATH.x - 1.7 + 0.42, 0, -0.2);       // the middle of the tub
+  const bathWater = new THREE.Group();
+  bathWater.position.copy(TUB);
+  const water = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 1.55),
+    new THREE.MeshPhysicalMaterial({ color: '#a9dcef', roughness: 0.05, transparent: true, opacity: 0.85, clearcoat: 1 }));
+  water.position.y = 0.565;
+  bathWater.add(water);
+  const foam = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, emissive: '#cfe6ff', emissiveIntensity: 0.15 });
+  const bubbleGeo = new THREE.SphereGeometry(1, 14, 10);
+  let bseed = 7;
+  const brnd = () => ((bseed = (bseed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 64; i++) {
+    const b = new THREE.Mesh(bubbleGeo, foam);
+    const r = 0.035 + brnd() * 0.05;
+    b.scale.setScalar(r);
+    b.position.set((brnd() - 0.5) * 0.55, 0.57, (brnd() - 0.5) * 1.45);
+    b.userData.dy = brnd() * 0.05;
+    b.castShadow = false;
+    bathWater.add(b);
+  }
+  bathWater.visible = false;
+  scene.add(bathWater);
+  const beard = new THREE.Group();          // bubbles on Jinu's chin and head
+  for (const [x, y, z, r] of [[0, -0.12, 0.13, 0.06], [0.05, -0.15, 0.11, 0.05], [-0.05, -0.15, 0.11, 0.05], [0, 0.17, 0, 0.09], [0.08, 0.2, -0.02, 0.07], [-0.07, 0.21, 0.02, 0.07], [0, 0.28, -0.01, 0.06]]) {
+    const b = new THREE.Mesh(bubbleGeo, foam);
+    b.scale.setScalar(r); b.position.set(x, y, z); b.castShadow = false;
+    beard.add(b);
+  }
+  beard.visible = false;
+  jinu.userData.head.add(beard);
+  const towel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.56, 20, 1, true),
+    new THREE.MeshStandardMaterial({ color: '#f2c94c', roughness: 0.95, side: THREE.DoubleSide }));
+  towel.position.y = 0.78;
+  towel.visible = false;
+  jinu.add(towel);
+  function bathReset() {
+    bathWater.visible = false; beard.visible = false; towel.visible = false;
+    for (const d of night.ducks) d.position.y = 0.56;
+  }
+  function jinuInTub() {
+    jinu.position.set(TUB.x, 0.5 - 0.71 * jinu.scale.y, TUB.z - 0.45);
+    jinu.rotation.set(0, 0, 0);
+  }
+
   // -- where everyone starts -------------------------------------------------------------------
   const STOOL = night.stool.getWorldPosition(new THREE.Vector3());
   function bathroomPlaces() {
+    bathReset();
     jinu.position.set(STOOL.x, 0.22, STOOL.z);
     jinu.rotation.set(0, 0.95, 0);
     minu.position.set(STOOL.x + 0.78, 0, STOOL.z + 0.3);
@@ -98,6 +145,14 @@ async function start() {
       if (e.step === 3) { act = 'count'; }
       if (e.step === 4) { resetProp(brush); blob.visible = false; act = 'fill'; holdIn(cup, minu, 0, [0, -0.1, 0.05], [0, 0, 0]); }
       if (e.step === 5) { holdIn(cup, jinu, 0, [0, -0.1, 0.05], [0, 0, 0]); stream.visible = false; act = 'rinse'; audio.play('splash'); }
+      if (e.step === BATH_STEP) { resetProp(cup); bathWater.visible = true; act = 'tubfill'; audio.play('splash'); }
+      if (e.step === BATH_STEP + 1) { jinuInTub(); act = 'inbath'; audio.play('splash'); }
+      if (e.step === BATH_STEP + 2) { beard.visible = true; act = 'soap'; }
+      if (e.step === BATH_STEP + 3) { act = 'splash'; audio.play('splash'); }
+      if (e.step === BATH_STEP + 4) {
+        beard.visible = false; towel.visible = true; bathWater.visible = false; act = 'towel';
+        jinu.position.set(TUB.x + 0.75, 0, TUB.z + 0.35); jinu.rotation.set(0, 0.9, 0);
+      }
     }
     if (e.type === 'wrong') audio.play('wrong');
     if (e.type === 'look') { audio.play('blip'); lookAt = e.what; lookT = 3; }
@@ -273,6 +328,19 @@ async function start() {
         ju.arms[0].rotation.x = -1.4 * k; ju.elbows[0].rotation.x = -1.5 * k; ju.arms[0].rotation.z = 0.5 * k;
         ju.head.rotation.x = actT > 1.2 && actT < 2 ? 0.4 : -0.15;
       }
+      // in the tub: sitting in the bubbles, splashing
+      if (['inbath', 'soap', 'splash'].includes(act)) {
+        sitPose(jinu, { arms: act === 'splash' ? 1.2 + Math.sin(t * 14) * 0.5 : 0.6, knees: 0.3 });
+        jinu.position.y = 0.5 - 0.71 * jinu.scale.y + (act === 'splash' ? Math.abs(Math.sin(t * 7)) * 0.02 : 0);
+        ju.head.rotation.set(-0.15, Math.sin(t * 0.9) * 0.3, 0);
+      }
+      if (act === 'towel') { ju.arms[0].rotation.x = -0.2; ju.arms[1].rotation.x = -0.2; ju.arms[0].rotation.z = 0.05; ju.arms[1].rotation.z = -0.05; }
+      if (bathWater.visible) {
+        const k = act === 'tubfill' ? Math.min(1, actT / 1.5) : 1;
+        water.position.y = 0.48 + 0.085 * k;
+        bathWater.children.forEach((b, i) => { if (i) b.position.y = 0.5 + 0.07 * k + b.userData.dy + Math.sin(t * 1.5 + i) * 0.006; });
+        for (const [i, d] of night.ducks.entries()) d.position.y = 0.5 + 0.07 * k + Math.sin(t * 1.3 + i * 2) * 0.01;
+      }
       // a yawn from Jinu now and then
       if (act === 'idle') ju.head.rotation.x = Math.sin(t * 0.7) * 0.1;
       for (const [i, d] of night.ducks.entries()) d.rotation.z = Math.sin(t * 1.3 + i) * 0.05;
@@ -313,6 +381,11 @@ async function start() {
       if (['take', 'squeeze'].includes(act) && actT < 3) { want.set(BATH.x + 0.85, 1.45, 0.75); wantLook.set(BATH.x + 0.1, 1.05, -1.0); }
       if (['brush', 'count', 'rinse'].includes(act) && actT < 4) { want.set(BATH.x + 1.1, 1.45, 1.35); wantLook.set(STOOL.x + 0.3, 1.15, STOOL.z); if (portrait) want.set(BATH.x + 0.5, 1.6, 1.5); }
       if (act === 'fill' && actT < 2.5) { want.set(BATH.x + 0.9, 1.4, 0.6); wantLook.set(BATH.x + 0.15, 0.95, -1.4); }
+      if (['tubfill', 'inbath', 'soap', 'splash'].includes(act)) {
+        want.set(BATH.x - 0.2, 1.55, 1.25); wantLook.set(TUB.x, 0.75, TUB.z - 0.3);
+        if (portrait) want.set(BATH.x - 0.6, 1.8, 1.6);
+      }
+      if (act === 'towel' && actT < 4) { want.set(BATH.x + 0.3, 1.45, 1.5); wantLook.set(TUB.x + 0.75, 0.9, TUB.z + 0.35); }
       if (lookT > 0) {
         lookT -= dt;
         if (lookAt === 'BATHTUB') { want.set(BATH.x + 0.2, 1.5, 1.1); wantLook.set(BATH.x - 1.3, 0.55, -0.2); }

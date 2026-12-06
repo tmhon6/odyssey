@@ -1,9 +1,9 @@
 // Level 17's text adventure (the same story as the 8-bit version).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Level17, STEPS, questions } from '../src/level17/logic.js';
+import { Level17, STEPS, BATH_STEP, questions } from '../src/level17/logic.js';
 
-test('the six steps of brushing lead to the bedroom, then four questions end the night', () => {
+test('brushing, then a bath, lead to the bedroom, then four questions end the night', () => {
   const lv = new Level17();
   for (const [[v, w]] of STEPS) assert.equal(lv.act(v, w), true);
   assert.equal(lv.part, 2);
@@ -20,6 +20,12 @@ test('typing works too, with friendly words', () => {
   lv.typed('count twenty');
   lv.typed('fill water');
   lv.typed('hand it to jinu');
+  assert.equal(lv.part, 1, 'bath time first');
+  lv.typed('run the bath');
+  lv.typed('bathe jinu');
+  lv.typed('wash jinu');
+  lv.typed('count to twenty');
+  lv.typed('dry jinu');
   assert.equal(lv.part, 2);
   lv.typed('2');
   assert.equal(lv.qi, 1);
@@ -41,4 +47,16 @@ test("Dad's questions remember the day", () => {
   assert.ok(proud.includes('I stood up to Sy, and we shook hands.'));
   assert.ok(proud.includes('I gave Cerberus a treat.'));
   assert.equal(questions({ l1_attempts: 2 })[1][1][0][0], 'The bus left us the first time!');
+});
+
+test('Jinu has to have a bath after his teeth, and not before', () => {
+  const lv = new Level17();
+  lv.act('FILL', 'BATHTUB');
+  assert.equal(lv.step, 0);
+  assert.equal(lv.log.at(-1).text, 'Teeth first, then the bath!');
+  for (const [[v, w]] of STEPS.slice(0, BATH_STEP)) lv.act(v, w);
+  assert.equal(lv.part, 1);
+  assert.ok(lv.log.some((l) => l.text === 'BATH TIME'));
+  for (const [[v, w]] of STEPS.slice(BATH_STEP)) assert.equal(lv.act(v, w), true);
+  assert.equal(lv.part, 2);
 });
