@@ -9,6 +9,7 @@ import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, BUS_TIME, ro
 import * as audio from './audio.js';
 import { createSky, createLights, createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
 import { mountSwitch, mountMute } from './switch.js';
+import { upgradeTextures } from './textures.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -402,12 +403,13 @@ async function start() {
     startIntro();
   }
   $('play').onclick = begin;
-  // Get the shaders ready before Play, so the first moments of play don't stutter.
+  // Play is ready as soon as the house has been drawn once (drawing it gets the shaders ready).
+  // The surfaces were baked small to be quick, and sharpen a little at a time once play starts.
   const ready = () => { $('play').disabled = false; $('play').textContent = 'Play'; };
   Promise.race([
     (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}),
-    new Promise((r) => setTimeout(r, 6000)),
-  ]).then(ready);
+    new Promise((r) => setTimeout(r, 1500)),
+  ]).then(() => requestAnimationFrame(() => requestAnimationFrame(ready)));
   // Any key, tap or click lands the opening shot straight away.
   for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, () => { if (intro.t > 0 && intro.t < intro.len - 0.3) endIntro(); }, true);
   $('pause').onclick = () => { if (mode === 'play') { mode = 'paused'; show('paused'); audio.music(false); } };
@@ -764,6 +766,7 @@ async function start() {
   let t = 0;
   let slow = 0, frames = 0, checkT = 0, gpuErrors = 0;
   renderer.setAnimationLoop((now) => {
+    if (mode === 'play' && intro.t === 0) upgradeTextures(4);   // after the opening shot
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     t += dt;

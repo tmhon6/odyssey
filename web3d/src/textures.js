@@ -307,19 +307,41 @@ function fbm(noise, u, v, cells = 4, oct = 4) {
 }
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 
-// How big the baked surfaces are. Phones and tablets bake them at half size: four times less
-// work while the game loads, and a quarter of the memory (iPads give a page little to spare).
-// ?q=high asks for full size anyway.
+// How big the baked surfaces are. Everything is baked at half size first: four times less work
+// while the game loads. On computers (and with ?q=high) each surface is then baked again at full
+// size a little at a time after play starts (upgradeTextures), so the wait is short and the
+// picture still ends up sharp. Phones and tablets stay at half size, which also saves memory
+// (iPads give a page little to spare).
 const QS = new URLSearchParams(globalThis.location?.search || '').get('q');
-let SCALE = QS === 'high' ? 1 : QS === 'low' || QS === 'medium' ? 0.5
-  : globalThis.matchMedia?.('(pointer: coarse)').matches ? 0.5 : 1;
-export function setTextureScale(k) { SCALE = k; }
+let SCALE = 0.5;
+let FULL_LATER = QS === 'high' || (QS !== 'low' && QS !== 'medium' && !globalThis.matchMedia?.('(pointer: coarse)').matches);
+export function setTextureScale(k) { SCALE = k; if (k >= 1) FULL_LATER = false; }
+const later = [];          // surfaces waiting to be baked again at full size
+/** Bake a few waiting surfaces at full size, for up to `ms` milliseconds. Returns how many wait. */
+export function upgradeTextures(ms = 6) {
+  const end = performance.now() + ms;
+  while (later.length && performance.now() < end) {
+    const { full, sample, opts, tex } = later.shift();
+    const big = bakeAt(full, 1, sample, opts);
+    for (const k of ['map', 'normalMap', 'roughnessMap']) {
+      tex[k].dispose();                // a new size needs a new texture on the graphics card
+      tex[k].image = big[k].image;
+      tex[k].needsUpdate = true;
+    }
+  }
+  return later.length;
+}
 
 // Bake one surface. `sample(u, v)` returns { c: [r,g,b] 0..1, h: height 0..1, r: roughness 0..1 }.
 // The pictures go straight to the graphics card as raw pixels, with no canvas in between:
 // canvases count against a small memory limit on iPhones and iPads.
-function bake(full, sample, { repeat = [1, 1], bump = 2, aniso = 8 } = {}) {
-  const size = Math.max(64, Math.round(full * SCALE));
+function bake(full, sample, opts = {}) {
+  const tex = bakeAt(full, SCALE, sample, opts);
+  if (FULL_LATER && SCALE < 1) later.push({ full, sample, opts, tex });
+  return tex;
+}
+function bakeAt(full, scale, sample, { repeat = [1, 1], bump = 2, aniso = 8 } = {}) {
+  const size = Math.max(64, Math.round(full * scale));
   bump *= size / full;                 // the same bumpiness at any size
   const n = size * size;
   const H = new Float32Array(n), col = new Float32Array(n * 3), rough = new Float32Array(n);
