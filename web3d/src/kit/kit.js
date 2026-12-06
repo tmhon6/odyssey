@@ -11,6 +11,7 @@ import * as audio from '../audio.js';
 import { mountMute } from '../switch.js';
 import '../sfx.js';
 import { DAY, levelInfo, nextLevel } from './chain.js';
+import { mountLevelPicker } from '../levelpick.js';
 import './kit.css';
 
 export { THREE, audio, screenOf };
@@ -242,7 +243,6 @@ function buildPage(def, info) {
       <button id="ksound" class="plain">Sound: on</button>
       <button id="kquality" class="plain">Picture</button>
       <button id="krestart" class="plain">Start this level over</button>
-      <p class="small knav">Levels: ${nav}</p>
     </div>`);
   const done = el('div', { id: 'kdone', class: 'screen soft', hidden: '' }, `
     <div class="card">
@@ -253,6 +253,7 @@ function buildPage(def, info) {
       <button id="kagain" class="plain">Play this level again</button>
     </div>`);
   const fail = el('div', { id: 'kfail', class: 'screen', hidden: '' }, '<div class="card"><h2>Oops</h2><p id="kfailmsg"></p></div>');
+  mountLevelPicker({ into: paused.querySelector('.card'), current: def.n });
   document.body.append(hud, title, paused, done, fail);
   return hud;
 }

@@ -10,6 +10,7 @@ import { buildNight, BATH, BED, sitPose, lieDown } from '../night/rooms.js';
 import { Level17, VERBS, WHATS, BATH_STEP } from './logic.js';
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
+import { mountLevelPicker } from '../levelpick.js';
 import { TUNES } from '../sfx.js';
 
 async function start() {
@@ -277,6 +278,7 @@ async function start() {
     $('hud').hidden = id === 'title';
   }
   const goFull = fullScreen($('full'));
+  mountLevelPicker({ into: document.querySelector('#paused .card'), current: 17, before: document.getElementById('gfx') });
   mountSwitch({ level: 17, into: document.querySelector('#hud .term-top'), before: $('full') });
   mountMute({ into: document.querySelector('#hud .term-top'), before: $('full'), audio });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;

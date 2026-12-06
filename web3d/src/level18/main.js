@@ -10,6 +10,7 @@ import { makeItem } from '../models.js';
 import { makeBus, makeToothbrush, makeTreat, makeVisorProp, makeDog, animateDog } from '../cast.js';
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
+import { mountLevelPicker } from '../levelpick.js';
 import { TUNES } from '../sfx.js';
 import { respond, chat, BOOK_YES, MAX_ANSWER, MAX_CHATS } from './answer.js';
 
@@ -233,6 +234,7 @@ async function start() {
     $('hud').hidden = id === 'title';
   }
   const goFull = fullScreen($('full'));
+  mountLevelPicker({ into: document.querySelector('#paused .card'), current: 18, before: document.getElementById('gfx') });
   mountSwitch({ level: 18, into: document.querySelector('#hud .term-top'), before: $('full') });
   mountMute({ into: document.querySelector('#hud .term-top'), before: $('full'), audio });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;
