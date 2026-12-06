@@ -107,6 +107,7 @@ body.text #hud { pointer-events: none; }
 .term .log .me { color: #c8ffd2; }
 .term .log .head { color: #c8ffd2; font-weight: bold; letter-spacing: 0.1em; }
 .term .log .dad { color: #fadc78; }
+.term .log .jinu { color: #9fd8ff; }
 .term .log .hint { color: #fadc78; font-style: italic; }
 .term .log .cursor::after { content: "▌"; animation: blink 1s steps(2) infinite; }
 .term .menu { border-top: 1px solid #1f5a30; padding: 8px 10px 10px; }

@@ -3,7 +3,9 @@
 // typing.
 // Part 2: Dad asks four questions about the day, and Minu answers with moments from the levels
 // he played. The same story as the 8-bit version (game/level17.py).
+// Jinu answers everything Minu types or picks (jinu.js).
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
+import { JinuVoice } from './jinu.js';
 
 export const VERBS = ['LOOK', 'TAKE', 'SQUEEZE', 'GIVE', 'COUNT', 'FILL'];
 export const WHATS = ['BRUSH', 'TOOTHPASTE', 'JINU', 'CUP', '20', 'BATHTUB', 'SOAP', 'TOWEL'];
@@ -109,6 +111,7 @@ export class Level17 {
     this.qi = 0;
     this.done = false;
     this.events = [];          // what just happened, for the picture and the sounds
+    this.jinu = new JinuVoice();
     this.add('BATHROOM', 'head');
     this.add('Dad is home! But first: teeth. Jinu is holding his toothbrush upside down. He giggles.');
   }
@@ -127,7 +130,8 @@ export class Level17 {
       const n = Number(words[0]);
       if (n >= 1 && n <= this.answers().length) { this.answer(n - 1); return; }
       this.add('> ' + raw, 'me');
-      this.add('Dad: Pick an answer, buddy.', 'dad');
+      this.add(this.jinu.reply(cmd, -1), 'jinu');
+      this.add('Dad: Ha! Pick an answer, buddy.', 'dad');
       return;
     }
     let verb = words[0];
@@ -138,15 +142,16 @@ export class Level17 {
     if (['BATHE', 'BATHTUB'].includes(verb) && this.step === BATH_STEP + 1) { verb = 'TAKE'; what = 'JINU'; }
     if (verb === 'DRY') { verb = 'GIVE'; what = 'TOWEL'; }
     if (verb === 'RUN' && what === 'BATHTUB') verb = 'FILL';
-    this.act(verb, what, raw);
+    this.act(verb, what, raw, cmd);
   }
 
-  act(verb, what, typed = null) {
+  act(verb, what, typed = null, words = null) {
     if (this.part !== 1) return;
     this.add('> ' + (typed || `${verb} ${what}`), 'me');
     const [want, said] = STEPS[this.step];
     if (verb === want[0] && what === want[1]) {
       this.add(said);
+      this.add(this.jinu.step(this.step), 'jinu');
       this.emit({ type: 'step', step: this.step });
       this.step += 1;
       this.misses = 0;
@@ -167,16 +172,19 @@ export class Level17 {
     }
     if (verb === 'LOOK') {
       this.add(LOOKS[what] || 'You see nothing special.');
+      this.add(words ? this.jinu.reply(words, this.step) : this.jinu.reply(what, this.step), 'jinu');
       this.emit({ type: 'look', what });
       return false;
     }
     const key = `${verb} ${what}`;
     if (SILLY[key]) this.add(SILLY[key]);
-    else if (!VERBS.includes(verb) || !WHATS.includes(what)) this.add('Jinu: Huh? What does that mean?');
+    else if (!VERBS.includes(verb) || !WHATS.includes(what)) { /* Jinu answers the words themselves, below */ }
     else if (verb === 'SQUEEZE' && what === 'TOOTHPASTE' && this.step < 1) this.add('Toothpaste needs a brush to land on.');
     else if (verb === 'COUNT' && what === '20') this.add('Counting is for brushing and splashing. Not yet!');
     else if (this.step < BATH_STEP && ['BATHTUB', 'SOAP', 'TOWEL'].includes(what)) this.add('Teeth first, then the bath!');
     else this.add(`You can't ${verb.toLowerCase()} the ${what.toLowerCase()}. Jinu laughs.`);
+    // Jinu always has something to say: about the words typed, or a nudge toward the next step
+    this.add(words && (!VERBS.includes(verb) || !WHATS.includes(what)) ? this.jinu.reply(words, this.step) : this.jinu.nudge(this.step), 'jinu');
     this.emit({ type: 'wrong', key });
     this.misses += 1;
     // Bob is quick to help: a hint after two wrong tries
@@ -195,12 +203,14 @@ export class Level17 {
     const [text, , reply] = this.answers()[i];
     this.add('Minu: ' + text, 'me');
     this.add('Dad: ' + reply, 'dad');
+    this.add(this.jinu.sleepy(this.qi), 'jinu');
     this.emit({ type: 'answer', qi: this.qi, i });
     this.qi += 1;
     if (this.qi >= this.q.length) {
       this.add('');
       this.add('Dad: Sounds like a big day.', 'dad');
       this.add('Click. Dad turns off the light.');
+      this.add('Jinu: (from the top bunk) Night night, Minu... zzz...', 'jinu');
       this.done = true;
       this.emit({ type: 'done' });
     } else {
