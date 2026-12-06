@@ -11,14 +11,14 @@ import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo,
 level({
   n: 4,
   intro: 'Jinu is up! Get dressed (careful, clothes go on backwards), eat some toast, then hop in the neighbour\'s car and race to school.',
-  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'Then race to Lantern Hill School! Hold <b>DRIFT</b> (Shift) while turning, let go for a spark boost. Drive through gift boxes 🎁 and tap <b>A</b> (Space) to use what you got. The finish line is the school gate!', 'Crash into a house, a tree or a sign and your kart goes KABOOM! A new one drops in, but it costs you a little time.'],
+  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'Then race to Lantern Hill School! You drive: push up (W / ↑) for gas, pull down (S / ↓) to brake and back up, left and right to steer. Hold <b>DRIFT</b> (Shift) while turning, let go for a spark boost. Drive through gift boxes 🎁 and tap <b>A</b> (Space) to use what you got. The finish line is the school gate!', 'Crash into a house, a tree or a sign and your kart goes KABOOM! A new one drops in, but it costs you a little time.'],
   a: 'A',
   b: 'DRIFT',
   setup(k) {
     const { scene, camera, input } = k;
     k.light({ sky: '#bfdcf5', sun: 2.6, dir: [4, 14, 8], size: 40 });
     k.ground(400, 200, '#86b65a');
-    scene.add(box(260, 0.2, 360, '#86b65a', [125, -0.115, -150], { rough: 0.95, shadow: false }));     // the neighbourhood around the road
+    scene.add(box(340, 0.2, 500, '#86b65a', [175, -0.115, -215], { rough: 0.95, shadow: false }));     // the neighbourhood around the road
     // -- the bedroom, seen from above --
     scene.add(box(12, 0.1, 9, '#c79a6b', [0, 0.05, 0], { rough: 0.6 }));
     const wallM = '#efe1c8';
@@ -45,12 +45,13 @@ level({
     scene.add(jinu);
 
     // -- the road to school: a winding street from the neighbour's driveway to the school gate --
-    const ROAD_W = 7;
+    const ROAD_W = 9;
     const curve = new THREE.CatmullRomCurve3([
-      [100, 0], [100, -40], [112, -70], [135, -82], [150, -110], [140, -140], [118, -158], [110, -190], [124, -222], [146, -236], [150, -265],
+      [100, 0], [100, -40], [112, -70], [135, -82], [150, -110], [140, -140], [118, -158], [110, -190], [124, -222], [146, -236], [152, -265],
+      [170, -298], [200, -310], [225, -290], [240, -255], [265, -240], [290, -260], [296, -300], [276, -335], [250, -352], [236, -386], [252, -420],
     ].map(([x, z]) => new THREE.Vector3(x, 0, z)));
     const ROAD_LEN = curve.getLength();
-    const NS = 600;
+    const NS = 1200;
     const samples = curve.getSpacedPoints(NS);
     const roadAt = (u, off = 0) => { const pt = curve.getPointAt(u), tan = curve.getTangentAt(u); return pt.add(new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(off)); };
     const roadGeo = new THREE.BufferGeometry();
@@ -70,18 +71,18 @@ level({
     road.receiveShadow = true;
     scene.add(road);
     // cones along both sides, one instanced mesh
-    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 10), mat('#ff7b39'), 2 * 70);
+    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 10), mat('#ff7b39'), 2 * 140);
     const m4 = new THREE.Matrix4();
-    for (let i = 0; i < 70; i++) {
-      const u = (i + 0.5) / 70, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
+    for (let i = 0; i < 140; i++) {
+      const u = (i + 0.5) / 140, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
       side.set(-tan.z, 0, tan.x).normalize();
       for (const sgn of [-1, 1]) cones.setMatrixAt(i * 2 + (sgn > 0 ? 1 : 0), m4.makeTranslation(pt.x + side.x * sgn * (ROAD_W / 2 + 0.5), 0.25, pt.z + side.z * sgn * (ROAD_W / 2 + 0.5)));
     }
     scene.add(cones);
     // trees and little houses along the way (solid: crash into one and the kart goes KABOOM)
     const obstacles = [];
-    for (let i = 0; i < 26; i++) {
-      const u = i / 26, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
+    for (let i = 0; i < 54; i++) {
+      const u = i / 54, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
       side.set(-tan.z, 0, tan.x).normalize();
       const sgn = i % 2 ? 1 : -1, d = ROAD_W / 2 + 4 + (i % 3) * 2;
       const x = pt.x + side.x * sgn * d, z = pt.z + side.z * sgn * d;
@@ -108,7 +109,7 @@ level({
     scene.add(st, box(0.12, 2.6, 0.12, '#666', [st.position.x, 1.3, st.position.z]));
     if (k.sun) { k.sun.shadow.camera.left = k.sun.shadow.camera.bottom = -60; k.sun.shadow.camera.right = k.sun.shadow.camera.top = 60; }
     // made-up street signs along the way
-    [['MAPLE AVE', 0.3], ['PUDDLE LN', 0.55], ['ACORN WAY', 0.8]].forEach(([name, u]) => {
+    [['MAPLE AVE', 0.14], ['PUDDLE LN', 0.28], ['ACORN WAY', 0.42], ['BIRCH RD', 0.56], ['KITE HILL', 0.7], ['LANTERN LN', 0.86]].forEach(([name, u]) => {
       const pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
       const sg = textPlane(name, { w: 2.6, h: 0.6, bg: '#2f7d4f', fg: '#ffffff' });
       sg.position.set(pt.x + tan.z * (ROAD_W / 2 + 1), 2.6, pt.z - tan.x * (ROAD_W / 2 + 1)); sg.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI / 2;
@@ -116,11 +117,11 @@ level({
       obstacles.push({ x: sg.position.x, z: sg.position.z, r: 0.25 });
     });
     // gift boxes in rows across the road; drive through one to get a random item
-    const GIFT_ROWS = [0.12, 0.3, 0.48, 0.66, 0.84];
+    const GIFT_ROWS = [0.07, 0.17, 0.27, 0.37, 0.47, 0.57, 0.67, 0.77, 0.87, 0.94];
     const gifts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, emissive: '#552266', emissiveIntensity: 0.25 }), GIFT_ROWS.length * 3);
     const giftList = [];
     const gcols = ['#ff6fae', '#5fd0ff', '#ffd23f'];
-    GIFT_ROWS.forEach((u, r) => [-2.2, 0, 2.2].forEach((off, j) => {
+    GIFT_ROWS.forEach((u, r) => [-2.8, 0, 2.8].forEach((off, j) => {
       giftList.push({ pos: roadAt(u, off), back: 0 });
       gifts.setColorAt(r * 3 + j, new THREE.Color(gcols[j]));
     }));
@@ -131,13 +132,17 @@ level({
     const sparks = [-0.6, 0.6].map((x) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), sparkM); b.position.set(x, 0.2, 0.95); b.visible = false; return b; });
     // a thrown bouncy ball
     const shot = ball(0.4, '#ff5a5a', [0, -10, 0]); shot.visible = false; scene.add(shot);
-    const ITEMS = { juice: '🧃 Juice box', ball: '🔴 Bouncy ball', star: '⭐ Yellowy dash' };
+    const ITEMS = { juice: '🧃 Juice box', ball: '🔴 Bouncy ball', star: '⭐ Yellowy dash', shield: '🫧 Bubble shield', cloud: '😴 Sleepy cloud' };
+    // the bubble around the kart while the shield is on
+    const bubble = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 14), new THREE.MeshStandardMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.3, roughness: 0.1, emissive: '#3aa0d0', emissiveIntensity: 0.3 }));
+    bubble.position.y = 0.6; bubble.visible = false;
     // the prize for finding all of Level 1's marbles: a golden kart, a little faster, with a juice box to start
     let golden = (k.memory.l1_marbles ?? 0) >= 18;
     try { golden ||= localStorage.getItem('odyssey-golden-kart') === '1'; } catch { /* fine */ }
     const kart = makeKart(golden ? '#f2c230' : '#d94f3d', 1);
     if (golden) kart.children[0].material = mat('#f2c230', { rough: 0.15, metal: 0.8 });
     sparks.forEach((b) => kart.add(b));
+    kart.add(bubble);
     const head = kart.children.find((c) => c.geometry?.type === 'SphereGeometry');
     const skin = head.material, soot = mat('#4a4440');
     // KABOOM: a flash, puffs of smoke and the kart's parts flying (all made once, reused)
@@ -152,7 +157,7 @@ level({
     const rivals = ['#3d7fd9', '#ffd23f'].map((c) => { const g = makeKart(c, 1); scene.add(g); return g; });
     scene.add(kart);
 
-    let phase, got, flipping, kv, kyaw, prog, boostT, riv, raceT, drift, driftT, item, shotS, starT, bumpCd, boomT, sootT, booms;
+    let phase, got, flipping, kv, kyaw, prog, boostT, riv, raceT, drift, driftT, item, shotS, starT, bumpCd, boomT, sootT, booms, shield, cloudT;
     // where along the road a point is (0 at the start, NS at the school gate), searching near the last answer
     const nearest = (p, from) => {
       let best = from, bd = 1e9;
@@ -172,6 +177,10 @@ level({
       k.score('0 / 4');
     }
     function boom() {
+      if (shield) {
+        shield = false; bubble.visible = false; kv = -4; bumpCd = 1; k.play('boing'); k.big('POP! 🫧<small>The bubble saved your kart</small>', 1.2);
+        return;
+      }
       boomT = 2; booms++; kv = 0; drift = 0; driftT = 0;
       kart.visible = false;
       const c = kart.position;
@@ -195,7 +204,7 @@ level({
       phase = 'race'; jinu.visible = false;
       kart.visible = true; kv = 0; boostT = 0; prog = 0; raceT = 0; drift = 0; driftT = 0; item = golden ? 'juice' : null; shotS = null; starT = 0;
       if (input.bBtn) input.bBtn.style.visibility = '';
-      bumpCd = 0; boomT = 0; sootT = 0; booms = 0; endBoom();
+      bumpCd = 0; boomT = 0; sootT = 0; booms = 0; shield = false; cloudT = 0; bubble.visible = false; endBoom();
       for (const g of giftList) g.back = 0;
       shot.visible = false;
       kart.position.copy(roadAt(0.004));
@@ -211,7 +220,7 @@ level({
     return {
       reset, startRace,
       crashTest: () => { const o = obstacles.find((q) => q.r > 2); kart.position.set(o.x + 4, 0, o.z); kyaw = -1.5 * Math.PI; kv = 12; },
-      dbg: () => ({ prog, kv: Math.round(kv * 10) / 10, d: riv?.map((r) => Math.round(r.d)), my: Math.round(prog / NS * ROAD_LEN) }),
+      dbg: () => ({ prog, kv: Math.round(kv * 10) / 10, d: riv?.map((r) => Math.round(r.d)), my: Math.round(prog / NS * ROAD_LEN), want: (() => { const aim = samples[Math.min(NS, prog + 20)]; const w = Math.atan2(aim.x - kart.position.x, aim.z - kart.position.z) - Math.PI - kyaw; return Math.atan2(Math.sin(w), Math.cos(w)); })(), boomT }),
       update(dt, t, mode) {
         const run = mode === 'play';
         if (phase === 'room') {
@@ -282,18 +291,18 @@ level({
             const sparkCol = driftT > 1.6 ? '#ff8a2a' : driftT > 0.7 ? '#5fd0ff' : null;
             if (sparkCol) sparkM.color.set(sparkCol);
             sparks.forEach((sp) => { sp.visible = !!(drift && sparkCol); sp.scale.setScalar(0.8 + Math.random() * 0.6); });
-            boostT -= dt; starT -= dt;
-            const top = !go ? 0 : (off && starT <= 0 ? 4.5 : golden ? 12.8 : 12) + (boostT > 0 ? 7 : 0) + (starT > 0 ? 6 : 0);
-            kv += (top - kv) * Math.min(1, dt * (boostT > 0 ? 3 : 1.6));
+            boostT -= dt; starT -= dt; cloudT -= dt;
+            // Jinu drives: up is gas, down is brake (and then reverse); nothing drives or steers for him
+            const gas = go ? clamp(-input.y, -1, 1) : 0;
+            const top = (off && starT <= 0 ? 4.5 : golden ? 12.8 : 12) + (boostT > 0 ? 7 : 0) + (starT > 0 ? 6 : 0);
+            if (boostT > 0 || starT > 0) kv += (top - kv) * Math.min(1, dt * 3);                 // boosts push you along
+            else if (gas > 0.15) kv += (top * gas - kv) * Math.min(1, dt * 1.6);
+            else if (gas < -0.15) kv = Math.max(-4, kv - dt * (kv > 0 ? 16 : 5) * -gas);         // brake, then back up
+            else kv *= Math.max(0, 1 - dt * 0.9);                                                  // rolling to a stop
+            if (kv > top) kv += (top - kv) * Math.min(1, dt * 2);
+            const turn = Math.min(1, Math.abs(kv) / 3 + 0.25) * Math.sign(kv || 1);
             if (drift) kyaw -= (drift * 1.6 + steer * 1.1) * dt;
-            else kyaw -= steer * dt * 2.2;
-            // a gentle hand on the wheel: when Jinu isn't steering, the kart follows the road
-            if ((Math.abs(steer) < 0.1 && !drift) || starT > 0) {
-              const aim = samples[Math.min(NS, prog + 12)];
-              let want = Math.atan2(aim.x - kart.position.x, aim.z - kart.position.z) - Math.PI - kyaw;
-              want = Math.atan2(Math.sin(want), Math.cos(want));
-              kyaw += want * Math.min(1, dt * (starT > 0 ? 4 : 1.5));
-            }
+            else kyaw -= steer * dt * 2.2 * turn;
             kart.rotation.y = kyaw + Math.PI - drift * 0.35;
             kart.rotation.z = drift * 0.06;
             kart.position.x += Math.sin(kyaw + Math.PI) * kv * dt;
@@ -314,7 +323,7 @@ level({
                 g.back = 3;
                 if (!item) {
                   const ahead = riv.filter((r) => r.d > myD).length;
-                  const pool = ahead === 2 ? ['star', 'star', 'juice', 'ball'] : ahead === 1 ? ['juice', 'ball', 'star'] : ['juice', 'ball', 'ball'];
+                  const pool = ahead === 2 ? ['star', 'star', 'juice', 'cloud', 'shield'] : ahead === 1 ? ['juice', 'ball', 'star', 'cloud', 'shield'] : ['juice', 'ball', 'shield', 'cloud'];
                   item = pool[Math.floor(Math.random() * pool.length)];
                   k.play('pick'); k.say(`Got: ${ITEMS[item]}! Tap <b>A</b> to use it.`, 2);
                 }
@@ -323,7 +332,9 @@ level({
             if (!go) input.pressA();
             if (input.pressA() && item && go) {
               if (item === 'juice') { boostT = 1.6; k.big('Juice box boost! 🧃', 0.8); k.play('whoosh'); }
-              if (item === 'star') { starT = 2.2; k.big('Yellowy dash! ⭐', 0.8); k.play('star'); }
+              if (item === 'star') { starT = 2.2; k.big('Yellowy dash! ⭐<small>Super fast, and nothing can stop you</small>', 0.9); k.play('star'); }
+              if (item === 'shield') { shield = true; bubble.visible = true; k.big('Bubble shield! 🫧<small>It saves you from one crash</small>', 1); k.play('pop'); }
+              if (item === 'cloud') { cloudT = 4; k.big('Sleepy cloud! 😴<small>The other karts slow down</small>', 1); k.play('whoosh'); }
               if (item === 'ball') {
                 const tgt = riv.filter((r) => r.d > myD && r.d - myD < 70 && !r.done).sort((x, y) => x.d - y.d)[0];
                 shotS = { tgt, t: 0, from: kart.position.clone() };
@@ -346,7 +357,7 @@ level({
               // rivals keep it close: faster when behind Jinu, a bit slower when far ahead
               const sp = r.speed + clamp(-(r.d - myD) * 0.05, -2.5, 1.5);
               if (r.spin > 0) { r.spin -= dt; r.obj.rotation.y += dt * 12; }
-              if (go && !r.done) r.d += (r.spin > 0 ? 2 : sp) * dt;
+              if (go && !r.done) r.d += (r.spin > 0 ? 2 : sp * (cloudT > 0 ? 0.55 : 1)) * dt;
               if (r.d >= ROAD_LEN) { r.d = ROAD_LEN; r.done = true; }
               r.wob += dt * 0.7;
               const u = r.d / ROAD_LEN, o = r.off + Math.sin(r.wob) * 1.2;
