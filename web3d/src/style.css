@@ -157,6 +157,8 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .btn.a.ready { opacity: 1; animation: ready 0.8s ease-in-out infinite alternate; }
 @keyframes ready { to { background: #6fd18b; } }
 .btn.j { right: 104px; top: 58px; width: 68px; height: 68px; background: rgba(61, 127, 217, 0.9); font-size: 24px; }
+.btn.t { right: 104px; top: -18px; width: 62px; height: 62px; background: rgba(242, 128, 58, 0.92); font-size: 22px; }
+.btn.t[hidden] { display: none; }
 #edge { pointer-events: auto; cursor: pointer; transform: translateY(-50%); }
 #tag {
   position: absolute; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;

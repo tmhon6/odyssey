@@ -169,6 +169,40 @@ export function makeItem(id) {
       g.add(box('#ffcc33', 0.03, 0.03, 0.3, [0.22, 0.02, 0.05], { r: 0.012, rot: [0, -0.4, 0] }));
       break;
     }
+    // odds and ends lying around the house
+    case 'ball':
+      g.add(ball('#e8453c', 0.13, [0, 0.13, 0]));
+      g.add(mesh(new THREE.TorusGeometry(0.131, 0.012, 6, 24), mat('#ffd23f'), { pos: [0, 0.13, 0], rot: [Math.PI / 2, 0, 0], shadow: false }));
+      break;
+    case 'banana': {
+      const b = mesh(new THREE.TorusGeometry(0.16, 0.04, 8, 16, Math.PI * 0.75), mat('#f2d14a', { roughness: 0.6 }), { pos: [0, 0.05, 0.08], rot: [-Math.PI / 2, 0, Math.PI * 1.12] });
+      g.add(b);
+      g.add(box('#6b4a22', 0.03, 0.03, 0.05, [-0.15, 0.05, 0.02], { r: 0.01, shadow: false }));
+      break;
+    }
+    case 'duck':
+      g.add(ball('#ffd23f', [0.15, 0.11, 0.13], [0, 0.12, 0]));
+      g.add(ball('#ffd23f', 0.08, [0.08, 0.26, 0]));
+      g.add(box('#f2803a', 0.08, 0.03, 0.06, [0.17, 0.25, 0], { r: 0.012, shadow: false }));
+      for (const s of [-1, 1]) g.add(ball('#1d1d1d', 0.014, [0.13, 0.29, s * 0.04], { shadow: false }));
+      break;
+    case 'pillow':
+      g.add(box('#f4f0e6', 0.6, 0.14, 0.4, [0, 0.07, 0], { r: 0.07 }));
+      g.add(box('#9fc3e0', 0.5, 0.005, 0.3, [0, 0.142, 0], { r: 0.002, shadow: false }));
+      break;
+    case 'book':
+      g.add(box('#3e7cc2', 0.34, 0.05, 0.26, [0, 0.025, 0], { r: 0.01, rot: [0, 0.3, 0] }));
+      g.add(box('#fbf7ea', 0.32, 0.04, 0.245, [0.01, 0.025, 0], { r: 0.005, rot: [0, 0.3, 0], shadow: false }));
+      g.add(ball('#ffd23f', [0.04, 0.004, 0.04], [0, 0.052, 0], { shadow: false }));
+      break;
+    case 'apple':
+      g.add(ball('#c8352c', [0.1, 0.092, 0.1], [0, 0.1, 0]));
+      g.add(box('#5a3a1e', 0.015, 0.06, 0.015, [0, 0.21, 0], { r: 0.005, shadow: false }));
+      g.add(box('#4f9a3a', 0.06, 0.01, 0.03, [0.03, 0.22, 0], { r: 0.005, rot: [0, 0, 0.4], shadow: false }));
+      break;
+    case 'blocks':
+      [['#e8453c', -0.09, 0.06, 0, 0.2], ['#3e7cc2', 0.09, 0.06, 0.02, -0.3], ['#ffd23f', 0, 0.18, 0, 0.6]].forEach(([c, x, y, z, r]) => g.add(box(c, 0.12, 0.12, 0.12, [x, y, z], { r: 0.015, rot: [0, r, 0] })));
+      break;
     case 'bob': return makeBob();
     case 'yellowy': return makeYellowy();
     case 'rhino': return makeRhino();

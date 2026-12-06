@@ -577,6 +577,13 @@ export class Level1View {
         this.root.add(g);
         this.itemGroups.set(f.uid, g);
       }
+      if (f.fly || g.userData.flew) {
+        // thrown: follow it through the air, tumbling a little
+        g.position.set(f.x, f.floor * FLOOR_H + f.y, f.z);
+        g.userData.flew = !!f.fly;
+        if (f.fly) g.rotation.y += 0.25;
+      }
+      if (f.steam && !g.userData.steam) g.userData.steam = true;
       if (g.userData.grow < 1) {
         g.userData.grow = Math.min(1, g.userData.grow + 0.08);
         const k = g.userData.grow;

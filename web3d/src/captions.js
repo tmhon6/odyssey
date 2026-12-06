@@ -22,6 +22,8 @@ export const SOUND_CAPTIONS = {
   chime: '🎐 Chimes',
   pick: '✋ Picked up',
   drop: '⬇️ Dropped',
+  bounce: '🏀 Boing',
+  whoosh: '💨 Whoosh',
   pack: '🎒 Into the backpack',
   pour: '🥣 Pouring',
   deliver: '✅ Ta-da!',

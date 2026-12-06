@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -406,4 +406,91 @@ test('sneakers in the toaster come out as burnt sneakers, and Jinu still takes t
   lv.useSpot('door');
   assert.equal(holding(lv), null);
   assert.match(lv.jinuSay, /BLACK/);
+});
+
+test('odds and ends lie around the house, and Minu can pick any of them up', () => {
+  const lv = new Level1();
+  for (const [id] of JUNK) {
+    use(lv, id);
+    assert.equal(holding(lv), id);
+    lv.drop();
+  }
+});
+
+test('a thrown thing flies, lands on the floor and can be picked up again', () => {
+  const lv = new Level1();
+  use(lv, 'book');
+  const from = { x: lv.minu.x, z: lv.minu.z };
+  lv.minu.face = Math.PI;   // toward the back of the living room
+  assert.ok(lv.throwIt());
+  assert.equal(holding(lv), null);
+  const book = lv.floor.find((f) => f.id === 'book');
+  assert.ok(book.fly);
+  run(lv, 3);
+  assert.ok(!book.fly, 'it lands');
+  assert.ok(book.y >= 0 && book.y < 1);
+  assert.ok(Math.hypot(book.x - from.x, book.z - from.z) > 1, 'it went somewhere');
+  assert.ok(walkable(book.x, book.z, 0) || book.y > 0, 'not stuck in a wall');
+});
+
+test('a ball thrown at a wall bounces back into the room', () => {
+  const lv = new Level1();
+  use(lv, 'ball');
+  lv.place(1.2, -1.4, 0);
+  lv.minu.face = -Math.PI / 2;   // straight at the outside wall (x = 0)
+  lv.throwIt();
+  run(lv, 4);
+  const b = lv.floor.find((f) => f.id === 'ball');
+  assert.ok(!b.fly);
+  assert.ok(b.x > 0.1 && b.x < 8.5, `inside the living room, x=${b.x}`);
+});
+
+test('the milk is too precious to throw', () => {
+  const lv = new Level1();
+  lv.place(SPOTS.fridge.x + 0.6, SPOTS.fridge.z, 0);
+  lv.useSpot('fridge');
+  assert.equal(holding(lv), 'milk');
+  assert.equal(lv.throwIt(), false);
+  assert.equal(holding(lv), 'milk');
+});
+
+test('put anything in the toaster or washer and it comes back out', () => {
+  const lv = new Level1();
+  use(lv, 'banana');
+  lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
+  assert.equal(lv.actionWord(), 'Toast it?!');
+  lv.useSpot('toaster');
+  assert.equal(holding(lv), null);
+  run(lv, 3);
+  const b = lv.floor.find((f) => f.id === 'banana');
+  assert.ok(b && b.steam);
+  assert.equal(lv.msg, PUT_IN.toaster.banana);
+
+  use(lv, 'duck');
+  lv.place(SPOTS.washer.x, SPOTS.washer.z - 0.6, -1);
+  assert.equal(lv.actionWord(), 'Wash it');
+  lv.useSpot('washer');
+  assert.ok(lv.washerT > 0);
+  run(lv, 4.5);
+  assert.ok(lv.floor.some((f) => f.id === 'duck' && f.floor === -1));
+  assert.match(lv.msg, /swim/);
+});
+
+test('the fridge and freezer chill what Minu holds, and the morning jobs still work', () => {
+  const lv = new Level1();
+  use(lv, 'apple');
+  lv.place(SPOTS.freezer.x - 0.6, SPOTS.freezer.z, 0);
+  assert.equal(lv.actionWord(), 'Freeze it');
+  lv.useSpot('freezer');
+  assert.equal(holding(lv), 'apple');
+  assert.match(lv.msg, /frosty/);
+  lv.drop();
+  // a frozen waffle still goes in the toaster the usual way
+  lv.useSpot('freezer');
+  assert.equal(holding(lv), 'frozen');
+  lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
+  assert.equal(lv.actionWord(), 'Toast it');
+  lv.useSpot('toaster');
+  run(lv, 3);
+  assert.ok(lv.floor.some((f) => f.id === 'hotwaffle'));
 });
