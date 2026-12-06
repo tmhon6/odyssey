@@ -192,6 +192,15 @@ export const KNOCK_LINES = {
 };
 export const MAD_LINE = 'AAARGH! MINUUUU! STOP KNOCKING!!! 😡💢';
 
+// Silly things to do around the house. Every 10th time, Jinu gets SUPER MAD about it too.
+// { press: what happens to Minu, n: what Jinu yells on the nth time, mad: his SUPER MAD line }
+export const MISCHIEF = {
+  doorbell: { word: 'Ring doorbell', sound: 'doorbell', say: 'Ding dong!', 1: "Who's at the door?!", 3: 'Is it the pizza guy?', 5: "MINU, I know it's you!", 8: "The doorbell isn't a toy!", mad: 'MINUUU! STOP RINGING THE DOORBELL!!! 😡' },
+  tv: { word: 'Flip TV', sound: 'tv', say: '📺 Click! Cartoons!', 2: 'Are you watching cartoons?! No fair!', 5: "Turn it down, I can't hear myself think!", 8: 'Mom said no TV before school!', mad: 'MINUUU! THAT TV IS SO LOUD!!! 😡' },
+  fridge: { 3: 'Close the fridge, Minu!', 6: "You're letting all the cold out!", mad: 'MINUUU! STOP SLAMMING THE FRIDGE!!! 😡' },
+  bounce: { 3: 'Are you jumping on the bed?!', 7: "You'll break it! Then where will we sleep?", mad: 'MINUUU! NO JUMPING ON THE BEDS!!! 😡' },
+};
+
 export const DEMANDS = [
   ['glass', 'I want milk!'],
   ['hotwaffle', 'And waffles! Hot ones!'],
@@ -212,6 +221,9 @@ export const SPOTS = {
   fridge: { x: 9.3, z: 3.9, floor: 0, label: 'Fridge' },
   toaster: { x: 12.8, z: 1.7, floor: 0, label: 'Toaster' },
   piano: { x: 7.65, z: 1.6, floor: 0, label: 'Piano' },
+  // just for fun (and to annoy Jinu)
+  doorbell: { x: 0.5, z: 2.2, floor: 0, label: 'Doorbell' },
+  tv: { x: 4.2, z: 3.3, floor: -1, label: 'TV' },
 };
 
 // Where things start: [id, x, y, z, floor, where]. y is the height of what they sit on, and
@@ -543,6 +555,8 @@ export class Level1 {
     this.jinuT = 5;
     this.knocks = 0;                 // knocks in a row on the bathroom door
     this.madT = 0;                   // Jinu is SUPER MAD while this runs down
+    this.pranks = {};                // how many times Minu has done each silly thing
+    this.tvOn = false;
     this.hint = null; this.hintT = 0;
     this.rhinoRun = null;            // x while Rhino charges
     this.stairs = null;              // { t, up } while Minu takes the stairs
@@ -589,6 +603,26 @@ export class Level1 {
   sound(name) { this.emit('sound', { name }); }
   say(text, t = 2.5) { this.msg = text; this.msgT = t; }
   talk(text, t = 2.5) { this.jinuSay = text; this.jinuT = t; }
+  // Jinu shouts from the bathroom: heard anywhere in the house.
+  yell(text, t = 3.5) {
+    this.talk(text, t + 0.5);
+    if (this.roomName !== 'Upstairs hall') this.say(`Jinu yells: "${text}"`, t);
+  }
+  superMad(line) {
+    this.madT = 3.5;
+    this.sound('mad');
+    this.yell(line, 4);
+    if (this.roomName === 'Upstairs hall') this.say('Jinu is SUPER MAD! 💢', 3);
+    this.emit('jinumad');
+  }
+  // One more silly thing: Jinu notices, and every 10th time he's SUPER MAD.
+  mischief(kind) {
+    const lines = MISCHIEF[kind];
+    const n = (this.pranks[kind] = (this.pranks[kind] || 0) + 1);
+    if (n % MAD_KNOCKS === 0) { this.superMad(lines.mad); return n; }
+    if (lines[n]) this.yell(lines[n]);
+    return n;
+  }
   progress() { this.idle = 0; this.hintT = 0; }
   get room() { return roomAt(this.minu.x, this.minu.z, this.minu.floor); }
   get roomName() { return ROOMS[this.room].name; }
@@ -726,6 +760,7 @@ export class Level1 {
     this.sound('boing');
     if (m.bounces === 5) this.say('Boing boing! 5 bounces!', 1.6);
     if (m.bounces === 10) this.say('10 bounces! Jinu can hear you!', 1.8);
+    if (m.bounces >= 10) this.mischief('bounce');
   }
 
   moveMinu(dt) {
@@ -960,6 +995,7 @@ export class Level1 {
     if (s === 'door') return h ? 'Give to Jinu' : 'Knock';
     if (s === 'laundry') return 'Call Rhino!';
     if (s === 'piano') return 'Play piano';
+    if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : MISCHIEF[s].word;
     if (s === 'toaster') return h === 'frozen' ? 'Toast it' : 'Look';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
     return `Open ${SPOTS[s].label.toLowerCase()}`;
@@ -1015,6 +1051,16 @@ export class Level1 {
       this.emit('piano');
       return true;
     }
+    if (kind === 'doorbell' || kind === 'tv') {
+      const fun = MISCHIEF[kind];
+      if (kind === 'tv') this.tvOn = !this.tvOn;
+      this.sound(fun.sound);
+      if (kind === 'doorbell' || this.tvOn) this.say(fun.say, 1.6);
+      else this.say('📺 Click. Off.', 1.2);
+      this.emit(kind, { on: this.tvOn });
+      if (kind === 'doorbell' || this.tvOn) this.mischief(kind);
+      return true;
+    }
     if (kind === 'laundry') {
       if (!this.laundry) return false;
       this.rhinoRun = RHINO.from;
@@ -1031,8 +1077,8 @@ export class Level1 {
         this.knocks++;
         if (this.knocks >= MAD_KNOCKS) {
           this.knocks = 0;
-          this.madT = 3.5;
           this.sound('knock');
+          this.madT = 3.5;
           this.sound('mad');
           this.talk(MAD_LINE, 4);
           this.say('Jinu is SUPER MAD! 💢', 3);
@@ -1084,6 +1130,8 @@ export class Level1 {
       if (h) { this.say('Your hands are full.'); return false; }
       if (this.exists('milk') || this.exists('glass') || this.delivered.includes(0)) {
         this.say('Just carrots and pickles.');
+        this.sound('fridge');
+        this.mischief('fridge');
       } else {
         m.holding = 'milk';
         this.sound('pick');
