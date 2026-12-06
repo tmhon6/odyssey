@@ -280,6 +280,8 @@ export async function level(def) {
     let picked = null;
     try { picked = localStorage.getItem('odyssey-quality'); } catch { /* fine */ }
     if (coarse && !params.has('q') && !picked) stage.applyQuality('low');
+    // ambient occlusion and lens blur ("High") cost a lot and add little to these simple scenes
+    else if (stage.qName === 'high' && !params.has('q')) stage.applyQuality('medium');
     const input = makeInput(hud, def);
     let mode = 'title', sayT = 0, bigT = 0, t = 0;
 
