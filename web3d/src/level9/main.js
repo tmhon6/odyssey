@@ -5,7 +5,7 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, THREE, animateKid, mat, clamp } from '../kit/kit.js';
 
-const W = 7, L = 12, WIN = 7, PW = 1.5;
+const W = 7, L = 12, WIN = 5, PW = 1.5;
 const POINTS = [
   'Minu: "The hero is like a kid waiting for his dad to come home!"',
   'Minu: "And the ghost is just the dad, wanting to be remembered."',
@@ -16,8 +16,8 @@ const POINTS = [
 
 level({
   n: 9,
-  intro: 'Library time. Minu has a big idea about the story they read, and a big kid wants to argue. Keep the idea bouncing! First to seven points wins the debate.',
-  how: ['Drag left and right on the left (or arrows / A and D) to move Minu\'s book.', 'Shhh! When the librarian shushes, everything slows down.', 'When the big kids giggle, the idea wobbles.'],
+  intro: 'Library time. Minu has a big idea about the story they read, and a big kid wants to argue. Keep the idea bouncing! First to five points wins the debate.',
+  how: ['Drag left and right on the left (or arrows / A and D) to move Minu\'s book.', 'Shhh! When the librarian shushes, everything slows down.', 'When the big kids giggle, the idea wobbles.', 'The big kid makes mistakes, more often on fast or slanted shots. Make him stretch!'],
   a: null,
   setup(k) {
     const { scene, camera, input } = k;
@@ -48,12 +48,22 @@ level({
     const glow = new THREE.PointLight('#ffd23f', 3, 4, 2); idea.add(glow);
     scene.add(idea);
 
-    let b, v, me, them, shush, giggle, serveT, myX, theirX;
+    let b, v, me, them, shush, giggle, serveT, myX, theirX, plan;
     function serve(dir) {
       b = new THREE.Vector3(0, 0.5, 0);
       const a = (Math.random() - 0.5) * 0.9;
       v = new THREE.Vector3(Math.sin(a) * 4, 0, Math.cos(a) * 6 * dir);
       serveT = 1;
+      plan = null;
+    }
+    // Each time the idea heads his way, the big kid makes a plan: how long until he reacts, and how far off
+    // he'll be. Sometimes he just misjudges it, more often when the shot is fast or slanted.
+    function makePlan() {
+      const speed = Math.hypot(v.x, v.z), slant = Math.abs(v.x);
+      const missChance = clamp(0.2 + slant * 0.05 + (speed - 7) * 0.04, 0.2, 0.6);
+      const miss = Math.random() < missChance;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      return { wait: 0.18 + Math.random() * 0.25, off: miss ? side * (PW / 2 + 0.5 + Math.random() * 0.6) : (Math.random() - 0.5) * 0.7, miss, said: false };
     }
     function reset() { me = 0; them = 0; myX = 0; theirX = 0; shush = 0; giggle = 0; serve(-1); k.score('Minu 0 · 0 Big kid'); k.goal('Keep the idea bouncing!'); }
     return {
@@ -63,9 +73,12 @@ level({
         if (run) {
           const slow = shush > 0 ? 0.45 : 1;
           myX = clamp(myX + input.x * dt * 8 * slow, -W / 2 + PW / 2, W / 2 - PW / 2);
-          // the big kid follows the idea, but not perfectly
-          const aim = b.x + Math.sin(t * 1.7) * 0.6;
-          theirX += clamp(aim - theirX, -dt * 4.6 * slow, dt * 4.6 * slow);
+          // the big kid follows the idea, but not perfectly: he reacts late, and sometimes misjudges it
+          if (v.z < 0 && serveT <= 0) { if (!plan) plan = makePlan(); } else plan = null;
+          let aim = 0, sp = 1.5;                                  // drifting back to the middle
+          if (plan) { plan.wait -= dt; if (plan.wait <= 0) { aim = b.x + plan.off; sp = 3.9; } else aim = theirX; }
+          theirX += clamp(aim - theirX, -dt * sp * slow, dt * sp * slow);
+          if (plan?.miss && !plan.said && b.z < -L / 2 + 0.2) { plan.said = true; k.say(['Big kid: "Whoa, whoa!"', 'Big kid: "Oops!"', 'Big kid: "Hey, no fair!"'][Math.floor(Math.random() * 3)], 1.4); }
           theirX = clamp(theirX, -W / 2 + PW / 2, W / 2 - PW / 2);
           if (serveT > 0) serveT -= dt;
           else {
