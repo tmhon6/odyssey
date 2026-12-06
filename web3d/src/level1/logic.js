@@ -184,6 +184,14 @@ export const ITEMS = {
   bob: 'Bob',
   yellowy: 'Yellowy',
   rhino: 'Rhino',
+  // odds and ends lying around the house, just for fun
+  ball: 'Bouncy ball',
+  banana: 'Banana',
+  duck: 'Rubber duck',
+  pillow: 'Pillow',
+  book: 'Picture book',
+  apple: 'Apple',
+  blocks: 'Toy blocks',
 };
 export const PACK = ['lunchbox', 'homework', 'bob', 'yellowy', 'rhino'];
 
@@ -218,8 +226,31 @@ export const MISCHIEF = {
   freezer: { 3: 'Shut the freezer!', 6: 'Brrr! I can feel the cold from up here!', mad: 'MINUUU! THE FREEZER IS NOT A TOY!!! 😡' },
   toaster: { 2: 'Did the toaster just pop? Is that my waffle?', 5: "Stop teasing me with the toaster, I'm STARVING!", mad: 'MINUUU! I WANT A REAL WAFFLE!!! 😡' },
   piano: { 2: 'Is that a song or a cat?', 4: 'Play something I know!', 7: "Minu, I'm trying to brush my teeth!", mad: 'MINUUU! THAT PIANO IS SO LOUD!!! 😡' },
+  throw: { 2: 'What was that THUMP?', 4: 'Are you throwing things?!', 7: "Mom! Minu's throwing stuff!", mad: 'MINUUU! STOP THROWING THINGS!!! 😡' },
   bounce: { 3: 'Are you jumping on the bed?!', 7: "You'll break it! Then where will we sleep?", mad: 'MINUUU! NO JUMPING ON THE BEDS!!! 😡' },
 };
+
+// Odds and ends lying around the house: pick them up, throw them, put them in things.
+// [id, x, y, z, floor]
+export const JUNK = [
+  ['ball', 2.2, 0, -1.4, 0],
+  ['book', 6.0, 0, 3.6, 0],
+  ['apple', 14.2, 0.95, 6.8, 0],
+  ['banana', 16.0, 0.95, 1.65, 0],
+  ['duck', 14.4, 0, 4.2, -1],
+  ['pillow', 4.0, 0.55, -4.9, 1],
+  ['blocks', 12.6, 0, 4.4, 1],
+];
+// Put (almost) anything in the toaster, fridge, freezer or washer. What Minu says about it:
+// a special line for a funny pair, or the general one. {n} is the thing's name.
+export const PUT_IN = {
+  toaster: { any: 'POP! One toasty warm {n}!', banana: 'POP! A hot squishy banana. Yuck... or yum?', apple: 'POP! A baked apple. Smells like pie!', duck: 'POP! A toasty duck. Quack... ouch!', ball: 'BOING! The ball shoots out of the toaster!', pillow: 'POP! The warmest pillow ever. Nap time?', book: 'POP! A toasty story. The pages are all crispy!', socks: 'POP! Warm dino socks. So cozy!', blocks: 'POP! Hot blocks! Ow ow ow!' },
+  fridge: { any: 'Brrr! You put the {n} in the fridge... and take it out again. Nice and cold!', duck: 'The duck says: QUACK! (That means "too cold!")', book: 'A cold story! Brrr.', pillow: 'A cool pillow. Ahhh, nice.' },
+  freezer: { any: 'You freeze the {n}. It comes out frosty! Brrr!', banana: 'A frozen banana! Banana popsicle!', duck: 'A frozen duck! Quack-sicle!', socks: 'Frozen socks! Jinu will LOVE these. (He will not.)' },
+  washer: { any: 'Rumble rumble... out comes a squeaky clean {n}!', duck: 'Rumble rumble... the duck went for a swim! Quack quack!', pillow: 'Rumble rumble... the pillow is all fluffy now!', book: 'Rumble rumble... oh no, a soggy book!', socks: 'Rumble rumble... clean dino socks! They smell like flowers.', ball: 'BOINGBOINGBOING! The ball bounces around in the washer!' },
+};
+const WASHER_OUT = [12.3, 0, 4.9, -1];
+const THROW = { speed: 6.5, up: 3.2, g: 12 };
 
 export const DEMANDS = [
   ['glass', 'I want milk!'],
@@ -562,7 +593,10 @@ export class Level1 {
       this.where[id] = where;
       return { uid: i + 1, id, x, y, z, floor };
     });
+    for (const [id, x, y, z, floor] of JUNK) this.floor.push({ uid: this.floor.length + 1, id, x, y, z, floor });
     this.nextUid = this.floor.length + 1;
+    this.cooking = null;             // something (not a waffle) in the toaster or washer
+    this.thrown = 0;
     this.packed = [];
     this.delivered = [];
     this.active = [0, 1];            // indexes into DEMANDS
@@ -957,6 +991,9 @@ export class Level1 {
       }
     }
 
+    if (this.cooking && (this.cooking.t -= dt) <= 0) this.finishCooking();
+    this.flyItems(dt);
+
     // Rhino charging through the laundry.
     if (this.rhinoRun !== null) {
       this.rhinoRun -= 6.5 * dt;
@@ -1016,7 +1053,7 @@ export class Level1 {
       if (d < bd) { best = { kind: 'spot', name }; bd = d; }
     }
     for (const f of this.floor) {
-      if (f.floor !== m.floor) continue;
+      if (f.floor !== m.floor || f.fly) continue;
       const d = dist(m.x, m.z, f.x, f.z);
       if (d < bd) { best = { kind: 'item', uid: f.uid }; bd = d; }
     }
@@ -1039,9 +1076,12 @@ export class Level1 {
     if (s === 'laundry') return 'Call Rhino!';
     if (s === 'piano') return 'Play piano';
     if (s === 'mom') return 'Talk to Mom';
+    if (s === 'washer' && h) return 'Wash it';
     if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : s === 'washer' && this.washerT > 0 ? 'Rumbling!' : MISCHIEF[s].word;
-    if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h === 'sneakers' ? 'Toast sneakers?!' : h ? 'Look' : 'Pop it';
+    if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h === 'sneakers' ? 'Toast sneakers?!' : h ? 'Toast it?!' : 'Pop it';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
+    if (s === 'fridge' && h) return 'Chill it';
+    if (s === 'freezer' && h) return 'Freeze it';
     return `Open ${SPOTS[s].label.toLowerCase()}`;
   }
 
@@ -1076,6 +1116,109 @@ export class Level1 {
     return true;
   }
 
+  // Throw what Minu holds: it flies in an arc, bounces off walls, and lands where it lands.
+  throwIt() {
+    const m = this.minu;
+    if (!m.holding || this.busy()) return false;
+    if (m.holding === 'glass' || m.holding === 'milk') { this.say("Don't throw the milk! It'll splash everywhere."); return false; }
+    const sx = Math.sin(m.face), sz = Math.cos(m.face);
+    const f = this.addItem(m.holding, m.x + sx * 0.3, m.y + 1.0, m.z + sz * 0.3, m.floor);
+    f.fly = { vx: sx * THROW.speed, vy: THROW.up, vz: sz * THROW.speed, hops: f.id === 'ball' ? 6 : 1 };
+    if (!walkableAir(f.x, f.z, f.floor)) { f.x = m.x; f.z = m.z; }
+    m.holding = null;
+    this.thrown++;
+    this.sound('whoosh');
+    this.say(['Wheee!', 'Catch!', 'Yeet!', 'Up it goes!'][this.thrown % 4], 1.2);
+    this.progress();
+    return true;
+  }
+
+  // Things in the air: gravity, bouncing off walls and the ceiling, then landing.
+  flyItems(dt) {
+    for (const f of this.floor) {
+      const v = f.fly;
+      if (!v) continue;
+      v.vy -= THROW.g * dt;
+      const nx = f.x + v.vx * dt, nz = f.z + v.vz * dt;
+      if (walkableAir(nx, f.z, f.floor)) f.x = nx; else v.vx *= -0.45;
+      if (walkableAir(f.x, nz, f.floor)) f.z = nz; else v.vz *= -0.45;
+      f.y += v.vy * dt;
+      if (f.y > 2.7) { f.y = 2.7; v.vy = -Math.abs(v.vy) * 0.4; }
+      const ground = walkable(f.x, f.z, f.floor) ? 0 : (bouncyAt(f.x, f.z, f.floor) || 0.8);
+      if (f.y <= ground && v.vy < 0) {
+        f.y = ground;
+        if (v.hops > 0 && Math.abs(v.vy) > 1.6) {
+          v.hops--;
+          v.vy = -v.vy * (f.id === 'ball' ? 0.78 : 0.35);
+          v.vx *= 0.7; v.vz *= 0.7;
+          if (f.id === 'ball') this.sound('bounce');
+        } else {
+          delete f.fly;
+          this.sound('drop');
+          this.landed(f);
+        }
+      }
+    }
+  }
+
+  // Who notices where a thrown thing lands.
+  landed(f) {
+    if (f.floor === 1 && dist(f.x, f.z, SPOTS.door.x, SPOTS.door.z) < 1.6) {
+      this.talk('OW! Did something just hit the door?!', 3);
+      this.say('BONK! Right on the bathroom door.', 2);
+      return;
+    }
+    if (f.floor === 1 && dist(f.x, f.z, SPOTS.mom.x, SPOTS.mom.z) < 2.5) {
+      this.momT = 3;
+      this.say('Mom: "Minu! No throwing in the house, please!"', 3);
+      return;
+    }
+    this.mischief('throw');
+  }
+
+  // Put (almost) anything in an appliance. Returns false to let the usual rules handle it.
+  putIn(kind, h) {
+    const lines = PUT_IN[kind];
+    if (!lines) return false;
+    // the morning jobs keep their own rules
+    if (kind === 'toaster' && (h === 'frozen' || h === 'sneakers')) return false;
+    if (kind === 'fridge' && h === 'cup') return false;
+    const m = this.minu;
+    const line = (lines[h] || lines.any).replace('{n}', ITEMS[h].toLowerCase());
+    if (kind === 'fridge' || kind === 'freezer') {
+      this.sound('fridge');
+      this.say(line, 3);
+      this.mischief(kind);
+      return true;
+    }
+    if (this.cooking || this.shoeToast > 0 || this.toaster > 0) { this.say(kind === 'washer' ? 'The washer is busy!' : 'Toasting...'); return true; }
+    m.holding = null;
+    this.cooking = { kind, id: h, t: kind === 'washer' ? 4 : 2.5, line };
+    if (kind === 'washer') {
+      this.washerT = 4;
+      this.sound('washer');
+      this.say(`In goes the ${ITEMS[h].toLowerCase()}...`, 2);
+      this.mischief('washer');
+    } else {
+      this.sound('pop');
+      this.say(`${ITEMS[h]} in the toaster?! Here goes...`, 2);
+    }
+    return true;
+  }
+
+  // The toaster or washer finishes: out it comes.
+  finishCooking() {
+    const c = this.cooking;
+    this.cooking = null;
+    const at = c.kind === 'washer' ? WASHER_OUT : HOT_WAFFLE_AT;
+    const f = this.addItem(c.id, ...at);
+    if (c.kind === 'toaster') f.steam = true;
+    if (c.id === 'ball') f.fly = { vx: c.kind === 'washer' ? 1.5 : -2.5, vy: 6, vz: 2.5, hops: 6 };
+    this.sound('pop');
+    this.say(c.line, 3);
+    if (c.kind === 'toaster') this.mischief('toaster');
+  }
+
   drop() {
     const m = this.minu;
     if (!m.holding || this.busy()) return;
@@ -1089,6 +1232,7 @@ export class Level1 {
   useSpot(kind) {
     const m = this.minu;
     const h = m.holding;
+    if (h && this.putIn(kind, h)) return true;
     if (kind === 'piano') {
       if (h) { this.say('Put it down first, then play!'); return false; }
       m.moving = false;
@@ -1218,7 +1362,7 @@ export class Level1 {
       return true;
     }
     if (kind === 'toaster') {
-      if (this.shoeToast > 0 || this.toaster > 0) { this.say('Toasting...'); return true; }
+      if (this.shoeToast > 0 || this.toaster > 0 || this.cooking?.kind === 'toaster') { this.say('Toasting...'); return true; }
       if (h === 'sneakers') {
         m.holding = null;
         this.shoeToast = 3;

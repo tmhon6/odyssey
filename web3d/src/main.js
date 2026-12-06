@@ -202,7 +202,9 @@ async function start() {
     camera.position.add(drift);
   }
 
-  const spot = new THREE.Vector3();
+  const spot = new THREE.Vector3(), spot2 = new THREE.Vector3(), spot3 = new THREE.Vector3();
+  // Inside the house's outside walls (main house plus the kitchen addition), `pad` in from them.
+  const houseAt = (x, z, pad = 0) => z > -7.2 + pad && z < 7.2 - pad && x > pad && (x < 17.2 - pad || (x < 21 - pad && z > 0.8 + pad));
   function placeCamera(dt) {
     // Turning and tilting ease in, so the view never jumps.
     look.yaw += (look.yawGoal - look.yaw) * ease(18, dt);
@@ -253,11 +255,20 @@ async function start() {
       // Never film through a wall: if one is between Minu and where the camera wants to be, the
       // camera slides in to this side of it (quickly), and back out again (gently) when clear.
       const hit = view.wallHit(target, dir, d);
-      // It may come right up to Minu's back: never so far that it pokes out through the wall
-      // behind (that showed the yard from inside the kitchen).
-      const want2 = hit === null ? d : Math.max(0.35, hit - 0.35);
+      const want2 = hit === null ? d : Math.max(1.3, hit - 0.3);
       boom = boom === null ? want2 : want2 < boom ? want2 : boom + (want2 - boom) * ease(2.5, dt);
       camera.position.copy(target).addScaledVector(dir, boom);
+      // An inside wall that close just fades, but never let the camera out through an outside
+      // wall while Minu is indoors (that showed the yard from inside the kitchen).
+      const c = view.root.worldToLocal(spot.copy(camera.position));
+      const mIn = view.root.worldToLocal(spot2.copy(minuAt));
+      if (houseAt(mIn.x, mIn.z) && !houseAt(c.x, c.z)) {
+        // walk back from the camera toward Minu until it is inside, a little off the wall
+        for (let k = 0.05; k <= 1; k += 0.05) {
+          const q = spot3.copy(c).lerp(mIn, k);
+          if (houseAt(q.x, q.z, 0.25)) { camera.position.copy(view.root.localToWorld(q.setY(c.y))); break; }
+        }
+      }
       camYaw = look.yaw;
     } else {
       let yaw = look.yaw, elev = 0.5, d = 7, lift = 1.1;
@@ -350,6 +361,8 @@ async function start() {
     const word = lv.busy() ? null : lv.actionWord();
     set(ui.useword, 'useword', shortWord(word));
     ui.use.classList.toggle('ready', !!word);
+    const canThrow = !!lv.minu.holding && !lv.busy();
+    if (cache.canThrow !== canThrow) { cache.canThrow = canThrow; $('throw').hidden = !canThrow; }
 
     ui.toast.hidden = !(lv.msgT > 0 && lv.msg);
     if (!ui.toast.hidden) set(ui.toast, 'toast', lv.msg);
@@ -461,6 +474,7 @@ async function start() {
   });
   press('use', () => view.lv.actNearest());
   press('jump', () => view.lv.jump());
+  press('throw', () => view.lv.throwIt());
 
   // -- switch to the 8-bit version (button in the top bar, or Tab) -------------------------
   mountLevelPicker({ into: document.querySelector('#paused .card'), current: 1, before: document.getElementById('gfx') });
@@ -740,6 +754,7 @@ async function start() {
     if (['j', 'c'].includes(k)) { audio.unlock(); view.lv.jump(); }
     if (k === 'b') { mode = 'paused'; openBag(); }
     if (['x', 'q'].includes(k)) view.lv.drop();
+    if (k === 't') { audio.unlock(); view.lv.throwIt(); }
     if (['enter', 'p', 'escape'].includes(k)) $('pause').click();
     if (k === 'r') resetView();
     if (k === '+' || k === '=') setZoom(zoom.goal / 1.2);
