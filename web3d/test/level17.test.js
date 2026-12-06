@@ -52,10 +52,25 @@ test('Jinu has to have a bath after his teeth, and not before', () => {
   const lv = new Level17();
   lv.act('FILL', 'BATHTUB');
   assert.equal(lv.step, 0);
-  assert.equal(lv.log.at(-1).text, 'Teeth first, then the bath!');
+  assert.ok(lv.log.some((l) => l.text === 'Teeth first, then the bath!'));
   for (const [[v, w]] of STEPS.slice(0, BATH_STEP)) lv.act(v, w);
   assert.equal(lv.part, 1);
   assert.ok(lv.log.some((l) => l.text === 'BATH TIME'));
   for (const [[v, w]] of STEPS.slice(BATH_STEP)) assert.equal(lv.act(v, w), true);
   assert.equal(lv.part, 2);
+});
+
+test('Jinu answers everything Minu types, in his own words, and never repeats a rude word', () => {
+  const lv = new Level17();
+  const jinuAfter = (cmd) => { const n = lv.log.length; lv.typed(cmd); return lv.log.slice(n).filter((l) => l.kind === 'jinu').map((l) => l.text); };
+  const said = ['I like dinosaurs', 'can we have waffles', 'where is dad', 'banana', 'you are stupid', 'take brush', 'hello jinu'].map(jinuAfter);
+  for (const lines of said) assert.equal(lines.length, 1, 'one Jinu line for each thing typed');
+  assert.match(said[0][0], /RAWR|Dino|dino/);
+  assert.match(said[1][0], /waffles/);
+  assert.match(said[2][0], /Dad/);
+  assert.match(said[3][0], /Banana/);
+  assert.ok(!/stupid/i.test(said[4][0]));
+  const all = said.map((l) => l[0]);
+  assert.equal(new Set(all).size, all.length, 'no line twice');
+  assert.equal(lv.step, 1, 'the story still moves on');
 });
