@@ -8,7 +8,7 @@ import { makeSy, syVisor, gloveUp, boxPose, makeDog, animateDog, makeVisorProp, 
 import { buildPark, RING } from './park.js';
 import { newBout, step, mad, FIGHTERS, ROUNDS } from './bout.js';
 import * as audio from '../audio.js';
-import { mountSwitch } from '../switch.js';
+import { mountSwitch, mountMute } from '../switch.js';
 import { TUNES } from '../sfx.js';
 
 const MINU_Z = 0.42, SY_Z = -0.42;
@@ -142,6 +142,7 @@ async function start() {
   }
   const goFull = fullScreen($('full'));
   mountSwitch({ level: 12, into: document.querySelector('#hud .top'), before: $('full') });
+  mountMute({ into: document.querySelector('#hud .top'), before: $('full'), audio });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;
   function begin() {
     goFull();
@@ -162,7 +163,7 @@ async function start() {
     st.phase = 'intro'; st.pt = 0;
     mode = 'play'; show(null); audio.music(true);
   };
-  $('sound').onclick = () => { audio.setMuted(!audio.isMuted()); $('sound').textContent = `Sound: ${audio.isMuted() ? 'off' : 'on'}`; };
+  $('sound').onclick = () => audio.setMuted(!audio.isMuted());
   $('quality').onclick = () => stage.nextQuality();
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') $('pause').click(); });
   function restart() {

@@ -11,7 +11,7 @@ export function unlock() {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = muted ? 0 : 0.5;
     master.connect(ctx.destination);
     musicGain = ctx.createGain();
     musicGain.gain.value = tuneVolume;
@@ -20,9 +20,15 @@ export function unlock() {
   if (ctx.state === 'suspended') ctx.resume();
 }
 
+// Muted is remembered on this device, so it stays off from level to level and next time.
+try { muted = localStorage.getItem('odyssey-muted') === '1'; } catch { /* fine */ }
+const muteListeners = new Set();
+export function onMute(fn) { muteListeners.add(fn); }
 export function setMuted(m) {
   muted = m;
   if (master) master.gain.value = m ? 0 : 0.5;
+  try { localStorage.setItem('odyssey-muted', m ? '1' : '0'); } catch { /* fine */ }
+  for (const fn of muteListeners) fn(m);
 }
 export const isMuted = () => muted;
 
