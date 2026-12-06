@@ -246,10 +246,10 @@ function buildPage(def, info) {
     </div>`);
   const done = el('div', { id: 'kdone', class: 'screen soft', hidden: '' }, `
     <div class="card">
-      <div class="kicker">Level ${def.n} done</div>
+      <div class="kicker" id="kdonekick">Level ${def.n} done</div>
       <h1 id="kdonetitle">Well done!</h1>
       <p id="kdonetext"></p>
-      <a class="go" href="./${next.page}">${next.n === 1 ? 'A new day: Level 1' : `${next.time}: Level ${next.n}, ${next.name}`} ▶</a>
+      <a class="go" id="knext" href="./${next.page}">${next.n === 1 ? 'A new day: Level 1' : `${next.time}: Level ${next.n}, ${next.name}`} ▶</a>
       <button id="kagain" class="plain">Play this level again</button>
     </div>`);
   const fail = el('div', { id: 'kfail', class: 'screen', hidden: '' }, '<div class="card"><h2>Oops</h2><p id="kfailmsg"></p></div>');
@@ -261,7 +261,7 @@ function buildPage(def, info) {
  * Make a level. def: { n, intro, how: [], a: 'A' label or null, b: label, stick: false to hide it,
  *   tune, exposure, fov, setup(k) → { reset(), update(dt, t), skip?() } }
  * k (what setup gets): scene, camera, stage, input, light, ground(), goal(), score(), say(), big(),
- *   win(text), play(sound), memory, pick(tap, objects), worldToScreen().
+ *   win(text), lose(text), play(sound), memory, pick(tap, objects), worldToScreen().
  */
 export async function level(def) {
   const info = levelInfo(def.n);
@@ -300,6 +300,24 @@ export async function level(def) {
         audio.play('win');
         saveMemory({ [`level${def.n}`]: text || true });
         setTimeout(() => {
+          $('kdonekick').textContent = `Level ${def.n} done`;
+          $('knext').hidden = false;
+          $('kagain').textContent = 'Play this level again'; $('kagain').className = 'plain';
+          $('kdonetitle').innerHTML = titleText;
+          $('kdonetext').innerHTML = text || '';
+          show('kdone');
+          audio.music(false);
+        }, 1400);
+      },
+      /** The try is over (only for levels with lives): a friendly card with a big Try again button. */
+      lose: (text, titleText = 'Try again!') => {
+        if (mode !== 'play') return;
+        mode = 'lost';
+        audio.play('lose');
+        setTimeout(() => {
+          $('kdonekick').textContent = `Level ${def.n}`;
+          $('knext').hidden = true;
+          $('kagain').textContent = 'Try again ↻'; $('kagain').className = 'go';
           $('kdonetitle').innerHTML = titleText;
           $('kdonetext').innerHTML = text || '';
           show('kdone');
