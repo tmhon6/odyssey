@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS, SEATS, JINU_GIFTS, MICROWAVE, MICROWAVE_MOM, ITEMS } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS, SEATS, JINU_GIFTS, JINU_PUZZLED, JINU_FROSTY, JINU_FROSTY_THANKS, MICROWAVE, MICROWAVE_MOM, ITEMS } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -604,6 +604,42 @@ test('Jinu has something to say about every silly thing handed through the door'
     assert.equal(lv.jinuSay, JINU_GIFTS[id]);
     assert.equal(holding(lv), id, 'Minu keeps it');
   }
+});
+
+test("Jinu doesn't know what odd things are: he guesses, then gets it", () => {
+  const lv = new Level1();
+  for (const [id, lines] of Object.entries(JINU_PUZZLED)) {
+    lv.minu.holding = id;
+    lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
+    for (const line of [...lines, lines[0]]) {
+      lv.useSpot('door');
+      assert.equal(lv.jinuSay, line);
+    }
+    assert.equal(holding(lv), id, 'Minu keeps it');
+  }
+  // the plain everyday things he knows right away
+  for (const id of ['ball', 'banana', 'apple', 'book']) assert.ok(JINU_GIFTS[id] && !JINU_PUZZLED[id]);
+});
+
+test('anything from the freezer puzzles Jinu, but he still takes what he asked for', () => {
+  const lv = new Level1();
+  lv.minu.holding = 'ball';
+  lv.place(SPOTS.freezer.x, SPOTS.freezer.z, 0);
+  lv.putIn('freezer', 'ball');
+  lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
+  lv.useSpot('door');
+  assert.equal(lv.jinuSay, JINU_FROSTY[0]);
+  lv.useSpot('door');
+  assert.equal(lv.jinuSay, JINU_FROSTY[1]);
+  lv.t += 60;                                        // it has thawed out
+  lv.useSpot('door');
+  assert.equal(lv.jinuSay, JINU_GIFTS.ball);
+  const want = lv.active[0], wid = DEMANDS[want][0];
+  lv.minu.holding = wid;
+  lv.putIn('freezer', wid);
+  lv.useSpot('door');
+  assert.equal(lv.jinuSay, JINU_FROSTY_THANKS);
+  assert.ok(lv.delivered.includes(want));
 });
 
 test('things can be tucked into the big bed and put on seats', () => {
