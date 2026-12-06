@@ -93,6 +93,7 @@ export class Level1View {
 
     this.itemGroups = new Map();   // uid -> group in the house
     this.held = null;              // { id, group }
+    this.jinuHeld = null;          // what Jinu is holding, { id, group }
     this.flying = [];              // laundry, dust and confetti bits
     this.gait = { speed: 0, air: false, vy: 0, turn: 0, land: 0 };   // how Minu moves, for the animation
     this.lastStep = 0;
@@ -256,6 +257,8 @@ export class Level1View {
     this.itemGroups.clear();
     if (this.held) this.minu.userData.hands.remove(this.held.group);
     this.held = null;
+    if (this.jinuHeld) this.jinu.userData.hands.remove(this.jinuHeld.group);
+    this.jinuHeld = null;
     this.spots.laundry.visible = true;
     this.parts.laundryPieces.forEach((p) => { p.visible = true; });
     this.parts.doorHinge.rotation.y = DOOR_SHUT;
@@ -386,6 +389,20 @@ export class Level1View {
         keepReadable(g, this.layout.flip);
         this.minu.userData.hands.add(g);
         this.held = { id: m.holding, group: g };
+      }
+    }
+
+    // Whatever Minu handed Jinu, in Jinu's hands (until he uses it or pushes it back out).
+    const jh = lv.jinuHas?.id ?? null;
+    if ((this.jinuHeld?.id ?? null) !== jh) {
+      if (this.jinuHeld) this.jinu.userData.hands.remove(this.jinuHeld.group);
+      this.jinuHeld = null;
+      if (jh) {
+        const g = makeItem(jh);
+        g.scale.setScalar(0.7);
+        keepReadable(g, this.layout.flip);
+        this.jinu.userData.hands.add(g);
+        this.jinuHeld = { id: jh, group: g };
       }
     }
 

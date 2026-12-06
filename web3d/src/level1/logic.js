@@ -354,6 +354,15 @@ export const SPOTS = {
 };
 // Where Minu sits (or lies) on a seat: height of the seat and which way Minu faces.
 export const SEATS = { couch: { y: 0.45, face: 0 }, sofa: { y: 0.45, face: -Math.PI / 2 }, chair: { y: 0.47, face: 0 }, bigBed: { y: 0.6, face: Math.PI, nap: true } };
+// Jinu holds anything he didn't need for this long, then slides it back out under the door.
+export const JINU_KEEP = 8;
+export const JINU_PUSH_BACK = [
+  "Here, take it back. I'm BUSY!",
+  "I don't want this anymore. It's outside the door!",
+  'Your thing is outside the door, Minu!',
+  "Okay, I'm done with it. Bye-bye, thing!",
+];
+export const JINU_GIVE_BACK = ['Fine, take it back!', 'Here. Hmph.', "You want it BACK? Okay, okay.", 'Take it! It was boring anyway.'];
 // How long something stays frosty after the freezer (seconds).
 export const FROSTY_TIME = 40;
 // What Jinu says when Minu hands him something silly that he knows through the door.
@@ -741,6 +750,7 @@ export class Level1 {
     this.knocks = 0;                 // knocks in a row on the bathroom door
     this.madT = 0;                   // Jinu is SUPER MAD while this runs down
     this.guesses = {};               // how many times Jinu has guessed at each odd thing
+    this.jinuHas = null;             // { id, used, t } what Jinu is holding in the bathroom
     this.frosty = null;              // { id, t } the thing Minu just took out of the freezer
     this.pranks = {};                // how many times Minu has done each silly thing
     this.tvOn = false;
@@ -795,6 +805,19 @@ export class Level1 {
   sound(name) { this.emit('sound', { name }); }
   say(text, t = 2.5) { this.msg = text; this.msgT = t; }
   talk(text, t = 2.5) { this.jinuSay = text; this.jinuT = t; }
+  // Jinu takes something through the door. Things he needed he uses up (used: true, gone after a
+  // moment); anything else he holds for a while, then pushes back out the door so nothing gets stuck.
+  jinuTake(id, used) {
+    if (this.jinuHas && !this.jinuHas.used) this.jinuReturn();
+    this.jinuHas = { id, used, t: used ? 2.5 : JINU_KEEP };
+  }
+  jinuReturn(line) {
+    const d = SPOTS.door, j = this.jinuHas;
+    this.jinuHas = null;
+    this.addItem(j.id, d.x + 0.7, 0, d.z, d.floor);
+    this.sound('drop');
+    if (line) this.yell(line, 3);
+  }
   // Jinu shouts from the bathroom: heard anywhere in the house.
   yell(text, t = 3.5) {
     this.talk(text, t + 0.5);
@@ -818,7 +841,7 @@ export class Level1 {
   progress() { this.idle = 0; this.hintT = 0; }
   get room() { return roomAt(this.minu.x, this.minu.z, this.minu.floor); }
   get roomName() { return ROOMS[this.room].name; }
-  exists(id) { return this.minu.holding === id || this.floor.some((f) => f.id === id); }
+  exists(id) { return this.minu.holding === id || this.floor.some((f) => f.id === id) || (this.jinuHas?.id === id && !this.jinuHas.used); }
   activeIds() { return this.active.map((i) => DEMANDS[i][0]); }
   item(uid) { return this.floor.find((f) => f.uid === uid); }
   busy() { return this.state !== 'play' || this.rhinoRun !== null || this.stairs !== null; }
@@ -1074,6 +1097,10 @@ export class Level1 {
     if (this.washerT > 0) this.washerT -= dt;
     if (this.momT > 0) this.momT -= dt;
     if (this.cupboardT > 0) this.cupboardT -= dt;
+    if (this.jinuHas && (this.jinuHas.t -= dt) <= 0) {
+      if (this.jinuHas.used) this.jinuHas = null;
+      else this.jinuReturn(JINU_PUSH_BACK[(this.pranks.pushBack = (this.pranks.pushBack || 0) + 1) % JINU_PUSH_BACK.length]);
+    }
     if (this.state === 'win' || this.state === 'honk') { this.stateT += dt; return; }
     // Talking with Mom: the morning holds still (the bus clock too) and she keeps facing Minu.
     if (this.chatting) { this.momT = Math.max(this.momT, 0.3); return; }
@@ -1099,6 +1126,17 @@ export class Level1 {
         this.demandTimer = NEW_DEMAND_EVERY;
         this.sound('blip');
         if (this.roomName !== 'Upstairs hall') this.say(`Jinu yells: "${this.jinuSay}"`, 3.5);
+        // He already has it: Minu gave it to him early.
+        const j = this.jinuHas, want = DEMANDS[this.nextDemand - 1][0];
+        if (j && !j.used && j.id === want) {
+          this.delivered.push(this.active.pop());
+          j.used = true; j.t = 2.5;
+          if (this.firstItem === null) this.firstItem = want;
+          this.sound('deliver');
+          this.emit('deliver', { id: want });
+          this.yell(`Oh wait, I already HAVE my ${ITEMS[want].toLowerCase()}! Thanks, Minu!`, 3.5);
+          this.checkWin();
+        }
       }
     }
 
@@ -1240,7 +1278,7 @@ export class Level1 {
       return `Grab ${ITEMS[f.id].toLowerCase()}`;
     }
     const s = t.name;
-    if (s === 'door') return h ? 'Give to Jinu' : 'Knock';
+    if (s === 'door') return h ? 'Give to Jinu' : this.jinuHas && !this.jinuHas.used ? 'Ask for it back' : 'Knock';
     if (s === 'laundry') return 'Call Rhino!';
     if (s === 'piano') return 'Play piano';
     if (s === 'mom') return 'Talk to Mom';
@@ -1543,6 +1581,14 @@ export class Level1 {
     }
     if (kind === 'door') {
       const ids = this.activeIds();
+      if (!h && this.jinuHas && !this.jinuHas.used) {
+        // Ask for it back: Jinu hands it straight over.
+        m.holding = this.jinuHas.id;
+        this.jinuHas = null;
+        this.sound('pick');
+        this.talk(JINU_GIVE_BACK[(this.pranks.giveBack = (this.pranks.giveBack || 0) + 1) % JINU_GIVE_BACK.length], 3);
+        return true;
+      }
       if (!h) {
         this.knocks++;
         if (this.knocks >= MAD_KNOCKS) {
@@ -1563,6 +1609,7 @@ export class Level1 {
       if (h === 'burnt' && ids.includes('sneakers')) {
         this.delivered.push(this.active.splice(ids.indexOf('sneakers'), 1)[0]);
         m.holding = null;
+        this.jinuTake('burnt', true);
         if (this.firstItem === null) this.firstItem = 'sneakers';
         this.sound('deliver');
         this.emit('deliver', { id: 'sneakers' });
@@ -1576,6 +1623,7 @@ export class Level1 {
         if (frosty) this.frosty = null;
         this.delivered.push(this.active.splice(ids.indexOf(h), 1)[0]);
         m.holding = null;
+        this.jinuTake(h, true);
         if (this.firstItem === null) this.firstItem = h;
         this.sound('deliver');
         this.emit('deliver', { id: h });
@@ -1589,14 +1637,14 @@ export class Level1 {
         const n = this.guesses[key] || 0;
         this.guesses[key] = n + 1;
         this.talk(lines[n % lines.length], 3.5);
-        this.sound('wrong');
-        return true;
-      }
-      if (JINU_GIFTS[h]) { this.talk(JINU_GIFTS[h], 3.5); this.sound('wrong'); return true; }
-      if (DEMANDS.some((d) => d[0] === h)) this.talk("I didn't ask for that... yet!");
+      } else if (JINU_GIFTS[h]) this.talk(JINU_GIFTS[h], 3.5);
+      else if (DEMANDS.some((d) => d[0] === h)) this.talk("I didn't ask for that... yet!");
       else if (PACK.includes(h)) this.talk('That goes in my backpack!');
       else this.talk("That's not what I asked for!");
-      this.sound('wrong');
+      // He takes it anyway, holds it for a bit, then pushes it back out the door.
+      m.holding = null;
+      this.jinuTake(h, false);
+      this.sound('whoosh');
       return true;
     }
     if (kind === 'freezer') {
