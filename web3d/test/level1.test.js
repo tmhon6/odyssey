@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -493,4 +493,35 @@ test('the fridge and freezer chill what Minu holds, and the morning jobs still w
   lv.useSpot('toaster');
   run(lv, 3);
   assert.ok(lv.floor.some((f) => f.id === 'hotwaffle'));
+});
+
+test('light switches turn the lamps off and on, and Jinu notices', () => {
+  const lv = new Level1();
+  for (const name of Object.keys(SWITCHES)) {
+    use(lv, name);
+    assert.equal(lv.lights[SWITCHES[name]], false);
+    assert.equal(lv.actionWord(), 'Lights on');
+    lv.useSpot(name);
+    assert.equal(lv.lights[SWITCHES[name]], true);
+  }
+  lv.useSpot('lightBasement');
+  lv.useSpot('lightBasement');
+  lv.useSpot('lightBasement');
+  assert.equal(lv.pranks.lights, 5);   // only turning lights OFF annoys Jinu
+});
+
+test('the kitchen tap runs, things get washed in the sink, and the cupboard has surprises', () => {
+  const lv = new Level1();
+  use(lv, 'sink');
+  assert.equal(lv.tapOn, true);
+  assert.match(lv.jinuSay, /water/);
+  use(lv, 'cupboard');
+  assert.equal(lv.msg, CUPBOARD_FINDS[0]);
+  assert.ok(lv.cupboardT > 0);
+  use(lv, 'duck');
+  lv.place(SPOTS.sink.x, SPOTS.sink.z - 0.5, 0);
+  assert.equal(lv.actionWord(), 'Wash it');
+  lv.useSpot('sink');
+  assert.equal(holding(lv), 'duck');
+  assert.match(lv.msg, /floats/);
 });

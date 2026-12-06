@@ -333,6 +333,18 @@ function shell(group, floor, floors) {
   }
 }
 
+// A light switch on a wall: a plate and a little toggle (named `${name}Nub`, flipped by the view).
+function lightSwitch(name, x, z, ry) {
+  const g = new THREE.Group();
+  g.position.set(x, 1.2, z);
+  g.rotation.y = ry;
+  g.add(box('#f7f4ec', 0.12, 0.18, 0.02, [0, 0, 0], { r: 0.01, shadow: false }));
+  const nub = box('#e2ddd0', 0.035, 0.07, 0.03, [0, 0, 0.02], { r: 0.008, shadow: false });
+  nub.name = `${name}Nub`;
+  g.add(nub);
+  return spotGroup(name, g);
+}
+
 export function buildHouse() {
   const house = new THREE.Group();
   const floors = [];
@@ -462,8 +474,19 @@ export function buildHouse() {
     const cab = mat('#e9e6de', { roughness: 0.55 }), top = wood('#a87a4c');
     down.add(box(cab, 4.8, 0.88, 0.62, [14.0, 0.46, 1.65], { r: 0.02 }));
     down.add(box('#2f2c29', 4.8, 0.1, 0.56, [14.0, 0.05, 1.62], { r: 0.01 }));
-    for (let i = 0; i < 8; i++) down.add(box(cab, 0.56, 0.7, 0.03, [11.95 + i * 0.6, 0.5, 1.97], { r: 0.02 }));
-    for (let i = 0; i < 8; i++) down.add(box('#8c8880', 0.1, 0.015, 0.02, [11.95 + i * 0.6, 0.78, 2.0], { r: 0.005, mat: { metalness: 0.8, roughness: 0.3 }, shadow: false }));
+    for (let i = 1; i < 8; i++) down.add(box(cab, 0.56, 0.7, 0.03, [11.95 + i * 0.6, 0.5, 1.97], { r: 0.02 }));
+    for (let i = 1; i < 8; i++) down.add(box('#8c8880', 0.1, 0.015, 0.02, [11.95 + i * 0.6, 0.78, 2.0], { r: 0.005, mat: { metalness: 0.8, roughness: 0.3 }, shadow: false }));
+    // the first cupboard door swings open (see the view)
+    {
+      const hinge = new THREE.Group();
+      hinge.name = 'cupboardDoor';
+      hinge.position.set(11.95 - 0.28, 0, 1.97);
+      hinge.add(box(cab, 0.56, 0.7, 0.03, [0.28, 0.5, 0], { r: 0.02 }));
+      hinge.add(box('#8c8880', 0.1, 0.015, 0.02, [0.28, 0.78, 0.03], { r: 0.005, mat: { metalness: 0.8, roughness: 0.3 }, shadow: false }));
+      down.add(box('#5a524a', 0.5, 0.6, 0.02, [11.95, 0.5, 1.4], { r: 0.01, shadow: false }));   // the dark inside
+      spots.cupboard = spotGroup('cupboard', hinge);
+      down.add(spots.cupboard);
+    }
     down.add(box(top, 4.9, 0.05, 0.68, [14.0, 0.92, 1.68], { r: 0.01 }));
     // the stove
     down.add(box('#c9ccce', 0.76, 0.92, 0.66, [14.9, 0.46, 1.66], { r: 0.02, mat: { metalness: 0.75, roughness: 0.3 } }));
@@ -474,6 +497,14 @@ export function buildHouse() {
     down.add(box(top, 3.4, 0.05, 0.7, [14.75, 0.92, 6.78], { r: 0.01 }));
     down.add(box('#c9ced6', 1.2, 0.05, 0.5, [14.75, 0.95, 6.7], { r: 0.03, mat: { metalness: 0.7, roughness: 0.25 }, shadow: false }));
     down.add(rod('#c9ced6', 0.03, 0.35, [14.75, 1.12, 7.0], { mat: { metalness: 0.7, roughness: 0.25 } }));
+    // the spout, and the water that runs from it while the tap is on
+    down.add(box('#c9ced6', 0.05, 0.05, 0.26, [14.75, 1.29, 6.88], { r: 0.02, mat: { metalness: 0.7, roughness: 0.25 } }));
+    const water = mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.3, 10, 1, true), new THREE.MeshStandardMaterial({ color: '#cfe9ff', transparent: true, opacity: 0.6, roughness: 0.05, emissive: '#6fa8d8', emissiveIntensity: 0.3 }), { pos: [14.75, 1.12, 6.77], shadow: false });
+    water.name = 'tapWater';
+    water.visible = false;
+    down.add(water);
+    spots.sink = spotGroup('sink');
+    down.add(spots.sink);
 
     const fr = new THREE.Group();
     fr.position.set(9.05, 0, SPOTS.fridge.z);
@@ -711,6 +742,10 @@ export function buildHouse() {
 
   // == The basement ==============================================================
   buildBasement(basement);
+  // light switches (see SWITCHES in logic.js)
+  down.add(spots.lightLiving = lightSwitch('lightLiving', 8.39, -0.2, -Math.PI / 2));
+  down.add(spots.lightKitchen = lightSwitch('lightKitchen', 16.85, 1.36, 0));
+  basement.add(spots.lightBasement = lightSwitch('lightBasement', 17.09, 3.0, -Math.PI / 2));
 
   // -- the roof over the kitchen addition (part of the upstairs, so it hides with it) --
   {

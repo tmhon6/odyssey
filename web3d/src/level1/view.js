@@ -1,6 +1,6 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, FRONT_Z, BACK_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath } from './logic.js';
+import { Level1, HOUSE_W, FRONT_Z, BACK_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath, SWITCHES } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { decorate } from './decor.js';
@@ -338,7 +338,7 @@ export class Level1View {
     this.parts.storeys[1].visible = vf === 1;
     const shaft = (this._shaft ??= this.parts.storeys[0].getObjectByName('stairShaft'));
     if (shaft) shaft.visible = vf === 0;
-    this.decor.update(vf, this.minu.position);
+    this.decor.update(vf, this.minu.position, lv.lights);
     this.parts.storeys[0].visible = vf >= 0;
     this.parts.foundation.visible = vf >= 0;
     this.parts.basement.visible = vf === -1;
@@ -450,6 +450,22 @@ export class Level1View {
       const m = this.tvMesh.material;
       if (this.tvOn) { m.emissive.setHSL((t * 0.4) % 1, 0.7, 0.35 + Math.sin(t * 13) * 0.08); m.emissiveIntensity = 1.4; }
       else if (m.emissiveIntensity) { m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; }
+    }
+
+    // Light switches flip, the kitchen tap runs, the cupboard door swings open.
+    for (const [name, sw] of Object.entries(SWITCHES)) {
+      const nub = (this._nubs ??= {})[name] ??= this.root.getObjectByName(`${name}Nub`);
+      if (nub) nub.rotation.x = lv.lights[sw] ? -0.35 : 0.35;
+    }
+    this.tapWater ??= this.root.getObjectByName('tapWater');
+    if (this.tapWater) {
+      this.tapWater.visible = lv.tapOn;
+      if (lv.tapOn) this.tapWater.scale.x = this.tapWater.scale.z = 1 + Math.sin(t * 40) * 0.15;
+    }
+    this.cupDoor ??= this.root.getObjectByName('cupboardDoor');
+    if (this.cupDoor) {
+      const want = lv.cupboardT > 0 ? -1.7 : 0;
+      this.cupDoor.rotation.y += (want - this.cupDoor.rotation.y) * Math.min(1, dt * 10);
     }
 
     // The washer dances while it rumbles.

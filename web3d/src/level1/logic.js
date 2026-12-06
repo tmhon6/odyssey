@@ -226,6 +226,8 @@ export const MISCHIEF = {
   freezer: { 3: 'Shut the freezer!', 6: 'Brrr! I can feel the cold from up here!', mad: 'MINUUU! THE FREEZER IS NOT A TOY!!! 😡' },
   toaster: { 2: 'Did the toaster just pop? Is that my waffle?', 5: "Stop teasing me with the toaster, I'm STARVING!", mad: 'MINUUU! I WANT A REAL WAFFLE!!! 😡' },
   piano: { 2: 'Is that a song or a cat?', 4: 'Play something I know!', 7: "Minu, I'm trying to brush my teeth!", mad: 'MINUUU! THAT PIANO IS SO LOUD!!! 😡' },
+  lights: { 2: 'Hey! Who turned off the lights?!', 5: 'Stop flicking the lights, Minu!', 8: 'Is it a disco down there?!', mad: 'MINUUU! LEAVE THE LIGHTS ALONE!!! 😡' },
+  tap: { 1: 'Is that water running?', 4: 'Turn off the tap! Mom says save water!', 7: 'Are you flooding the kitchen?!', mad: 'MINUUU! STOP PLAYING WITH THE WATER!!! 😡' },
   throw: { 2: 'What was that THUMP?', 4: 'Are you throwing things?!', 7: "Mom! Minu's throwing stuff!", mad: 'MINUUU! STOP THROWING THINGS!!! 😡' },
   bounce: { 3: 'Are you jumping on the bed?!', 7: "You'll break it! Then where will we sleep?", mad: 'MINUUU! NO JUMPING ON THE BEDS!!! 😡' },
 };
@@ -247,6 +249,8 @@ export const PUT_IN = {
   toaster: { any: 'POP! One toasty warm {n}!', banana: 'POP! A hot squishy banana. Yuck... or yum?', apple: 'POP! A baked apple. Smells like pie!', duck: 'POP! A toasty duck. Quack... ouch!', ball: 'BOING! The ball shoots out of the toaster!', pillow: 'POP! The warmest pillow ever. Nap time?', book: 'POP! A toasty story. The pages are all crispy!', socks: 'POP! Warm dino socks. So cozy!', blocks: 'POP! Hot blocks! Ow ow ow!' },
   fridge: { any: 'Brrr! You put the {n} in the fridge... and take it out again. Nice and cold!', duck: 'The duck says: QUACK! (That means "too cold!")', book: 'A cold story! Brrr.', pillow: 'A cool pillow. Ahhh, nice.' },
   freezer: { any: 'You freeze the {n}. It comes out frosty! Brrr!', banana: 'A frozen banana! Banana popsicle!', duck: 'A frozen duck! Quack-sicle!', socks: 'Frozen socks! Jinu will LOVE these. (He will not.)' },
+  sink: { any: 'Splish splash! A wet, shiny {n}.', duck: 'The duck floats in the sink! Quack quack!', book: 'Oh no, a soggy book! Drip drip.', ball: 'The ball bobs in the water. Boing... blub.', pillow: 'A soggy pillow. SQUISH.', socks: 'Wet dino socks. Squelch!', sneakers: 'Washed sneakers! Squeaky clean... and soaking wet.' },
+  cupboard: { any: 'You hide the {n} in the cupboard... then take it back out. Great hiding spot!', duck: 'The duck hides with the pots. Quack?', ball: 'The ball rolls around in the cupboard. CLANG CLANG CLANG!' },
   washer: { any: 'Rumble rumble... out comes a squeaky clean {n}!', duck: 'Rumble rumble... the duck went for a swim! Quack quack!', pillow: 'Rumble rumble... the pillow is all fluffy now!', book: 'Rumble rumble... oh no, a soggy book!', socks: 'Rumble rumble... clean dino socks! They smell like flowers.', ball: 'BOINGBOINGBOING! The ball bounces around in the washer!' },
 };
 const WASHER_OUT = [12.3, 0, 4.9, -1];
@@ -277,7 +281,23 @@ export const SPOTS = {
   tv: { x: 4.2, z: 3.3, floor: -1, label: 'TV' },
   washer: { x: 12.3, z: 5.8, floor: -1, label: 'Washing machine' },
   mom: { x: 3.4, z: -2.2, floor: 1, label: 'Mom' },
+  // switches, taps and cupboards
+  lightLiving: { x: 8.35, z: -0.2, floor: 0, label: 'Light switch' },
+  lightKitchen: { x: 16.85, z: 1.4, floor: 0, label: 'Light switch' },
+  lightBasement: { x: 17.05, z: 3.0, floor: -1, label: 'Light switch' },
+  sink: { x: 14.75, z: 6.45, floor: 0, label: 'Kitchen tap' },
+  cupboard: { x: 11.95, z: 2.05, floor: 0, label: 'Cupboard' },
 };
+// Which lamps each light switch works: 'living' (living and dining room), 'kitchen', 'basement'.
+export const SWITCHES = { lightLiving: 'living', lightKitchen: 'kitchen', lightBasement: 'basement' };
+export const CUPBOARD_FINDS = [
+  'CLANG! Pots and pans fall out! (You put them back.)',
+  'Cereal boxes. So many cereal boxes.',
+  'A secret stash of cookies! Better not... the bus is coming.',
+  'Plastic boxes with no lids. Every single time.',
+  'A toy spider says hi! 🕷️',
+  'Just plates. Very boring plates.',
+];
 
 // Where things start: [id, x, y, z, floor, where]. y is the height of what they sit on, and
 // `where` is how Bob describes the place in a hint. On a "shuffled" morning the things swap places.
@@ -596,6 +616,10 @@ export class Level1 {
     for (const [id, x, y, z, floor] of JUNK) this.floor.push({ uid: this.floor.length + 1, id, x, y, z, floor });
     this.nextUid = this.floor.length + 1;
     this.cooking = null;             // something (not a waffle) in the toaster or washer
+    this.lights = { living: true, kitchen: true, basement: true };
+    this.tapOn = false;
+    this.cupboardT = 0;              // the cupboard door stays open while this runs down
+    this.finds = 0;
     this.thrown = 0;
     this.packed = [];
     this.delivered = [];
@@ -941,6 +965,7 @@ export class Level1 {
     if (this.madT > 0) this.madT -= dt;
     if (this.washerT > 0) this.washerT -= dt;
     if (this.momT > 0) this.momT -= dt;
+    if (this.cupboardT > 0) this.cupboardT -= dt;
     if (this.state === 'win' || this.state === 'honk') { this.stateT += dt; return; }
     // Talking with Mom: the morning holds still (the bus clock too) and she keeps facing Minu.
     if (this.chatting) { this.momT = Math.max(this.momT, 0.3); return; }
@@ -1080,6 +1105,9 @@ export class Level1 {
     if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : s === 'washer' && this.washerT > 0 ? 'Rumbling!' : MISCHIEF[s].word;
     if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h === 'sneakers' ? 'Toast sneakers?!' : h ? 'Toast it?!' : 'Pop it';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
+    if (SWITCHES[s]) return this.lights[SWITCHES[s]] ? 'Lights off' : 'Lights on';
+    if (s === 'sink') return h ? 'Wash it' : this.tapOn ? 'Tap off' : 'Tap on';
+    if (s === 'cupboard') return h ? 'Hide it' : 'Open cupboard';
     if (s === 'fridge' && h) return 'Chill it';
     if (s === 'freezer' && h) return 'Freeze it';
     return `Open ${SPOTS[s].label.toLowerCase()}`;
@@ -1185,6 +1213,13 @@ export class Level1 {
     if (kind === 'fridge' && h === 'cup') return false;
     const m = this.minu;
     const line = (lines[h] || lines.any).replace('{n}', ITEMS[h].toLowerCase());
+    if (kind === 'sink' || kind === 'cupboard') {
+      if (kind === 'sink' && !this.tapOn) { this.tapOn = true; this.emit('tap', { on: true }); }
+      if (kind === 'cupboard') this.cupboardT = 1.5;
+      this.sound(kind === 'sink' ? 'splash' : 'clang');
+      this.say(line, 3);
+      return true;
+    }
     if (kind === 'fridge' || kind === 'freezer') {
       this.sound('fridge');
       this.say(line, 3);
@@ -1237,6 +1272,29 @@ export class Level1 {
       if (h) { this.say('Put it down first, then play!'); return false; }
       m.moving = false;
       this.emit('piano');
+      return true;
+    }
+    if (SWITCHES[kind]) {
+      const sw = SWITCHES[kind];
+      this.lights[sw] = !this.lights[sw];
+      this.sound('click');
+      this.say(this.lights[sw] ? 'Click! Lights on.' : 'Click! Lights off. Spooky...', 1.6);
+      this.emit('lights', { sw, on: this.lights[sw] });
+      if (!this.lights[sw]) this.mischief('lights');
+      return true;
+    }
+    if (kind === 'sink') {
+      this.tapOn = !this.tapOn;
+      this.sound(this.tapOn ? 'splash' : 'click');
+      this.say(this.tapOn ? 'Whoosh! The water is running.' : 'Tap off. Drip... drip.', 1.6);
+      this.emit('tap', { on: this.tapOn });
+      if (this.tapOn) this.mischief('tap');
+      return true;
+    }
+    if (kind === 'cupboard') {
+      this.cupboardT = 2;
+      this.sound('clang');
+      this.say(CUPBOARD_FINDS[this.finds++ % CUPBOARD_FINDS.length], 2.5);
       return true;
     }
     if (kind === 'mom') {
