@@ -1,7 +1,7 @@
 // Level 12: Cyclops. 4:30 pm, a behind-the-back boxing bout in the park.
 //
-// Sy, the big kid in a one-lens visor, blocks the way home. Watch his tell, dodge or duck, then
-// punch while he is off balance. Cartoon punches only. These are the same rules as the 8-bit
+// Sy, the big kid in a one-lens visor, blocks the way home. Minu and Jinu box him as a tag team:
+// TAG swaps who is in the ring. Watch his tell, dodge or duck, then punch while he is off balance. Cartoon punches only. These are the same rules as the 8-bit
 // version (game/level12.py), written as plain data plus step(), so the tests can play a bout.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 
@@ -14,6 +14,7 @@ export const FIGHTERS = {
   rhino: ['Rhino', 10, 0.46, 0.42, 0.22],
   bob: ['Bob', 4, 0.15, 0.42, 0.22],
   yellowy: ['Yellowy', 5, 0.25, 0.58, 0.32],
+  jinu: ['Jinu', 5, 0.22, 0.42, 0.26],     // the little brother: lighter punches, quicker hands
 };
 
 export const TELL = { haymaker: 0.95, belly: 0.95, fake: 0.85 };
@@ -32,7 +33,7 @@ export function newFighter(kind, slot) {
 }
 
 export function newBout({ roster = null, coop = false, rnd = Math.random } = {}) {
-  roster ??= [['minu', 0]];
+  roster ??= [['minu', 0], ['jinu', 0]];
   return {
     phase: 'intro', pt: 0, round: 1, clock: ROUND_TIME,
     sy: { stam: 100, mode: 'idle', t: 1.5, atk: '', kd: 0, flash: 0, count: 0 },
@@ -82,6 +83,15 @@ export function step(st, inputs, dt) {
     if (st.pt > 3) {
       const f = st.f[st.act];
       f.hp = 60; f.state = 'idle'; f.st = 0;
+      // In a tag team the brother who is still standing jumps in to help.
+      if (!st.coop && st.f.length > 1) {
+        st.act = (st.act + 1) % st.f.length;
+        const nf = st.f[st.act];
+        nf.state = 'idle'; nf.st = 0; nf.moved = false;
+        st.tagcool = 1.2;
+        fx(st, 'tag');
+        say(st, `${FIGHTERS[nf.kind][0]} jumps in!`, 2);
+      }
       st.phase = 'fight'; st.pt = 0;
       sy.mode = 'idle'; sy.t = 1.5;
     }
@@ -124,8 +134,24 @@ function restBench(st, dt) {
   });
 }
 
+/** Swap the brothers (one player, tag team): the other one climbs in and the tired one rests. */
+export function swap(st) {
+  if (st.coop || st.f.length < 2 || st.tagcool > 0) return false;
+  const cur = st.f[st.act];
+  if (cur.state === 'hit' || cur.state === 'down') return false;
+  st.act = (st.act + 1) % st.f.length;
+  st.tagcool = 1.2;
+  const nf = st.f[st.act];
+  nf.state = 'idle'; nf.st = 0; nf.moved = false;
+  fx(st, 'tag');
+  pop(st, 'TAG!', 'me', 'y');
+  say(st, `${FIGHTERS[nf.kind][0]} jumps in!`);
+  return true;
+}
+
 function stepTag(st, inputs) {
   for (const [slot, inp] of Object.entries(inputs)) {
+    if (inp.pressed.has('swap')) swap(st);
     if (!inp.pressed.has('tag')) continue;
     if (!st.coop) {
       if (st.rhino > 0 && st.rx < 0) {
@@ -184,7 +210,7 @@ function stepFighter(st, inputs, dt) {
       fx(st, 'block');
       pop(st, 'BLOCK', side === 'punchL' ? 'syL' : 'syR', 'G');
     }
-    if (tired && st.rnd() < 0.3) say(st, `${FIGHTERS[f.kind][0]} is tired!${st.coop ? ' TAG!' : ''}`);
+    if (tired && st.rnd() < 0.3) say(st, `${FIGHTERS[f.kind][0]} is tired!${st.coop || st.f.length > 1 ? ' TAG!' : ''}`);
   }
 }
 
@@ -298,7 +324,7 @@ function stepDog(st, inputs, dt) {
       d.state = 'leave'; d.t = 0;
       if (f.state === 'idle') { f.state = 'hit'; f.st = 0.8; }
       pop(st, 'WOOF!', 'dog', 'R');
-      say(st, 'Cerberus jumped up! Minu wobbles.');
+      say(st, `Cerberus jumped up! ${FIGHTERS[f.kind][0]} wobbles.`);
     }
   } else if (d.state === 'leave') {
     d.x += 0.7 * dt;

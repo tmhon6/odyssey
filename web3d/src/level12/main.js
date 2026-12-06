@@ -1,4 +1,5 @@
-// Level 12 in smooth 3D: the boxing bout in the park, seen from just behind Minu.
+// Level 12 in smooth 3D: the boxing bout in the park, seen from just behind whichever brother is
+// in the ring. Minu and Jinu are a tag team; the one resting cheers from the ropes.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
 import { createStage, fullScreen, saveMemory, screenOf, params, $, coarse } from '../stage.js';
@@ -35,11 +36,15 @@ async function start() {
   const sy = makeSy();
   sy.position.set(0, 0.12, SY_Z);
   scene.add(sy);
-  // Jinu cheers by the swings
-  const jinu = makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', style: 'jinu', scale: 0.86 });
-  jinu.position.set(-3.9, 0, -2.6);
-  jinu.rotation.y = 0.7;
+  // Jinu boxes too: the brothers tag in and out, and the one resting cheers by the ropes
+  const jinu = gloveUp(makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', style: 'jinu', scale: 0.86 }), '#3f9a4a');
+  const BENCH = new THREE.Vector3(-RING - 0.4, 0, -1.5);      // outside the ropes, where we can see him
+  const BENCH_FACE = Math.atan2(-BENCH.x, -BENCH.z + MINU_Z);
+  jinu.position.copy(BENCH);
+  jinu.rotation.y = BENCH_FACE;
   scene.add(jinu);
+  const KIDS = { minu, jinu };
+  const inRing = () => KIDS[st.f[st.act].kind] ?? minu;
   // the stuffies wait on the corner stool, and Rhino charges in when called
   const bob = makeBob(), yellowy = makeYellowy(), rhinoSeat = makeRhino();
   const STOOL = new THREE.Vector3(RING + 0.75, 0.51, RING - 0.1);
@@ -87,7 +92,7 @@ async function start() {
       return [headAt.x + x, headAt.y - (name === 'sy' ? -0.1 : 0.45), headAt.z];
     }
     if (name === 'dog') return [dog.position.x, 1.0, dog.position.z];
-    minu.userData.head.getWorldPosition(headAt);
+    inRing().userData.head.getWorldPosition(headAt);
     return [headAt.x, headAt.y + 0.3, headAt.z];
   }
 
@@ -112,7 +117,7 @@ async function start() {
   }
   const KEYMAP = {
     arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowdown: 'down', s: 'down',
-    j: 'a', z: 'a', k: 'b', x: 'b', l: 'star', w: 'star', arrowup: 'star', t: 'treat', r: 'tag', c: 'tag',
+    j: 'a', z: 'a', k: 'b', x: 'b', l: 'star', w: 'star', arrowup: 'star', t: 'treat', r: 'tag', c: 'tag', f: 'swap', e: 'swap', q: 'swap',
   };
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
@@ -205,6 +210,10 @@ async function start() {
     $('dodgepad').hidden = !fighting;
     $('punchpad').hidden = !fighting;
     $('rhinobtn').disabled = st.rhino === 0 || st.rx >= 0;
+    const other = st.f[(st.act + 1) % st.f.length];
+    $('tagbtn').hidden = st.f.length < 2;
+    $('tagbtn').disabled = st.tagcool > 0 || ['hit', 'down'].includes(f.state);
+    $('tagwho').textContent = FIGHTERS[other.kind][0].toUpperCase();
     const sayOn = st.mt > 0 && st.msg && ['fight', 'sydown', 'fdown'].includes(st.phase);
     $('say').hidden = !sayOn;
     if (sayOn) $('say').textContent = st.msg;
@@ -236,9 +245,26 @@ async function start() {
   }
 
   // -- how everyone moves ------------------------------------------------------------------------
-  const minuPose = { l: 0, r: 0, crouch: 0, lean: 0, twist: 0, up: 0 };
-  function poseMinu(dt, t) {
-    const f = st.f[st.act];
+  function poseKids(dt, t) {
+    for (const [i, f] of st.f.entries()) {
+      const kid = KIDS[f.kind];
+      if (!kid) continue;
+      if (i === st.act) poseBoxer(kid, f, dt, t);
+      else poseBench(kid, dt, t);
+    }
+  }
+  // the brother who is resting: back by the ropes, jumping and cheering
+  function poseBench(kid, dt, t) {
+    const k = Math.min(1, dt * 7);
+    kid.position.x += (BENCH.x - kid.position.x) * k;
+    kid.position.z += (BENCH.z - kid.position.z) * k;
+    const near = Math.hypot(kid.position.x - BENCH.x, kid.position.z - BENCH.z) < 0.3;
+    kid.position.y = near && st.phase !== 'lose' ? Math.abs(Math.sin(t * 5)) * 0.12 : 0;
+    kid.rotation.x += (0 - kid.rotation.x) * k;
+    kid.rotation.y += (BENCH_FACE - kid.rotation.y) * k;
+    animateKid(kid, dt, !near, st.phase === 'lose' ? false : 'cheer', t);
+  }
+  function poseBoxer(minu, f, dt, t) {
     const s = f.state;
     const p = { l: 0, r: 0, crouch: 0.12, lean: 0, twist: 0, up: 0 };
     let x = 0, rotX = 0, y = 0.12;
@@ -253,10 +279,13 @@ async function start() {
     if (st.phase === 'win') { p.l = 0.6; p.r = 0; p.crouch = 0; }
     const bounce = s === 'idle' && st.phase === 'fight' ? Math.abs(Math.sin(t * 5)) * 0.03 : 0;
     boxPose(minu, p, dt, 22);
-    minu.position.x += (x - minu.position.x) * Math.min(1, dt * 16);
-    minu.position.y = y + bounce;
+    // a brother who has just tagged in climbs through the ropes to the middle
+    const entering = Math.abs(minu.position.z - MINU_Z) > 0.15;
+    minu.position.x += (x - minu.position.x) * Math.min(1, dt * (entering ? 6 : 16));
+    minu.position.z += (MINU_Z - minu.position.z) * Math.min(1, dt * 6);
+    minu.position.y = entering ? (Math.abs(minu.position.x) < RING ? 0.12 : 0) : y + bounce;
     minu.rotation.x += (rotX - minu.rotation.x) * Math.min(1, dt * 6);
-    Object.assign(minuPose, p);
+    minu.rotation.y += (Math.PI - minu.rotation.y) * Math.min(1, dt * 8);
   }
   function poseSy(dt, t) {
     const s = st.sy;
@@ -334,8 +363,9 @@ async function start() {
     } else {
       // high enough to see Sy's face over Minu's head, a little to Minu's left
       const back = portrait ? 4.2 : 2.9;
-      want.set(0.42 + minu.position.x * 0.35, portrait ? 2.75 : 2.45, MINU_Z + back);
-      wantLook.set(0.1 + minu.position.x * 0.15, portrait ? 1.25 : 1.45, SY_Z);
+      const me = inRing();
+      want.set(0.42 + THREE.MathUtils.clamp(me.position.x, -0.6, 0.6) * 0.35, portrait ? 2.75 : 2.45, MINU_Z + back);
+      wantLook.set(0.1 + THREE.MathUtils.clamp(me.position.x, -0.6, 0.6) * 0.15, portrait ? 1.25 : 1.45, SY_Z);
       if (phase === 'sydown') wantLook.set(0, 0.7, SY_Z - 0.4);
     }
     if (params.has('cam')) { const c = params.get('cam').split(',').map(Number); want.set(c[0], c[1], c[2]); wantLook.set(c[3], c[4], c[5]); camFresh = true; }
@@ -387,12 +417,10 @@ async function start() {
       lastPhase = st.phase;
     }
     if (mode !== 'paused') {
-      poseMinu(dt, t);
+      poseKids(dt, t);
       poseSy(dt, t);
       poseDog(dt, t);
       poseRhino(dt, t);
-      animateKid(jinu, dt, false, 'cheer', t);
-      jinu.position.y = Math.abs(Math.sin(t * 5)) * 0.14;
       for (const [i, seat] of park.seats.entries()) seat.rotation.x = Math.sin(t * 1.1 + i * 2) * 0.12;
       yellowy.rotation.z = Math.sin(t * 2) * 0.06;
       park.animate(t);
@@ -402,7 +430,7 @@ async function start() {
   }, { busy: () => mode === 'play' });
 
   stage.resize();
-  if (params.has('shots')) window.__odyssey = { stage, st: () => st, set: (s) => { st = s; }, minu, sy, dog, rhino, begin, park };
+  if (params.has('shots')) window.__odyssey = { stage, st: () => st, set: (s) => { st = s; }, minu, jinu, sy, dog, rhino, begin, park };
 }
 
 start().catch((err) => {
