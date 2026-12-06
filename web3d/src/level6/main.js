@@ -121,7 +121,7 @@ level({
         animateKid(leo, dt, false, mode === 'won' ? 'cheer' : null, t);
         camera.position.set(0, 6.2, 4.6);
         camera.lookAt(0, 0.6, -0.3);
-        if (camera.aspect < 1) { camera.position.set(0, 9.5, 5.5); camera.lookAt(0, 0.6, -0.2); }
+        if (camera.aspect < 1) { camera.position.set(0, 13, 4.2); camera.lookAt(0, 0.6, -0.4); }
       },
     };
   },

@@ -137,8 +137,9 @@ level({
           }
           animateKid(jinu, dt, moving, null, t);
           const p = jinu.position;
-          camera.position.set(clamp(p.x, -1, 14) * 0.7, 11, p.z * 0.4 + 8);
-          camera.lookAt(clamp(p.x, -1, 14) * 0.7, 0, p.z * 0.4);
+          const portrait = camera.aspect < 1, cx = portrait ? clamp(p.x, -3, 16) : clamp(p.x, -1, 14) * 0.7;
+          camera.position.set(cx, portrait ? 17 : 11, p.z * 0.4 + (portrait ? 9 : 8));
+          camera.lookAt(cx, 0, p.z * 0.4);
         } else {
           if (run) {
             raceT += dt;
