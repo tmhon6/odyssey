@@ -12,6 +12,7 @@ import { createSky, createLights, createPipeline, pixelRatioFor, useWebGL, QUALI
 import { mountSwitch, mountMute } from './switch.js';
 import { mountLevelPicker } from './levelpick.js';
 import { upgradeTextures } from './textures.js';
+import { mountMomChat } from './level1/momchat.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -692,6 +693,13 @@ async function start() {
     audio.music(true);
   }
   view.onPiano = enterPiano;
+  // Talking with Mom: a box to type in. The morning holds still until Minu says bye.
+  const momChat = mountMomChat({
+    getLevel: () => view.lv, audio, coarse,
+    onOpen: () => { if (mode === 'play') mode = 'mom'; },
+    onClose: () => { if (mode === 'mom') mode = 'play'; },
+  });
+  view.onMomChat = (line) => momChat.show(line);
   $('pianoexit').onclick = leavePiano;
 
   const keys = new Set();
@@ -704,6 +712,7 @@ async function start() {
       e.preventDefault();
       return;
     }
+    if (mode === 'mom') { if (k === 'escape') momChat.close(); return; }
     if (e.repeat && !k.startsWith('arrow')) return;
     keys.add(k);
     if (mode === 'title' && (k === 'enter' || k === ' ')) { if (!$('play').disabled) begin(); return; }
@@ -780,7 +789,7 @@ async function start() {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     t += dt;
-    if (mode === 'play' || mode === 'piano') {
+    if (mode === 'play' || mode === 'piano' || mode === 'mom') {
       if (mode === 'play') steer(dt);
       view.update(dt, t);
       if (mode === 'piano' && view.lv.state !== 'play') leavePiano();
