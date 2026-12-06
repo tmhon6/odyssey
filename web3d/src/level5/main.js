@@ -32,7 +32,7 @@ level({
         plats.push({ x0: x, x1: x + w, top: h });
         if (r() < 0.6) juices.push(x + w / 2);
         x += w + 2 + r() * 2;
-      } else if (kind < 0.8) {
+      } else if (kind < 0.85) {
         const m = pillow(1.2, 0.8, '#b79ced');
         m.position.set(x + 0.6, 0.4, 0); scene.add(m);
         cozies.push({ x: x + 0.6, obj: m });
@@ -119,9 +119,9 @@ level({
               if (Math.hypot(n.obj.position.x - px, n.obj.position.y - (py + 0.8)) < 0.8) { n.hit = true; n.obj.visible = false; sleepy += 0.18; k.play('chime'); k.say('A sleepy song note… zzz', 1.2); }
             }
             juiceObjs.forEach((j) => {
-              if (j.visible && Math.hypot(j.position.x - px, j.position.y - (py + 0.7)) < 0.9) { j.visible = false; sleepy = Math.max(0, sleepy - 0.4); k.play('deliver'); k.say('🧃 Slurp! Wide awake!', 1.2); }
+              if (j.visible && Math.hypot(j.position.x - px, j.position.y - (py + 0.7)) < 0.9) { j.visible = false; sleepy = Math.max(0, sleepy - 0.3); k.play('deliver'); k.say('🧃 Slurp! Wide awake!', 1.2); }
             });
-            sleepy = clamp(sleepy + dt * 0.012, 0, 1);
+            sleepy = clamp(sleepy + dt * 0.025, 0, 1);
             if (sleepy >= 1) { doze = 2.2; k.big('Zzz…', 2); k.play('lose'); }
             best = Math.max(best, px);
             if (px >= END - 0.8) { k.remember({ level5: true }); k.win('Jinu stayed awake and finished his drawing: a sunny house and a dog. He gives it a big smile.', 'Still awake!'); }

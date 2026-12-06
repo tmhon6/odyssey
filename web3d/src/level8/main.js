@@ -6,11 +6,11 @@
 import { level, cast, box, THREE, animateKid, mat } from '../kit/kit.js';
 import { COLS, ROWS, PIECES, rotate, fits, place, clearRows } from './blocks.js';
 
-const GOAL = 5;
+const GOAL = 8;
 
 level({
   n: 8,
-  intro: 'Lunch time! Stack Jinu\'s lunch neatly on his tray. Fill a whole row and one of the giant big kids chomps it up. Five rows and Jinu can find a seat.',
+  intro: 'Lunch time! Stack Jinu\'s lunch neatly on his tray. Fill a whole row and one of the giant big kids chomps it up. Eight rows and Jinu can find a seat.',
   how: ['Left and right: drag or flick on the left (or arrows).', '<b>TURN</b> (or Space / up) turns the piece. <b>DROP</b> (or Shift / down) drops it.', 'If the tray fills up, food fight! It clears and you keep going.'],
   a: 'TURN', b: 'DROP',
   setup(k) {
@@ -84,7 +84,7 @@ level({
           }
           if (input.pressB()) { while (fits(grid, cur.cells, cur.x, cur.y - 1)) cur.y--; lock(); changed = true; fall = 0; }
           fall += dt;
-          if (cur && fall > Math.max(0.35, 0.8 - cleared * 0.08)) {
+          if (cur && fall > Math.max(0.22, 0.65 - cleared * 0.06)) {
             fall = 0;
             if (fits(grid, cur.cells, cur.x, cur.y - 1)) cur.y--; else lock();
             changed = true;

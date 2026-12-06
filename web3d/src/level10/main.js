@@ -28,7 +28,7 @@ level({
       scene.add(box(HALF * 2 + 14, 0.1, ROW, isRoad ? '#4a4c52' : r[0] === 'c' ? '#d8cbb0' : '#c9c4b8', [0, 0.05, z(i)], { rough: 0.95, shadow: false }));
       if (isRoad && ROWS[i + 1]?.[0] === 'r') for (let x = -HALF - 6; x < HALF + 6; x += 2) scene.add(box(1, 0.02, 0.1, '#f2f2f2', [x, 0.11, z(i) - ROW / 2], { shadow: false }));
       if (r[0] === 'r') {
-        const n = r[2] === 'bus' ? 2 : r[2] === 'car' ? 3 : 3;
+        const n = r[2] === 'bus' ? 2 : r[2] === 'car' ? 4 : 4;
         for (let j = 0; j < n; j++) {
           const obj = makeMover(r[2]);
           obj.rotation.y = r[1] > 0 ? 0 : Math.PI;
@@ -70,7 +70,7 @@ level({
       update(dt, t, mode) {
         const run = mode === 'play';
         for (const m of movers) {
-          m.x += m.speed * dt;
+          m.x += m.speed * dt * 1.45;
           if (m.x > HALF + 4) m.x -= HALF * 2 + 8;
           if (m.x < -HALF - 4) m.x += HALF * 2 + 8;
           m.obj.position.set(m.x, 0, z(m.row));
