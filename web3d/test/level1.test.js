@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS, SEATS, JINU_GIFTS } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS, SEATS, JINU_GIFTS, MICROWAVE, MICROWAVE_MOM, ITEMS } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -363,7 +363,7 @@ test('silly stuff: the doorbell and the TV annoy Jinu, and the 10th time he is S
   assert.equal(lv.actionWord(), 'TV off');
 });
 
-test('more silly stuff: the washer dances and an empty toaster pops', () => {
+test('more silly stuff: the washer dances and the empty microwave beeps', () => {
   const lv = new Level1();
   lv.place(SPOTS.washer.x, SPOTS.washer.z - 0.4, -1);
   assert.equal(lv.actionWord(), 'Start washer');
@@ -372,7 +372,7 @@ test('more silly stuff: the washer dances and an empty toaster pops', () => {
   assert.equal(lv.jinuSay, MISCHIEF.washer[1]);
   assert.equal(lv.actionWord(), 'Rumbling!');
   lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
-  assert.equal(lv.actionWord(), 'Pop it');
+  assert.equal(lv.actionWord(), 'Beep beep');
   lv.useSpot('toaster');
   lv.useSpot('toaster');
   assert.equal(lv.jinuSay, MISCHIEF.toaster[2]);
@@ -389,11 +389,11 @@ test("Mom is in Mom and Dad's room and tells Minu to help his brother", () => {
   assert.ok(lv.msg.length > 40);                 // plus what Jinu needs next
 });
 
-test('sneakers in the toaster come out as burnt sneakers, and Jinu still takes them', () => {
+test('sneakers in the microwave come out melted and smelly, and Jinu still takes them', () => {
   const lv = new Level1();
   use(lv, 'sneakers');
   lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
-  assert.equal(lv.actionWord(), 'Toast sneakers?!');
+  assert.equal(lv.actionWord(), 'Microwave it?!');
   lv.useSpot('toaster');
   assert.equal(holding(lv), null);
   for (let i = 0; i < 40; i++) lv.update(0.1);
@@ -454,17 +454,33 @@ test('the milk is too precious to throw', () => {
   assert.equal(holding(lv), 'milk');
 });
 
-test('put anything in the toaster or washer and it comes back out', () => {
+test('the microwave: food goes mushy, everything else comes out ruined; and the washer', () => {
   const lv = new Level1();
   use(lv, 'banana');
   lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
-  assert.equal(lv.actionWord(), 'Toast it?!');
+  assert.equal(lv.actionWord(), 'Heat it');
   lv.useSpot('toaster');
   assert.equal(holding(lv), null);
-  run(lv, 3);
-  const b = lv.floor.find((f) => f.id === 'banana');
-  assert.ok(b && b.steam);
-  assert.equal(lv.msg, PUT_IN.toaster.banana);
+  run(lv, 3.2);
+  const b = lv.floor.find((f) => f.id === 'mushbanana');
+  assert.ok(b && b.steam && !b.smoke);
+  assert.equal(lv.msg, MICROWAVE.banana.line);
+  // the duck melts: smoke, a stink, and Mom says never again
+  const duck = lv.floor.find((f) => f.id === 'duck');
+  lv.floor.splice(lv.floor.indexOf(duck), 1);
+  lv.minu.holding = 'duck';
+  lv.place(SPOTS.toaster.x + 0.6, SPOTS.toaster.z + 0.7, 0);
+  assert.equal(lv.actionWord(), 'Microwave it?!');
+  lv.useSpot('toaster');
+  run(lv, 3.2);
+  const melted = lv.floor.find((f) => f.id === 'meltduck');
+  assert.ok(melted && melted.smoke);
+  assert.match(lv.jinuSay, /SMELL|stinks|PEE-YEW/);
+  run(lv, 4);
+  assert.equal(lv.msg, MICROWAVE_MOM);
+  // ruined stays ruined: it goes back in and comes out the same
+  assert.equal(ITEMS[melted.id], 'Melted duck');
+  lv.addItem('duck', 14.4, 0, 4.2, -1);
 
   use(lv, 'duck');
   lv.place(SPOTS.washer.x, SPOTS.washer.z - 0.6, -1);
@@ -489,7 +505,7 @@ test('the fridge and freezer chill what Minu holds, and the morning jobs still w
   lv.useSpot('freezer');
   assert.equal(holding(lv), 'frozen');
   lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
-  assert.equal(lv.actionWord(), 'Toast it');
+  assert.equal(lv.actionWord(), 'Heat it');
   lv.useSpot('toaster');
   run(lv, 3);
   assert.ok(lv.floor.some((f) => f.id === 'hotwaffle'));

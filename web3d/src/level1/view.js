@@ -417,8 +417,10 @@ export class Level1View {
     }
 
     // Toaster glow.
-    this.parts.toasterGlow.visible = lv.toaster > 0;
-    this.parts.toasterLever.position.y = lv.toaster > 0 ? 0.12 : 0.26;
+    // the microwave's light is on (and flickers a little) while it runs
+    const nuking = lv.toaster > 0 || lv.shoeToast > 0 || lv.cooking?.kind === 'toaster';
+    this.parts.toasterGlow.visible = nuking;
+    if (nuking) this.parts.toasterGlow.material.opacity = 0.65 + Math.sin(t * 9) * 0.1;
 
     // Rhino charge.
     if (lv.rhinoRun !== null) {
@@ -611,6 +613,7 @@ export class Level1View {
         if (f.fly) g.rotation.y += 0.25;
       }
       if (f.steam && !g.userData.steam) g.userData.steam = true;
+      if (f.smoke && !g.userData.smoke) g.userData.steam = g.userData.smoke = true;
       if (g.userData.grow < 1) {
         g.userData.grow = Math.min(1, g.userData.grow + 0.08);
         const k = g.userData.grow;

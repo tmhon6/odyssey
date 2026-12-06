@@ -180,7 +180,7 @@ export const ITEMS = {
   shirt: 'Basketball shirt',
   socks: 'Dino socks',
   sneakers: 'Red sneakers',
-  burnt: 'Burnt sneakers',
+  burnt: 'Melted sneakers',
   lunchbox: 'Lunchbox',
   homework: 'Homework',
   bob: 'Bob',
@@ -197,7 +197,42 @@ export const ITEMS = {
   plane: 'Paper plane',
   car: 'Toy car',
   toothbrush: "Dad's toothbrush",
+  // what comes out of the microwave (see MICROWAVE)
+  mushbanana: 'Mushy banana',
+  hotapple: 'Mushy apple',
+  meltduck: 'Melted duck',
+  meltball: 'Melted ball',
+  scorchpillow: 'Scorched pillow',
+  scorchbook: 'Scorched book',
+  scorchplane: 'Scorched paper plane',
+  meltcar: 'Melted toy car',
+  melttoothbrush: 'Melted toothbrush',
 };
+// The microwave, like a real one: food warms up (or goes mushy), and anything that isn't food
+// comes out ruined, smoking and stinky, and stays that way. It's a bad idea, and everyone says so.
+// { becomes: what it turns into, line: what Minu sees, bad: true when it should never go in }
+export const MICROWAVE = {
+  frozen: { becomes: 'hotwaffle', line: 'DING! A hot waffle. A little soggy, but Jinu won\'t mind.' },
+  hotwaffle: { line: 'DING! An extra hot waffle. Careful, the middle is like lava!' },
+  banana: { becomes: 'mushbanana', line: 'DING! The banana went brown and mushy, and the skin split open. Ew.' },
+  apple: { becomes: 'hotapple', line: 'DING! A hot, wrinkly, mushy apple. It smells a bit like apple pie.' },
+  milk: { line: 'DING! Warm milk. Cozy!' },
+  glass: { line: 'DING! A glass of warm milk.' },
+  cup: { line: 'DING! A warm, empty cup. Well, that was pointless.' },
+  blocks: { line: 'DING! The blocks are just... hot now. Ow!' },
+  socks: { line: 'DING! Warm socks. They smell a bit funny now.', bad: true },
+  shirt: { line: 'DING! A warm, crinkly shirt. Clothes don\'t go in the microwave!', bad: true },
+  sneakers: { becomes: 'burnt', line: 'DING! 💨 The sneakers melted and went black. PEE-YEW, what a smell!', bad: true },
+  duck: { becomes: 'meltduck', line: 'DING! 💨 The rubber duck melted into a sad, droopy blob. Poor duck!', bad: true },
+  ball: { becomes: 'meltball', line: 'DING! 💨 The ball melted flat. It will never bounce again.', bad: true },
+  pillow: { becomes: 'scorchpillow', line: 'DING! 💨 The pillow has a brown scorch mark and smells like smoke.', bad: true },
+  book: { becomes: 'scorchbook', line: 'DING! 💨 The pages curled up and went brown. The story is ruined!', bad: true },
+  plane: { becomes: 'scorchplane', line: 'DING! 💨 The paper plane is brown and crispy now.', bad: true },
+  car: { becomes: 'meltcar', line: 'DING! 💨 The toy car melted into a droopy lump.', bad: true },
+  toothbrush: { becomes: 'melttoothbrush', line: "DING! 💨 Dad's toothbrush melted all bendy. Uh oh.", bad: true },
+};
+export const MICROWAVE_ANY = { line: 'DING! 💨 Ugh, it smells awful. That should never go in a microwave!', bad: true };
+export const MICROWAVE_MOM = 'Mom: "What is that SMELL?! Minu, only food goes in the microwave. Never put anything else in there!"';
 export const PACK = ['lunchbox', 'homework', 'bob', 'yellowy', 'rhino'];
 
 // Knock too much and Jinu gets crosser and crosser; the 10th knock makes him SUPER MAD.
@@ -229,7 +264,7 @@ export const MISCHIEF = {
   fridge: { 3: 'Close the fridge, Minu!', 6: "You're letting all the cold out!", mad: 'MINUUU! STOP SLAMMING THE FRIDGE!!! 😡' },
   washer: { word: 'Start washer', sound: 'washer', say: 'Rumble rumble... the washer dances!', 1: "What's that rumbling?!", 3: 'Is the house shaking?!', 6: "Minu, there's nothing IN the washer!", mad: 'MINUUU! STOP MAKING THE HOUSE SHAKE!!! 😡' },
   freezer: { 3: 'Shut the freezer!', 6: 'Brrr! I can feel the cold from up here!', mad: 'MINUUU! THE FREEZER IS NOT A TOY!!! 😡' },
-  toaster: { 2: 'Did the toaster just pop? Is that my waffle?', 5: "Stop teasing me with the toaster, I'm STARVING!", mad: 'MINUUU! I WANT A REAL WAFFLE!!! 😡' },
+  toaster: { 2: 'Was that the microwave? Is that my waffle?', 5: 'Stop beeping the microwave, I\'m STARVING!', mad: 'MINUUU! I WANT A REAL WAFFLE!!! 😡' },
   piano: { 2: 'Is that a song or a cat?', 4: 'Play something I know!', 7: "Minu, I'm trying to brush my teeth!", mad: 'MINUUU! THAT PIANO IS SO LOUD!!! 😡' },
   lights: { 2: 'Hey! Who turned off the lights?!', 5: 'Stop flicking the lights, Minu!', 8: 'Is it a disco down there?!', mad: 'MINUUU! LEAVE THE LIGHTS ALONE!!! 😡' },
   tap: { 1: 'Is that water running?', 4: 'Turn off the tap! Mom says save water!', 7: 'Are you flooding the kitchen?!', mad: 'MINUUU! STOP PLAYING WITH THE WATER!!! 😡' },
@@ -257,7 +292,6 @@ export const JUNK = [
 // Put (almost) anything in the toaster, fridge, freezer or washer. What Minu says about it:
 // a special line for a funny pair, or the general one. {n} is the thing's name.
 export const PUT_IN = {
-  toaster: { any: 'POP! One toasty warm {n}!', banana: 'POP! A hot squishy banana. Yuck... or yum?', apple: 'POP! A baked apple. Smells like pie!', duck: 'POP! A toasty duck. Quack... ouch!', ball: 'BOING! The ball shoots out of the toaster!', pillow: 'POP! The warmest pillow ever. Nap time?', book: 'POP! A toasty story. The pages are all crispy!', socks: 'POP! Warm dino socks. So cozy!', blocks: 'POP! Hot blocks! Ow ow ow!' },
   fridge: { any: 'Brrr! You put the {n} in the fridge... and take it out again. Nice and cold!', duck: 'The duck says: QUACK! (That means "too cold!")', book: 'A cold story! Brrr.', pillow: 'A cool pillow. Ahhh, nice.' },
   freezer: { any: 'You freeze the {n}. It comes out frosty! Brrr!', banana: 'A frozen banana! Banana popsicle!', duck: 'A frozen duck! Quack-sicle!', socks: 'Frozen socks! Jinu will LOVE these. (He will not.)' },
   toilet: { any: 'SPLOOSH! The {n} goes for a swim in the toilet. You fish it out. EWWW! 🤢', duck: 'The duck LOVES it in there. Quack! (So gross.)', book: 'NOOO! A soggy toilet book! Eww eww eww!', toothbrush: "Dad's toothbrush in the toilet?! Never tell him. NEVER. 🤫", ball: 'Blub blub. A toilet ball. Nobody wants to catch that now!' },
@@ -291,7 +325,7 @@ export const SPOTS = {
   door: { x: 6.0, z: 3.9, floor: 1, label: 'Bathroom door' },
   freezer: { x: 20.2, z: 6.0, floor: 0, label: 'Freezer' },
   fridge: { x: 9.3, z: 3.9, floor: 0, label: 'Fridge' },
-  toaster: { x: 12.8, z: 1.7, floor: 0, label: 'Toaster' },
+  toaster: { x: 12.8, z: 1.7, floor: 0, label: 'Microwave' },
   piano: { x: 7.65, z: 1.6, floor: 0, label: 'Piano' },
   // just for fun (and to annoy Jinu)
   doorbell: { x: 0.5, z: 2.2, floor: 0, label: 'Doorbell' },
@@ -327,6 +361,15 @@ export const JINU_GIFTS = {
   plane: 'Whoa, cool plane! ...Still need my stuff though.',
   car: 'Vroom vroom. Very funny.',
   toothbrush: "That's DAD'S toothbrush! EWWW! 🤢",
+  meltduck: 'WHAT HAPPENED TO THE DUCK?! Did you MICROWAVE it?!',
+  meltball: "Is that... a melted ball? That's so gross.",
+  mushbanana: "I'm NOT eating that mushy thing!",
+  hotapple: 'Hot mushy apple? ...Okay, that actually smells good.',
+  scorchbook: 'My book! Why is it all brown and crispy?!',
+  scorchpillow: 'Why does that pillow smell like smoke?!',
+  scorchplane: 'The plane is all crispy now. Nice going.',
+  meltcar: 'That was my favourite car! It looks like a melted crayon!',
+  melttoothbrush: "Dad's toothbrush is all BENT! Don't let him see!",
 };
 // Which lamps each light switch works: 'living' (living and dining room), 'kitchen', 'basement'.
 export const SWITCHES = { lightLiving: 'living', lightKitchen: 'kitchen', lightBasement: 'basement' };
@@ -393,7 +436,7 @@ const PLACE_HINTS = {
 };
 const HINTS = {
   glass: 'Milk is in the fridge in the kitchen. Pour it into the cup on the kitchen table!',
-  hotwaffle: 'Waffles are in the freezer in the kitchen. Warm one up in the toaster!',
+  hotwaffle: 'Waffles are in the freezer in the kitchen. Warm one up in the microwave!',
   shirt: 'The shirt is in the dresser in our bedroom.',
   socks: 'The dino socks are on our bedroom floor.',
   sneakers: 'The red sneakers are by the front door, downstairs in the living room.',
@@ -1037,27 +1080,31 @@ export class Level1 {
       }
     }
 
-    // Sneakers in the toaster: out they pop, burnt black and smoking.
+    // Sneakers in the microwave: out they come, melted, black and smoking.
     if (this.shoeToast > 0) {
       this.shoeToast -= dt;
       if (this.shoeToast <= 0) {
         this.addItem('burnt', ...HOT_WAFFLE_AT);
-        this.sound('pop');
-        this.say('POP! 💨 Burnt sneakers! Phew, what a smell!', 3);
+        this.sound('ding');
+        this.say(MICROWAVE.sneakers.line, 3.5);
         this.emit('burnt');
         this.yell("What's that SMELL?! Is something BURNING?!", 3.5);
+        this.momT = 4;
+        this.momSaid = MICROWAVE_MOM;
       }
     }
 
-    // Toaster.
+    // The microwave heating the waffle.
     if (this.toaster > 0) {
       this.toaster -= dt;
       if (this.toaster <= 0) {
         this.addItem('hotwaffle', ...HOT_WAFFLE_AT);
-        this.sound('pop');
-        if (this.roomName === 'Kitchen') this.say('Pop! A hot waffle.');
+        this.sound('ding');
+        if (this.roomName === 'Kitchen') this.say(MICROWAVE.frozen.line, 3);
       }
     }
+    // Mom's word about the microwave, a moment after the smell reaches her.
+    if (this.momSaid && this.msgT <= 0.5) { this.say(this.momSaid, 4.5); this.momSaid = null; }
 
     if (this.cooking && (this.cooking.t -= dt) <= 0) this.finishCooking();
     this.flyItems(dt);
@@ -1177,7 +1224,7 @@ export class Level1 {
     if (s === 'mom') return 'Talk to Mom';
     if (s === 'washer' && h) return 'Wash it';
     if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : s === 'washer' && this.washerT > 0 ? 'Rumbling!' : MISCHIEF[s].word;
-    if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h === 'sneakers' ? 'Toast sneakers?!' : h ? 'Toast it?!' : 'Pop it';
+    if (s === 'toaster') return h === 'frozen' ? 'Heat it' : h && MICROWAVE[h] && !MICROWAVE[h].bad ? 'Heat it' : h ? 'Microwave it?!' : 'Beep beep';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
     if (SEATS[s]) return h ? (SEATS[s].nap ? 'Tuck it in' : 'Put it there') : SEATS[s].nap ? 'Nap' : 'Sit';
     if (s === 'toilet') return h ? 'In the toilet?!' : 'Flush';
@@ -1285,12 +1332,12 @@ export class Level1 {
   // Put (almost) anything in an appliance. Returns false to let the usual rules handle it.
   putIn(kind, h) {
     const lines = PUT_IN[kind];
-    if (!lines) return false;
+    if (!lines && kind !== 'toaster') return false;
     // the morning jobs keep their own rules
     if (kind === 'toaster' && (h === 'frozen' || h === 'sneakers')) return false;
     if (kind === 'fridge' && h === 'cup') return false;
     const m = this.minu;
-    const line = (lines[h] || lines.any).replaceAll('{n}', ITEMS[h].toLowerCase());
+    const line = lines ? (lines[h] || lines.any).replaceAll('{n}', ITEMS[h].toLowerCase()) : '';
     if (SEATS[kind]) {
       const sp = SPOTS[kind], st = SEATS[kind];
       m.holding = null;
@@ -1318,17 +1365,17 @@ export class Level1 {
       this.mischief(kind);
       return true;
     }
-    if (this.cooking || this.shoeToast > 0 || this.toaster > 0) { this.say(kind === 'washer' ? 'The washer is busy!' : 'Toasting...'); return true; }
+    if (this.cooking || this.shoeToast > 0 || this.toaster > 0) { this.say(kind === 'washer' ? 'The washer is busy!' : 'The microwave is busy. Hmmmmm...'); return true; }
     m.holding = null;
-    this.cooking = { kind, id: h, t: kind === 'washer' ? 4 : 2.5, line };
+    this.cooking = { kind, id: h, t: kind === 'washer' ? 4 : 3, line };
     if (kind === 'washer') {
       this.washerT = 4;
       this.sound('washer');
       this.say(`In goes the ${ITEMS[h].toLowerCase()}...`, 2);
       this.mischief('washer');
     } else {
-      this.sound('pop');
-      this.say(`${ITEMS[h]} in the toaster?! Here goes...`, 2);
+      this.sound('hum');
+      this.say(MICROWAVE[h] && !MICROWAVE[h].bad ? `Into the microwave... hmmmmm...` : `${ITEMS[h]} in the microwave?! Uh oh...`, 2.5);
     }
     return true;
   }
@@ -1338,12 +1385,22 @@ export class Level1 {
     const c = this.cooking;
     this.cooking = null;
     const at = c.kind === 'washer' ? WASHER_OUT : HOT_WAFFLE_AT;
-    const f = this.addItem(c.id, ...at);
-    if (c.kind === 'toaster') f.steam = true;
-    if (c.id === 'ball') f.fly = { vx: c.kind === 'washer' ? 1.5 : -2.5, vy: 6, vz: 2.5, hops: 6 };
+    if (c.kind === 'toaster') {
+      const how = MICROWAVE[c.id] || MICROWAVE_ANY;
+      const f = this.addItem(how.becomes || c.id, ...at);
+      if (how.bad) f.smoke = true; else f.steam = true;
+      this.sound('ding');
+      this.say(how.line, 3.5);
+      if (how.bad) {
+        this.yell(['EWWW! What is that SMELL?!', "Something stinks! Minu, what did you do?!", 'PEE-YEW! I can smell it from up here!'][(this.pranks.stink = (this.pranks.stink || 0) + 1) % 3], 3.5);
+        this.momSaid = MICROWAVE_MOM;
+      }
+      return;
+    }
+    this.addItem(c.id, ...at);
+    if (c.id === 'ball') this.floor[this.floor.length - 1].fly = { vx: 1.5, vy: 6, vz: 2.5, hops: 6 };
     this.sound('pop');
     this.say(c.line, 3);
-    if (c.kind === 'toaster') this.mischief('toaster');
   }
 
   drop() {
@@ -1486,7 +1543,7 @@ export class Level1 {
         if (this.firstItem === null) this.firstItem = 'sneakers';
         this.sound('deliver');
         this.emit('deliver', { id: 'sneakers' });
-        this.talk('MY SNEAKERS! Why are they BLACK?! And why do they smell like toast?! ...Fine, I\'ll wear them. 😤', 5);
+        this.talk('MY SNEAKERS! Why are they BLACK and MELTED?! And they STINK! ...Fine, I\'ll wear them. 😤', 5);
         this.progress();
         this.checkWin();
         return true;
@@ -1545,27 +1602,27 @@ export class Level1 {
       return true;
     }
     if (kind === 'toaster') {
-      if (this.shoeToast > 0 || this.toaster > 0 || this.cooking?.kind === 'toaster') { this.say('Toasting...'); return true; }
+      if (this.shoeToast > 0 || this.toaster > 0 || this.cooking?.kind === 'toaster') { this.say('The microwave is busy. Hmmmmm...'); return true; }
       if (h === 'sneakers') {
         m.holding = null;
         this.shoeToast = 3;
-        this.sound('pop');
-        this.say('Sneakers in the toaster?! Uh oh...', 2.5);
+        this.sound('hum');
+        this.say('Sneakers in the microwave?! Uh oh...', 2.5);
         this.emit('shoetoast');
         return true;
       }
       if (h === 'frozen') {
         m.holding = null;
         this.toaster = 2.5;
-        this.sound('pop');
-        this.say('Into the toaster...');
+        this.sound('hum');
+        this.say('Into the microwave... hmmmmm...');
         this.progress();
         return true;
       }
-      if (h) { this.say('That doesn\'t fit in the toaster.'); return false; }
-      if (this.toaster > 0) { this.say('Toasting...'); return true; }
-      this.sound('pop');
-      this.say('Ka-CHUNK! Pop! (Nothing in it.)', 1.6);
+      if (h) { this.say("That doesn't fit in the microwave."); return false; }
+      if (this.toaster > 0) { this.say('The microwave is busy. Hmmmmm...'); return true; }
+      this.sound('ding');
+      this.say('Beep beep! You open and shut the door. (Never run a microwave with nothing in it!)', 2.5);
       this.mischief('toaster');
       return true;
     }
