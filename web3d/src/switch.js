@@ -35,7 +35,7 @@ export function mountSwitch({ level, into, before = null, go = (u) => { location
   });
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); leave(); }
+    if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) { e.preventDefault(); leave(); }
   });
   if (!document.getElementById('switch8-style')) {
     const css = document.createElement('style');

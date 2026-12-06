@@ -146,4 +146,11 @@ body.dream { background: #05060f; }
   font-size: min(22vw, 140px); color: #fff0d0; text-shadow: 0 0 40px rgba(255, 220, 150, 0.8); opacity: 0; transition: opacity 2s;
 }
 .demo { position: absolute; top: calc(10px + var(--safe-t)); right: calc(56px + var(--safe-r)); color: rgba(150, 155, 210, 0.7); font-weight: bold; letter-spacing: 0.2em; font-size: 13px; }
+.answer { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); width: min(520px, calc(100% - 32px)); background: rgba(14, 16, 40, 0.86); border: 1px solid rgba(255, 226, 168, 0.35); border-radius: 18px; padding: 14px 16px 10px; color: #f4ecd8; text-align: center; box-shadow: 0 0 40px rgba(255, 200, 120, 0.15); pointer-events: auto; z-index: 5; }
+.answer label { display: block; font-size: 15px; line-height: 1.4; margin-bottom: 10px; }
+.answer label b { color: #ffe2a8; }
+.answer .row { display: flex; gap: 8px; }
+.answer input { flex: 1 1 auto; width: auto; min-width: 0; font-size: 18px; padding: 10px 14px; border-radius: 12px; border: 2px solid #ffe2a8; background: #fffaf0; color: #222; }
+.answer .go { flex: 0 0 auto; width: auto; margin: 0; padding: 10px 18px; font-size: 17px; white-space: nowrap; }
+.answer .plain { display: inline-block; width: auto; margin: 8px auto 0; padding: 4px 14px; font-size: 14px; background: transparent; border: 0; color: #c9c3ff; text-decoration: underline; }
 .veil { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 3.5s; }
