@@ -3,14 +3,14 @@
 // levels), the post effects, resizing, and the frame loop that steps down quality on a slow phone.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
-import { createPipeline, QUALITY, QUALITY_ORDER } from './render.js';
+import { createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
 
 export const params = new URLSearchParams(location.search);
 export const $ = (id) => document.getElementById(id);
 export const coarse = matchMedia('(pointer: coarse)').matches;
 
 export async function createStage({ canvas, fov = 45, near = 0.1, far = 160, exposure = 1.3, onQuality = () => {}, onResize = () => {} }) {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: params.has('webgl') });
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: useWebGL(params) });
   const fallBack = () => {
     if (params.has('webgl')) return;
     params.set('webgl', '1');
@@ -59,7 +59,7 @@ export async function createStage({ canvas, fov = 45, near = 0.1, far = 160, exp
     if (q.post) {
       try { stage.post = createPipeline(renderer, scene, camera, q.samples, q.ao, q.dof); } catch (err) { console.warn('No post effects:', err.message); }
     }
-    stage.pixelRatio = Math.min(window.devicePixelRatio || 1, q.ratio);
+    stage.pixelRatio = pixelRatioFor(q);
     renderer.setPixelRatio(stage.pixelRatio);
     onQuality(q, name);
     resize();

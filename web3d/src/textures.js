@@ -307,26 +307,41 @@ function fbm(noise, u, v, cells = 4, oct = 4) {
 }
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 
+// How big the baked surfaces are. Phones and tablets bake them at half size: four times less
+// work while the game loads, and a quarter of the memory (iPads give a page little to spare).
+// ?q=high asks for full size anyway.
+const QS = new URLSearchParams(globalThis.location?.search || '').get('q');
+let SCALE = QS === 'high' ? 1 : QS === 'low' || QS === 'medium' ? 0.5
+  : globalThis.matchMedia?.('(pointer: coarse)').matches ? 0.5 : 1;
+export function setTextureScale(k) { SCALE = k; }
+
 // Bake one surface. `sample(u, v)` returns { c: [r,g,b] 0..1, h: height 0..1, r: roughness 0..1 }.
-function bake(size, sample, { repeat = [1, 1], bump = 2, aniso = 8 } = {}) {
+// The pictures go straight to the graphics card as raw pixels, with no canvas in between:
+// canvases count against a small memory limit on iPhones and iPads.
+function bake(full, sample, { repeat = [1, 1], bump = 2, aniso = 8 } = {}) {
+  const size = Math.max(64, Math.round(full * SCALE));
+  bump *= size / full;                 // the same bumpiness at any size
   const n = size * size;
   const H = new Float32Array(n), col = new Float32Array(n * 3), rough = new Float32Array(n);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = y * size + x;
-      const s = sample(x / size, y / size, x, y);
+      const s = sample(x / size, y / size, (x * full) / size, (y * full) / size);
       H[i] = s.h; rough[i] = s.r;
       col[i * 3] = s.c[0]; col[i * 3 + 1] = s.c[1]; col[i * 3 + 2] = s.c[2];
     }
   }
   const mk = (fill, srgb) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const g = c.getContext('2d');
-    const img = g.createImageData(size, size);
-    fill(img.data);
-    g.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(c);
+    const top = new Uint8Array(n * 4);
+    fill(top);
+    // Rows go bottom-up in a raw texture, top-down on a canvas: turn them over.
+    const d = new Uint8Array(n * 4), row = size * 4;
+    for (let y = 0; y < size; y++) d.set(top.subarray(y * row, y * row + row), (size - 1 - y) * row);
+    const t = new THREE.DataTexture(d, size, size, THREE.RGBAFormat);
+    t.generateMipmaps = true;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.needsUpdate = true;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat[0], repeat[1]);
