@@ -1,11 +1,12 @@
 // Level 17: Ithaca. 9:15 pm, a text adventure.
-// Part 1: help Jinu brush his teeth with a word menu (VERB + WHAT), or by typing.
+// Part 1: help Jinu brush his teeth, then give him a bath, with a word menu (VERB + WHAT), or by
+// typing.
 // Part 2: Dad asks four questions about the day, and Minu answers with moments from the levels
 // he played. The same story as the 8-bit version (game/level17.py).
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 
 export const VERBS = ['LOOK', 'TAKE', 'SQUEEZE', 'GIVE', 'COUNT', 'FILL'];
-export const WHATS = ['BRUSH', 'TOOTHPASTE', 'JINU', 'CUP', '20', 'BATHTUB'];
+export const WHATS = ['BRUSH', 'TOOTHPASTE', 'JINU', 'CUP', '20', 'BATHTUB', 'SOAP', 'TOWEL'];
 
 export const STEPS = [
   [['TAKE', 'BRUSH'], "You take Jinu's dino toothbrush. It's green, with tiny teeth of its own."],
@@ -14,7 +15,15 @@ export const STEPS = [
   [['COUNT', '20'], "One, two, three... twenty! Jinu's teeth sparkle."],
   [['FILL', 'CUP'], 'You fill the cup with cool water.'],
   [['GIVE', 'JINU'], 'Jinu rinses and spits. SPLOOSH. Teeth: done!'],
+  // bath time
+  [['FILL', 'BATHTUB'], 'Glug glug. Warm water and a mountain of bubbles. The rubber ducks bob up to the top.'],
+  [['TAKE', 'JINU'], 'You lift Jinu into the tub. SPLOOSH! Bubbles everywhere, even on the mirror.'],
+  [['SQUEEZE', 'SOAP'], 'Scrub scrub. Jinu has a bubble beard and a bubble hat. "I\'m Dad!" he says.'],
+  [['COUNT', '20'], 'Jinu splashes the ducks while you count... twenty! All clean.'],
+  [['GIVE', 'TOWEL'], 'Jinu climbs out and rolls up in the big yellow towel like a burrito. Bath: done!'],
 ];
+/** The step where the bath starts (after the teeth). */
+export const BATH_STEP = 6;
 
 export const LOOKS = {
   BRUSH: 'A green dino toothbrush.',
@@ -23,6 +32,8 @@ export const LOOKS = {
   CUP: 'A plastic cup with a rocket on it.',
   20: 'Twenty. The number of seconds teeth need. Probably.',
   BATHTUB: 'Two rubber ducks are having a meeting.',
+  SOAP: 'Strawberry bubble soap. It makes the best bubble beards.',
+  TOWEL: 'A big fluffy yellow towel, warm from the radiator.',
 };
 
 export const SILLY = {
@@ -31,8 +42,9 @@ export const SILLY = {
   'SQUEEZE JINU': "A big hug! Jinu squeaks. But his teeth are still dirty.",
   'SQUEEZE BRUSH': 'The brush says nothing.',
   'COUNT JINU': 'One Jinu. Yes, still just one.',
-  'FILL BATHTUB': "No baths tonight. It's too late!",
-  'GIVE BATHTUB': "You can't brush the bathtub.",
+  'GIVE BATHTUB': "You can't give away the bathtub.",
+  'SQUEEZE TOWEL': 'Squish. It is very fluffy.',
+  'GIVE SOAP': 'Jinu tries to eat the soap. No, Jinu!',
   'COUNT BATHTUB': 'One bathtub, two rubber ducks.',
 };
 
@@ -43,11 +55,16 @@ export const HINTS = [
   'Bob: Brushing takes a while. COUNT to 20!',
   'Bob: Rinse time. FILL the CUP.',
   'Bob: GIVE the cup to JINU.',
+  'Bob: Bath time! FILL the BATHTUB.',
+  'Bob: Now TAKE JINU and pop him in.',
+  'Bob: SQUEEZE the SOAP for bubbles.',
+  'Bob: Splash time takes a while. COUNT to 20!',
+  'Bob: Time to get out. GIVE the TOWEL.',
 ];
 
 const SYNONYMS = {
   GET: 'TAKE', GRAB: 'TAKE', PICK: 'TAKE', EXAMINE: 'LOOK', X: 'LOOK', SQUISH: 'SQUEEZE', PUT: 'SQUEEZE',
-  HAND: 'GIVE', TWENTY: '20', TOOTHBRUSH: 'BRUSH', PASTE: 'TOOTHPASTE', WATER: 'CUP', TUB: 'BATHTUB', BATH: 'BATHTUB',
+  HAND: 'GIVE', TWENTY: '20', TOOTHBRUSH: 'BRUSH', PASTE: 'TOOTHPASTE', WATER: 'CUP', TUB: 'BATHTUB', BATH: 'BATHTUB', BUBBLES: 'SOAP', SHAMPOO: 'SOAP', BUBBLE: 'SOAP',
 };
 
 /** Dad's four questions, with answers built from the levels played (the day's memory). */
@@ -116,6 +133,11 @@ export class Level17 {
     let verb = words[0];
     let what = words.length > 1 ? words[words.length - 1] : '';
     if (verb === 'BRUSH' && (what === 'TEETH' || what === 'JINU')) { verb = 'GIVE'; what = 'JINU'; }
+    // bath words: "wash jinu", "bathe jinu", "dry jinu", "run the bath"
+    if (['WASH', 'SCRUB', 'SOAP'].includes(verb)) { verb = 'SQUEEZE'; what = 'SOAP'; }
+    if (['BATHE', 'BATHTUB'].includes(verb) && this.step === BATH_STEP + 1) { verb = 'TAKE'; what = 'JINU'; }
+    if (verb === 'DRY') { verb = 'GIVE'; what = 'TOWEL'; }
+    if (verb === 'RUN' && what === 'BATHTUB') verb = 'FILL';
     this.act(verb, what, raw);
   }
 
@@ -128,6 +150,11 @@ export class Level17 {
       this.emit({ type: 'step', step: this.step });
       this.step += 1;
       this.misses = 0;
+      if (this.step === BATH_STEP) {
+        this.add('');
+        this.add('BATH TIME', 'head');
+        this.add('Jinu has toothpaste on his chin and jam in his hair. He needs a bath!');
+      }
       if (this.step === STEPS.length) {
         this.add('');
         this.add('BEDROOM', 'head');
@@ -147,7 +174,8 @@ export class Level17 {
     if (SILLY[key]) this.add(SILLY[key]);
     else if (!VERBS.includes(verb) || !WHATS.includes(what)) this.add('Jinu: Huh? What does that mean?');
     else if (verb === 'SQUEEZE' && what === 'TOOTHPASTE' && this.step < 1) this.add('Toothpaste needs a brush to land on.');
-    else if (verb === 'COUNT' && what === '20') this.add('Counting is for brushing time. Not yet!');
+    else if (verb === 'COUNT' && what === '20') this.add('Counting is for brushing and splashing. Not yet!');
+    else if (this.step < BATH_STEP && ['BATHTUB', 'SOAP', 'TOWEL'].includes(what)) this.add('Teeth first, then the bath!');
     else this.add(`You can't ${verb.toLowerCase()} the ${what.toLowerCase()}. Jinu laughs.`);
     this.emit({ type: 'wrong', key });
     this.misses += 1;
