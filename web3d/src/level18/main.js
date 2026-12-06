@@ -11,7 +11,7 @@ import { makeBus, makeToothbrush, makeTreat, makeVisorProp, makeDog, animateDog 
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
 import { TUNES } from '../sfx.js';
-import { respond, BOOK_YES, MAX_ANSWER } from './answer.js';
+import { respond, chat, BOOK_YES, MAX_ANSWER, MAX_CHATS } from './answer.js';
 
 export const THOUGHTS = [
   'jinu in the bathroom again and the bus coming',
@@ -76,32 +76,47 @@ async function start() {
   // -- the timeline ------------------------------------------------------------------------------
   let t = 0, mode = 'title';
   let answer = null;                   // what respond() made of the player's answer, once given
+  // After the first answer Minu and Dad can keep talking: ut is the time since Minu last spoke.
+  let ut = 0, chats = 0, talkDone = false;
+  const REPLY_AT = 4, NEXT_AT = 7.5;
+  const FIRST_LABEL = $('asklabel').innerHTML;
   const box = $('answer'), field = $('answerfield');
   field.maxLength = MAX_ANSWER;
-  function askDad() {
+  function askDad(again = false) {
     if (box.hidden === false) return;
+    $('asklabel').innerHTML = again ? 'Say something else to Dad:' : FIRST_LABEL;
+    $('justyes').textContent = again ? 'Goodnight, Dad' : 'Just say yes';
     box.hidden = false;
     field.value = '';
     // On a computer the cursor is ready in the box; on a phone a tap opens the keyboard.
     setTimeout(() => field.focus({ preventScroll: true }), 300);
   }
   function giveAnswer(text) {
-    if (answer) return;
-    answer = respond(text);
+    if (box.hidden) return;              // only while Dad is waiting for an answer
     box.hidden = true;
     field.blur();
     audio.unlock();
     audio.play('chime');
-    t = T.yes;
+    ut = 0;
+    if (!answer) {
+      answer = respond(text);
+      t = T.yes;
+      if (answer.kind === 'oops') talkDone = true;
+      return;
+    }
+    answer = chat(text);
+    chats += 1;
+    if (answer.end || chats >= MAX_CHATS) talkDone = true;
   }
   $('answerform').addEventListener('submit', (e) => { e.preventDefault(); giveAnswer(field.value); });
-  $('justyes').onclick = () => giveAnswer(BOOK_YES);
+  $('justyes').onclick = () => giveAnswer(answer ? 'goodnight' : BOOK_YES);
   // typing in the box must never set off the game's own keys
   field.addEventListener('keydown', (e) => e.stopPropagation());
   const thoughtEl = $('thought'), yesEl = $('bigyes'), veil = $('veil');
   function reset() {
     t = 0;
     answer = null;
+    ut = 0; chats = 0; talkDone = false;
     box.hidden = true;
     veil.style.transition = 'none'; veil.style.opacity = '0';
     yesEl.style.opacity = '0';
@@ -123,7 +138,7 @@ async function start() {
     if (t >= T.yes && answer) {
       const words = answer.said === BOOK_YES ? YES : answer.said.split(' ');
       const step = Math.min(0.9, 3.2 / words.length);
-      const n = Math.min(words.length, 1 + Math.floor((t - T.yes) / step));
+      const n = Math.min(words.length, 1 + Math.floor(ut / step));
       line = words.slice(0, n).join(' ');
       a = 1; dadLine = false;
       if (yesEl.textContent !== answer.big) {
@@ -132,8 +147,8 @@ async function start() {
         yesEl.style.fontSize = L <= 4 ? '' : `min(${Math.max(8, 26 - L * 1.1).toFixed(1)}vw, ${Math.max(44, 150 - L * 7)}px)`;
         yesEl.style.whiteSpace = 'nowrap';
       }
-      yesEl.style.opacity = n === words.length && t < T.reply ? '1' : '0';
-      if (t >= T.reply) { line = answer.dad; dadLine = true; a = Math.min(1, (t - T.reply) * 1.5); }
+      yesEl.style.opacity = answer.big && n === words.length && ut < REPLY_AT ? '1' : '0';
+      if (ut >= REPLY_AT) { line = answer.dad; dadLine = true; a = Math.min(1, (ut - REPLY_AT) * 1.5); }
     }
     if (thoughtEl.textContent !== line) thoughtEl.textContent = line;
     thoughtEl.style.opacity = String(a);
@@ -247,7 +262,12 @@ async function start() {
   stage.run((dt) => {
     if (mode === 'play') {
       // the dream holds still while Dad waits for an answer
-      if (t >= T.ask && !answer) { t = T.ask; askDad(); } else t += dt;
+      if (t >= T.ask && !answer) { t = T.ask; askDad(); }
+      else if (answer && !talkDone) {
+        // hold the dream still while they talk; after Dad answers, Minu can say something else
+        ut += dt;
+        if (ut >= NEXT_AT) askDad(true);
+      } else { t += dt; ut += dt; }
       text();
       if (t >= T.fade - 1 && !faded) { faded = true; audio.fadeMusic(4); }
       if (t >= T.end) { mode = 'end'; audio.music(false); show('end'); faded = false; }

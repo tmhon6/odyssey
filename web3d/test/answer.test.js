@@ -35,3 +35,19 @@ test('long answers are cut, and odd characters removed', () => {
   assert.equal(tidy('<b>hi</b>\n there'), 'b hi /b there');
   assert.equal(respond('yes I will be a really really good boy tomorrow').big, 'yes');
 });
+
+test("Dad's reply is about what was typed", () => {
+  assert.match(respond('I want pancakes').dad, /Pancakes\?/);
+  assert.match(respond('yes, and Bob helped me').dad, /Bob/);
+  assert.match(respond('i like trains').dad, /You like trains\?/);
+  assert.match(respond('Where did you go?').dad, /airplane/);
+  assert.match(respond('I was scared').dad, /scary|scared/);
+});
+
+test('Minu can keep talking, and goodnight ends it', async () => {
+  const { chat } = await import('../src/level18/answer.js');
+  assert.equal(chat('tell me about jinu').end, false);
+  assert.match(chat('tell me about jinu').dad, /Jinu/);
+  assert.equal(chat('goodnight dad').end, true);
+  assert.equal(chat('you are dumb').said, '...');
+});
