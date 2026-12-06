@@ -327,7 +327,8 @@ export function decorate(storeys, basement = null, parts = {}) {
     lamp(-1, [12.9, 2.5, 2.3], 0.9);
     lamp(-1, [10.9, 2.5, -4.8], 0.6);
     lamp(-1, [15.1, 2.5, -4.8], 0.6);
-    lamp(-1, [4.5, 2.5, -3.0], 0.6);
+    lamp(-1, [4.5, 2.5, -1.6], 0.6);
+    lamp(-1, [3.0, 2.5, -5.2], 0.5);
   }
 
   // A small pool of lights, always the same number (so nothing rebuilds), handed each frame

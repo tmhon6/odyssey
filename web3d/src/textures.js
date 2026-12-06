@@ -406,6 +406,23 @@ export function plasterPBR(base = '#efe6d8', seed = 1) {
   }, { bump: 1.2 });
 }
 
+// A basement's poured concrete floor: mottled grey with darker damp patches, trowel swirls,
+// hairline cracks and a saw-cut joint round the edge of each 2.4 m slab.
+export function concretePBR(base = '#8e8a82', seed = 31) {
+  const nz = valueNoise(seed), nz2 = valueNoise(seed + 5), nz3 = valueNoise(seed + 11), c = lin(base);
+  return bake(512, (u, v) => {
+    const big = fbm(nz, u, v, 3, 4), mid = fbm(nz2, u, v, 12, 3), fine = fbm(nz3, u, v, 64, 2);
+    const damp = Math.max(0, big - 0.55) * 2.2;                     // darker, smoother patches
+    const swirl = Math.sin((u * 9 + mid * 2.5) * Math.PI * 2) * 0.5 + 0.5;
+    const crack = big > 0.62 && Math.abs(fbm(nz2, u + 0.3, v, 5, 3) - 0.5) < 0.003 + fine * 0.002; // a few hairline cracks
+    const edge = Math.min(u, 1 - u, v, 1 - v) * 512 < 2.2;           // the saw-cut joint
+    let k = 0.9 + big * 0.12 + mid * 0.05 + fine * 0.06 + swirl * 0.02 - damp * 0.22;
+    if (crack) k *= 0.82;
+    if (edge) k *= 0.55;
+    return { c: tint(c, k), h: edge || crack ? 0 : 0.5 + fine * 0.2 + mid * 0.1, r: 0.88 - damp * 0.3 + fine * 0.06 };
+  }, { bump: 1.6 });
+}
+
 // Oak boards: long planks with grain running along them, seams and a satin finish.
 // One tile is 2.4 m; `rows` boards across it.
 export function woodFloorPBR(base = '#a87a50', { rows = 14, seed = 3, repeat = [1, 1], dark = 0.75 } = {}) {
