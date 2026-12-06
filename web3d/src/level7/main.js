@@ -51,7 +51,7 @@ level({
 
     const paperCard = document.createElement('div');
     paperCard.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-3deg);background:#f7f3e8;color:#111;border:3px double #111;padding:14px 22px;max-width:min(86vw,480px);text-align:center;font-family:Georgia,serif;box-shadow:0 10px 30px rgba(0,0,0,.35);pointer-events:none;transition:opacity .3s';
-    document.body.append(paperCard);
+    document.body.insertBefore(paperCard, document.getElementById('khud'));   // under the title and pause cards
     let headT = 0, given, wind, fanA;
     function headline(i) {
       const [a, b] = HEADLINES[i];
@@ -72,6 +72,7 @@ level({
       reset,
       update(dt, t, mode) {
         const run = mode === 'play';
+        paperCard.style.visibility = run ? '' : 'hidden';
         if (headT > 0 && (headT -= dt) <= 0) paperCard.style.opacity = '0';
         // the fan swings, and blows harder as the level goes on
         fanA = Math.sin(t * 0.5) * 0.7;

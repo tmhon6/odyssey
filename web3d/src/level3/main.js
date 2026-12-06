@@ -76,7 +76,7 @@ level({
     const mg = map.getContext('2d');
     const veil = document.createElement('div');
     veil.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;display:grid;place-items:center;color:#fff;font:italic 26px Georgia,serif;text-align:center;padding:20px';
-    document.body.append(veil);
+    document.body.insertBefore(veil, document.getElementById('khud'));   // under the title and pause cards
 
     let me, yaw, phase, phaseT, chaser, tags, sealsFound, counted;
     const startTile = open.find(([x, z]) => x === 1 && z === 1) || open[0];
@@ -135,6 +135,7 @@ level({
       reset,
       update(dt, t, mode) {
         const run = mode === 'play';
+        veil.style.visibility = run || mode === 'paused' ? '' : 'hidden';
         if (run && phase === 'count') {
           phaseT -= dt;
           const n = Math.floor((4.5 - phaseT) / 0.4);
