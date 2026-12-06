@@ -126,6 +126,7 @@ function makeInput(hud, def) {
   const input = { x: 0, y: 0, a: false, b: false, taps: [], _a: 0, _b: 0, _dirs: [] };
   const keys = new Set();
   const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+  const arrowsMove = def.arrows !== 'turn';
   const DIRS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
@@ -140,7 +141,7 @@ function makeInput(hud, def) {
   if (def.stick !== false) {
     const zone = el('div', { id: 'kstick' });
     const ring = el('div', { class: 'kring' }, '<i></i>');
-    const tip = el('div', { class: 'ktip' }, coarse ? 'Drag here to move' : 'WASD or arrows to move');
+    const tip = el('div', { class: 'ktip' }, coarse ? 'Drag here to move' : arrowsMove ? 'WASD or arrows to move' : 'A and D to move');
     zone.append(ring, tip);
     hud.append(zone);
     zone.addEventListener('pointerdown', (e) => {
@@ -190,8 +191,10 @@ function makeInput(hud, def) {
 
   input.poll = () => {
     let kx = 0, ky = 0;
-    if (keys.has('ArrowLeft') || keys.has('KeyA')) kx -= 1;
-    if (keys.has('ArrowRight') || keys.has('KeyD')) kx += 1;
+    if ((arrowsMove && keys.has('ArrowLeft')) || keys.has('KeyA')) kx -= 1;
+    if ((arrowsMove && keys.has('ArrowRight')) || keys.has('KeyD')) kx += 1;
+    // def.arrows 'turn': the left and right arrows turn something instead of moving (input.turn)
+    input.turn = arrowsMove ? 0 : (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
     if (keys.has('ArrowUp') || keys.has('KeyW')) ky -= 1;
     if (keys.has('ArrowDown') || keys.has('KeyS')) ky += 1;
     input.x = Math.max(-1, Math.min(1, kx + stick.x));
@@ -260,6 +263,7 @@ function buildPage(def, info) {
 
 /**
  * Make a level. def: { n, intro, how: [], a: 'A' label or null, b: label, stick: false to hide it,
+ *   arrows: 'turn' (left/right arrows give input.turn instead of moving),
  *   tune, exposure, fov, setup(k) → { reset(), update(dt, t), skip?() } }
  * k (what setup gets): scene, camera, stage, input, light, ground(), goal(), score(), say(), big(),
  *   win(text), lose(text), play(sound), memory, pick(tap, objects), worldToScreen().
