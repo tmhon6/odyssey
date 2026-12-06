@@ -20,6 +20,7 @@ audio.addSounds(({ tone, noise }) => ({
   type: (t) => tone(1800 + Math.random() * 400, t, 0.015, { type: 'square', vol: 0.05 }),
   splash: (t) => { noise(t, 0.35, 0.18); tone(500, t, 0.2, { type: 'sine', slide: -300, vol: 0.15 }); },
   click: (t) => { tone(2400, t, 0.012, { type: 'square', vol: 0.12 }); noise(t, 0.02, 0.1); },
+  boom: (t) => { noise(t, 0.9, 0.45); tone(110, t, 0.6, { type: 'sawtooth', slide: -80, vol: 0.35 }); tone(60, t + 0.05, 0.8, { type: 'sine', vol: 0.5 }); },
   chime: (t) => [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.22, 1.4, { type: 'sine', vol: 0.12 })),
 }));
 
