@@ -10,6 +10,7 @@ import { buildPark, RING } from './park.js';
 import { newBout, step, mad, FIGHTERS, ROUNDS } from './bout.js';
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
+import { mountLevelPicker } from '../levelpick.js';
 import { TUNES } from '../sfx.js';
 
 const MINU_Z = 0.42, SY_Z = -0.42;
@@ -146,6 +147,7 @@ async function start() {
     $('hud').hidden = id === 'title';
   }
   const goFull = fullScreen($('full'));
+  mountLevelPicker({ into: document.querySelector('#paused .card'), current: 12, before: document.getElementById('gfx') });
   mountSwitch({ level: 12, into: document.querySelector('#hud .top'), before: $('full') });
   mountMute({ into: document.querySelector('#hud .top'), before: $('full'), audio });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;

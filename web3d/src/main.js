@@ -9,6 +9,7 @@ import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, BUS_TIME, ro
 import * as audio from './audio.js';
 import { createSky, createLights, createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
 import { mountSwitch, mountMute } from './switch.js';
+import { mountLevelPicker } from './levelpick.js';
 import { upgradeTextures } from './textures.js';
 
 const $ = (id) => document.getElementById(id);
@@ -446,6 +447,7 @@ async function start() {
   press('jump', () => view.lv.jump());
 
   // -- switch to the 8-bit version (button in the top bar, or Tab) -------------------------
+  mountLevelPicker({ into: document.querySelector('#paused .card'), current: 1, before: document.getElementById('gfx') });
   mountSwitch({ level: 1, into: document.querySelector('#hud .top'), before: $('pause') });
   mountMute({ into: document.querySelector('#hud .top'), before: $('pause'), audio });
 
