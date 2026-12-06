@@ -179,7 +179,8 @@ export class Level17 {
     else this.add(`You can't ${verb.toLowerCase()} the ${what.toLowerCase()}. Jinu laughs.`);
     this.emit({ type: 'wrong', key });
     this.misses += 1;
-    if (this.misses >= 3) { this.add(HINTS[this.step], 'hint'); this.misses = 0; }
+    // Bob is quick to help: a hint after two wrong tries
+    if (this.misses >= 2) { this.add(HINTS[this.step], 'hint'); this.misses = 0; }
     return false;
   }
 

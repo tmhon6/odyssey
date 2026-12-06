@@ -31,11 +31,10 @@ test('typing works too, with friendly words', () => {
   assert.equal(lv.qi, 1);
 });
 
-test('three wrong tries bring a hint from Bob', () => {
+test('two wrong tries bring a hint from Bob', () => {
   const lv = new Level17();
   lv.act('FILL', 'BATHTUB');
   lv.act('COUNT', 'JINU');
-  lv.act('GIVE', 'CUP');
   assert.equal(lv.log.at(-1).text, 'Bob: Try TAKE + BRUSH.');
   assert.equal(lv.step, 0);
 });

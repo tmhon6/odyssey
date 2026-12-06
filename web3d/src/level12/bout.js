@@ -18,6 +18,11 @@ export const FIGHTERS = {
 };
 
 export const TELL = { haymaker: 0.95, belly: 0.95, fake: 0.85 };
+// Bob is the most helpful stuffie: he can help twice a bout (Rhino once). He throws his puzzle cube
+// to make Sy dizzy, gives the boxer a hug (health back) and a star, then calls out Sy's next moves.
+export const BOB_USES = 2;
+export const BOB = { stam: 12, heal: 30, calls: 4 };
+const CALLS = { haymaker: 'Bob: DUCK!', belly: 'Bob: DODGE!', fake: "Bob: It's a trick! Stay still!" };
 export const TIPS = [
   'Bob: Watch the visor! When it flashes red, DUCK!',
   "Yellowy: When he stomps, he'll belly bump. Dodge left or right!",
@@ -41,6 +46,7 @@ export function newBout({ roster = null, coop = false, rnd = Math.random } = {})
     act: 0, stars: 0, downs: 0, tagcool: 0,
     dog: { state: 'none', x: 1, t: 0, at: uniform(rnd, 40, 100) },
     rhino: coop ? 0 : 1, rx: -1,           // rx: Rhino's charge, 0..1 across the ring (-1 = not charging)
+    bob: BOB_USES, bobCalls: 0,             // Bob's help: twice a bout, and he calls out Sy's next moves
     pops: [], msg: '', mt: 0, tip: TIPS[0],
     coop, fx: [], result: '', rnd, treat: false, maxStars: 0,
   };
@@ -149,9 +155,27 @@ export function swap(st) {
   return true;
 }
 
+/** Bob helps: a dizzy Sy, a hug, a star, and tips for Sy's next few moves. */
+export function bobHelps(st) {
+  if (st.bob <= 0 || st.phase !== 'fight') return false;
+  st.bob -= 1;
+  const sy = st.sy, f = st.f[st.act];
+  sy.stam = Math.max(1, sy.stam - BOB.stam);
+  sy.mode = 'open'; sy.t = 2.0; sy.flash = 0.2;
+  f.hp = Math.min(100, f.hp + BOB.heal);
+  f.en = Math.min(100, f.en + 40);
+  if (st.stars < 3) st.stars += 1;
+  st.bobCalls = BOB.calls;
+  fx(st, 'starpunch');
+  pop(st, 'BOB TO THE RESCUE!', 'sy', 'y');
+  say(st, `Bob throws his cube! Sy is dizzy. ${FIGHTERS[f.kind][0]} gets a hug and a star.`, 2.4);
+  return true;
+}
+
 function stepTag(st, inputs) {
   for (const [slot, inp] of Object.entries(inputs)) {
     if (inp.pressed.has('swap')) swap(st);
+    if (inp.pressed.has('bob')) bobHelps(st);
     if (!inp.pressed.has('tag')) continue;
     if (!st.coop) {
       if (st.rhino > 0 && st.rx < 0) {
@@ -257,6 +281,7 @@ function stepSy(st, dt) {
       const atk = r < 0.42 ? 'haymaker' : r < 0.78 ? 'belly' : 'fake';
       sy.mode = 'tell'; sy.atk = atk; sy.t = TELL[atk] * speed;
       f.moved = false;
+      if (st.bobCalls > 0) { st.bobCalls -= 1; say(st, CALLS[atk], TELL[atk] * speed + 0.3); }
       if (atk === 'belly') fx(st, 'stomp');
     }
     return;

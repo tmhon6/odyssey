@@ -1,7 +1,7 @@
 // Level 12's boxing rules (the same rules as the 8-bit version).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newBout, step, ROUND_TIME } from '../src/level12/bout.js';
+import { newBout, step, ROUND_TIME, BOB } from '../src/level12/bout.js';
 
 const fixed = (...vals) => { let i = 0; return () => vals[i++ % vals.length]; };
 const idle = () => ({ 0: { held: new Set(), pressed: new Set() } });
@@ -127,4 +127,23 @@ test('when one brother goes down, the other jumps in', () => {
   run(st, 3.2);
   assert.equal(st.act, 1);
   assert.equal(st.phase, 'fight');
+});
+
+test('Bob helps twice a bout, more than Rhino', () => {
+  const st = fight(fixed(0.5));
+  assert.ok(st.bob > st.rhino);
+  st.f[0].hp = 40;
+  const before = st.sy.stam;
+  step(st, press('bob'), 1 / 30);
+  assert.equal(st.bob, 1);
+  assert.equal(st.f[0].hp, 40 + BOB.heal);
+  assert.equal(st.stars, 1);
+  assert.equal(before - st.sy.stam, BOB.stam);
+  assert.equal(st.sy.mode, 'open');
+  // then he calls out Sy's next move
+  for (let i = 0; i < 300 && st.sy.mode !== 'tell'; i++) step(st, idle(), 1 / 30);
+  assert.match(st.msg, /^Bob: /);
+  step(st, press('bob'), 1 / 30);
+  step(st, press('bob'), 1 / 30);
+  assert.equal(st.bob, 0, 'only twice');
 });

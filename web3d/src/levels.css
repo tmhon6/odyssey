@@ -70,6 +70,9 @@ a.go { text-decoration: none; box-sizing: border-box; }
 #punchpad .tr { right: 72px; top: -40px; width: 64px; height: 64px; background: #8fe07a; color: #1f3a1a; animation: pulse 0.5s ease-in-out infinite alternate; }
 #punchpad .rh { right: 2px; top: -34px; width: 58px; height: 58px; background: #8a90a8; }
 #punchpad .rh[disabled] { opacity: 0.3; }
+#punchpad .bb { right: 0; top: -100px; width: 62px; height: 62px; background: #7b7f9e; }
+#punchpad .bb[disabled] { opacity: 0.3; }
+#punchpad .bb small { font-size: 9px; }
 @media (orientation: portrait) {
   #dodgepad { transform: scale(0.82); transform-origin: bottom left; }
   #punchpad { transform: scale(0.82); transform-origin: bottom right; }
