@@ -143,7 +143,7 @@ export function makeItem(id) {
       }
       break;
     case 'burnt':
-      // the red sneakers after a trip through the toaster: black, crispy and smoking
+      // the red sneakers after a trip through the microwave: melted, black and smoking
       for (const s of [-1, 1]) {
         g.add(box('#2a2220', 0.15, 0.12, 0.32, [s * 0.11, 0.08, 0], { r: 0.06 }));
         g.add(box('#4a403a', 0.16, 0.04, 0.33, [s * 0.11, 0.02, 0], { r: 0.02 }));
@@ -216,6 +216,57 @@ export function makeItem(id) {
     case 'toothbrush':
       g.add(box('#4aa3df', 0.03, 0.02, 0.22, [0, 0.012, 0], { r: 0.008 }));
       g.add(box('#ffffff', 0.025, 0.03, 0.05, [0, 0.035, 0.09], { r: 0.006, shadow: false }));
+      break;
+    // what comes out of the microwave: food goes soft, everything else is ruined
+    case 'mushbanana':
+      for (const s of [-1, 1]) g.add(mesh(new THREE.TorusGeometry(0.16, 0.038, 8, 16, Math.PI * 0.35), mat('#6b4a24', { roughness: 0.5 }), { pos: [0, 0.035, 0.06], rot: [-Math.PI / 2, 0, Math.PI * (s > 0 ? 1.12 : 1.5)], scale: [1, 1, 0.7] }));
+      g.add(ball('#e8d9a0', [0.06, 0.02, 0.04], [0, 0.03, -0.08], { shadow: false }));   // the mushy inside, oozing out
+      g.userData.steam = true;
+      break;
+    case 'hotapple':
+      g.add(ball('#7a2f22', [0.105, 0.075, 0.105], [0, 0.075, 0]));
+      for (let i = 0; i < 3; i++) g.add(box('#5a2018', 0.02, 0.005, 0.12, [-0.04 + i * 0.04, 0.15, 0], { r: 0.002, rot: [0, i * 0.7, 0], shadow: false }));
+      g.add(box('#3a2414', 0.015, 0.05, 0.015, [0, 0.16, 0], { r: 0.005, shadow: false }));
+      g.userData.steam = true;
+      break;
+    case 'meltduck':
+      g.add(ball('#e8c03a', [0.2, 0.05, 0.17], [0, 0.04, 0]));
+      g.add(ball('#e8c03a', [0.08, 0.05, 0.07], [0.1, 0.1, 0.02]));
+      g.add(box('#d9702e', 0.06, 0.02, 0.07, [0.18, 0.08, 0.02], { r: 0.01, rot: [0, 0, -0.5], shadow: false }));
+      g.add(ball('#1d1d1d', 0.012, [0.15, 0.13, 0.04], { shadow: false }));
+      g.userData.steam = g.userData.smoke = true;
+      break;
+    case 'meltball':
+      g.add(ball('#b03a32', [0.2, 0.035, 0.17], [0, 0.03, 0]));
+      g.add(ball('#d9b23a', [0.12, 0.01, 0.03], [0.02, 0.06, 0], { shadow: false }));
+      g.userData.steam = g.userData.smoke = true;
+      break;
+    case 'scorchpillow':
+      g.add(box('#ebe3d1', 0.6, 0.14, 0.4, [0, 0.07, 0], { r: 0.07 }));
+      g.add(ball('#6b4a2a', [0.16, 0.004, 0.11], [0.05, 0.143, 0.02], { shadow: false }));
+      g.add(ball('#2e2018', [0.07, 0.005, 0.05], [0.06, 0.145, 0.02], { shadow: false }));
+      g.userData.steam = g.userData.smoke = true;
+      break;
+    case 'scorchbook':
+      g.add(box('#3a2a20', 0.34, 0.05, 0.26, [0, 0.025, 0], { r: 0.01, rot: [0, 0.3, 0] }));
+      g.add(box('#9a7040', 0.32, 0.06, 0.245, [0.01, 0.03, 0], { r: 0.02, rot: [0.08, 0.3, 0.06], shadow: false }));
+      g.userData.steam = g.userData.smoke = true;
+      break;
+    case 'scorchplane':
+      for (const s of [-1, 1]) g.add(mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.06, 0.22), new THREE.Vector3(s * 0.15, 0.1, -0.14), new THREE.Vector3(0, 0.06, -0.16)]), mat('#9a6a3a', { side: THREE.DoubleSide }), { shadow: false }));
+      g.userData.steam = g.userData.smoke = true;
+      break;
+    case 'meltcar':
+      g.add(box('#2f5f96', 0.32, 0.05, 0.18, [0, 0.04, 0], { r: 0.025 }));
+      g.add(ball('#2f5f96', [0.1, 0.05, 0.08], [-0.02, 0.08, 0.01]));
+      for (const [x, z] of [[-0.11, -0.09], [0.1, 0.09]]) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), mat('#222'), { pos: [x, 0.03, z], rot: [Math.PI / 2, 0.4, 0] }));
+      g.userData.steam = g.userData.smoke = true;
+      break;
+    case 'melttoothbrush':
+      g.add(box('#3b86b8', 0.03, 0.02, 0.12, [0, 0.012, -0.05], { r: 0.008 }));
+      g.add(box('#3b86b8', 0.03, 0.02, 0.12, [0.03, 0.03, 0.05], { r: 0.008, rot: [-0.4, 0.5, 0] }));
+      g.add(box('#d8d2c4', 0.025, 0.02, 0.04, [0.06, 0.05, 0.1], { r: 0.006, shadow: false }));
+      g.userData.steam = g.userData.smoke = true;
       break;
     case 'bob': return makeBob();
     case 'yellowy': return makeYellowy();

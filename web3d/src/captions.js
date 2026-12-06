@@ -27,6 +27,8 @@ export const SOUND_CAPTIONS = {
   drop: '⬇️ Dropped',
   bounce: '🏀 Boing',
   click: '🔘 Click',
+  hum: '〰️ Microwave humming',
+  ding: '🔔 DING!',
   flush: '🚽 FLUSH!',
   clang: '🍳 Clang!',
   whoosh: '💨 Whoosh',

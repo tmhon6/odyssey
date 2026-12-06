@@ -544,17 +544,18 @@ export function buildHouse() {
     down.add(box(paintMat, 1.3, 2.3, 0.08, [18.8, 1.15, 0.85], { r: 0.03 }));
     down.add(mesh(new THREE.PlaneGeometry(0.8, 0.9), skyMat(), { pos: [18.8, 1.6, 0.9], shadow: false }));
 
+    // the microwave (its spot is still called 'toaster' in the rules)
     const toaster = new THREE.Group();
-    toaster.position.set(SPOTS.toaster.x, 0.96, SPOTS.toaster.z);
-    toaster.add(box('#c9ced6', 0.55, 0.36, 0.34, [0, 0.18, 0], { r: 0.1, mat: { metalness: 0.6, roughness: 0.3 } }));
-    for (const s of [-1, 1]) toaster.add(box('#222', 0.2, 0.02, 0.06, [s * 0.12, 0.365, 0], { r: 0.01, shadow: false }));
-    const lever = box('#333', 0.06, 0.06, 0.06, [0.3, 0.26, 0], { r: 0.02 });
-    toaster.add(lever);
-    const glow = mesh(new THREE.BoxGeometry(0.42, 0.02, 0.05), new THREE.MeshBasicMaterial({ color: '#ff6a2a' }), { pos: [0, 0.37, 0], shadow: false });
+    toaster.position.set(SPOTS.toaster.x, 0.95, 1.6);
+    toaster.add(box('#e9e9e6', 0.62, 0.36, 0.42, [0, 0.18, 0], { r: 0.03, mat: { roughness: 0.35 } }));
+    toaster.add(box('#1c2024', 0.4, 0.26, 0.01, [-0.08, 0.18, 0.212], { r: 0.01, mat: { roughness: 0.1 }, shadow: false }));   // the window
+    toaster.add(box('#2b2f33', 0.12, 0.26, 0.01, [0.22, 0.18, 0.212], { r: 0.01, shadow: false }));                             // the keypad
+    for (let i = 0; i < 6; i++) toaster.add(box('#9aa0a6', 0.025, 0.02, 0.006, [0.2 + (i % 2) * 0.045, 0.24 - Math.floor(i / 2) * 0.04, 0.218], { r: 0.004, shadow: false }));
+    toaster.add(box('#5ad16f', 0.07, 0.025, 0.006, [0.22, 0.29, 0.218], { r: 0.004, shadow: false }));                      // the clock
+    const glow = mesh(new THREE.PlaneGeometry(0.36, 0.22), new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.75 }), { pos: [-0.08, 0.18, 0.219], shadow: false });
     glow.visible = false;
     toaster.add(glow);
     parts.toasterGlow = glow;
-    parts.toasterLever = lever;
     spots.toaster = spotGroup('toaster', toaster);
     down.add(spots.toaster);
   }
