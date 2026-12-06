@@ -416,6 +416,14 @@ export class Level1View {
       }
     }
 
+    // The basement TV: flickering cartoon colours while it's on.
+    this.tvMesh ??= this.root.getObjectByName('tv');
+    if (this.tvMesh) {
+      const m = this.tvMesh.material;
+      if (this.tvOn) { m.emissive.setHSL((t * 0.4) % 1, 0.7, 0.35 + Math.sin(t * 13) * 0.08); m.emissiveIntensity = 1.4; }
+      else if (m.emissiveIntensity) { m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; }
+    }
+
     // Win: the door opens and Jinu comes out into the hall.
     if (lv.state === 'win') {
       this.winT += dt;
@@ -471,6 +479,7 @@ export class Level1View {
     }
     if (e.type === 'jump') { this.gait.land = -0.25; this.dust(m.x, this.minuY(), m.z, 3); }
     if (e.type === 'piano') this.onPiano?.();
+    if (e.type === 'tv') this.tvOn = e.on;
     if (e.type === 'laundry') {
       for (const p of this.parts.laundryPieces) {
         const w = p.getWorldPosition(new THREE.Vector3());

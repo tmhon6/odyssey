@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -345,4 +345,20 @@ test('Jinu gets crosser with each knock, and SUPER MAD on the 10th', () => {
   assert.ok(lv.madT > 0);
   assert.ok(lv.events.some((e) => e.type === 'jinumad'));
   assert.equal(lv.knocks, 0);              // and it starts over
+});
+
+test('silly stuff: the doorbell and the TV annoy Jinu, and the 10th time he is SUPER MAD', () => {
+  const lv = new Level1();
+  lv.place(SPOTS.doorbell.x + 0.3, SPOTS.doorbell.z, 0);
+  assert.equal(lv.actionWord(), 'Ring doorbell');
+  lv.useSpot('doorbell');
+  assert.equal(lv.jinuSay, MISCHIEF.doorbell[1]);
+  for (let i = 2; i <= 10; i++) lv.useSpot('doorbell');
+  assert.equal(lv.jinuSay, MISCHIEF.doorbell.mad);
+  assert.ok(lv.madT > 0);
+  lv.place(SPOTS.tv.x + 0.3, SPOTS.tv.z, -1);
+  assert.equal(lv.actionWord(), 'Flip TV');
+  lv.useSpot('tv');
+  assert.equal(lv.tvOn, true);
+  assert.equal(lv.actionWord(), 'TV off');
 });

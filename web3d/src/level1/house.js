@@ -728,6 +728,8 @@ function buildBasement(g) {
   g.add(sofa);
   g.add(box(wood('#4e3324'), 0.4, 0.5, 1.4, [3.35, 0.25, 3.3], { r: 0.03 }));
   const tv = box(mat('#111214', { roughness: 0.2, metalness: 0.3 }), 0.06, 0.75, 1.25, [3.4, 0.95, 3.3], { r: 0.01 });
+  tv.name = 'tv';                       // its screen lights up when Minu flips it on
+  tv.material = tv.material.clone();    // (its own material, so only the TV glows)
   g.add(tv);
   g.add(mesh(new THREE.PlaneGeometry(1.15, 0.65), mat('#1f2a3a', { roughness: 0.1, emissive: '#3a5a8a', emissiveIntensity: 0.25 }), { pos: [3.44, 0.95, 3.3], rot: [0, Math.PI / 2, 0], shadow: false }));
   g.add(mesh(new THREE.PlaneGeometry(2.4, 1.8), carpetMat('#6a3a2a', '#dccaa4', '#3f5636'), { rot: [-Math.PI / 2, 0, 0], pos: [4.4, 0.01, 3.3], shadow: false }));
