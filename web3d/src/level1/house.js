@@ -207,6 +207,12 @@ function buildWall(group, w, floor) {
     if (o.kind === 'window') windowFrame(group, o.q);
   }
   piece(s, p1, 0, H);
+  // Beside the main stairs the inside wall goes all the way up (not cut down like the others),
+  // so the stairwell has a real wall next to it as the steps climb to the upstairs hall.
+  if (floor === 0 && alongX && H === CUT && c >= STAIRS.base[2] - 0.05 && c <= STAIRS.z0) {
+    const s0 = Math.max(p0, STAIRS.x0 - 0.2), s1 = Math.min(p1, STAIRS.base[1]);
+    if (s1 > s0) piece(s0, s1, CUT, WALL_H);
+  }
 }
 
 function windowFrame(group, q) {
@@ -483,6 +489,7 @@ export function buildHouse() {
       const h = ((i + 1) * FLOOR_H) / n;
       const step = box(paintMat, run + 0.01, h, depth, [STAIRS.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 });
       step.userData.wall = true;            // the stairs can hide Minu too
+      step.userData.keep = true;            // but never fade: a see-through staircase with floating treads looks broken
       down.add(step);
       down.add(box(pbr(surf.oak('#b3875a'), { repeat: [0.3, 1] }), run + 0.04, 0.04, depth + 0.02, [STAIRS.x0 + run * (i + 0.5), h, zc], { r: 0.01, shadow: false }));
     }
@@ -695,6 +702,7 @@ function buildBasement(g) {
     const h = ((i + 1) * FLOOR_H) / n;
     const step = box(paintMat, run + 0.01, h, depth, [S.x0 + run * (i + 0.5), h / 2, zc], { r: 0.02 });
     step.userData.wall = true;            // the stairs can hide Minu too
+    step.userData.keep = true;            // but never fade (see the main stairs)
     g.add(step);
     g.add(box(tread, run + 0.04, 0.04, depth + 0.02, [S.x0 + run * (i + 0.5), h, zc], { r: 0.01, shadow: false }));
   }
