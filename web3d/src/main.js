@@ -660,11 +660,14 @@ async function start() {
       el.addEventListener('pointerdown', (e) => { e.preventDefault(); playNote(key); });
     }
   }
+  let pianoNotes = 0;
   function playNote(key) {
     const n = NOTES.find((q) => q[0] === key);
     if (!n) return;
     audio.unlock();
     audio.piano(440 * Math.pow(2, (n[1] - 69) / 12));
+    // every 8 notes Jinu hears it (and has something to say about it)
+    if (++pianoNotes % 8 === 0) view.lv.mischief('piano');
     const el = keyEls.get(key);
     el.classList.add('on');
     setTimeout(() => el.classList.remove('on'), 160);

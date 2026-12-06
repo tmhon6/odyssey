@@ -35,6 +35,7 @@ export const SOUND_CAPTIONS = {
   doorbell: '🔔 Ding dong!',
   tv: '📺 Cartoon music',
   fridge: '🧊 Fridge door slams',
+  washer: '🌀 The washer rumbles and thumps',
   stairs: '👣 Footsteps on the stairs',
   boing: '🌀 Boing!',
   marble: '🔮 Clink',

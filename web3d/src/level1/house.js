@@ -758,10 +758,14 @@ function buildBasement(g) {
   const steel = mat('#c9ced6', { metalness: 0.7, roughness: 0.3 });
   const dark = mat('#20262c', { roughness: 0.1 });
   for (const x of [12.3, 13.6]) {
-    g.add(box(white, 1.2, 1.0, 0.8, [x, 0.5, 6.75], { r: 0.05 }));
-    g.add(mesh(new THREE.CircleGeometry(0.3, 28), dark, { pos: [x, 0.5, 6.34], rot: [0, Math.PI, 0], shadow: false }));
-    g.add(mesh(new THREE.TorusGeometry(0.32, 0.03, 8, 28), steel, { pos: [x, 0.5, 6.34] }));
-    g.add(box('#d8d8d2', 1.15, 0.12, 0.05, [x, 0.9, 6.33], { r: 0.02, shadow: false }));
+    const wg = new THREE.Group();               // the first one is the washer, which can dance
+    wg.position.set(x, 0, 6.75);
+    if (x === 12.3) wg.name = 'washer';
+    wg.add(box(white, 1.2, 1.0, 0.8, [0, 0.5, 0], { r: 0.05 }));
+    wg.add(mesh(new THREE.CircleGeometry(0.3, 28), dark, { pos: [0, 0.5, -0.41], rot: [0, Math.PI, 0], shadow: false }));
+    wg.add(mesh(new THREE.TorusGeometry(0.32, 0.03, 8, 28), steel, { pos: [0, 0.5, -0.41] }));
+    wg.add(box('#d8d8d2', 1.15, 0.12, 0.05, [0, 0.9, -0.42], { r: 0.02, shadow: false }));
+    g.add(wg);
   }
   g.add(box(white, 0.75, 0.85, 0.6, [14.8, 0.45, 6.85], { r: 0.05 }));
   g.add(rod('#c9ced6', 0.025, 0.35, [14.8, 1.05, 7.05], { mat: { metalness: 0.7, roughness: 0.25 } }));

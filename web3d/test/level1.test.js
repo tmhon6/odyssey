@@ -362,3 +362,18 @@ test('silly stuff: the doorbell and the TV annoy Jinu, and the 10th time he is S
   assert.equal(lv.tvOn, true);
   assert.equal(lv.actionWord(), 'TV off');
 });
+
+test('more silly stuff: the washer dances and an empty toaster pops', () => {
+  const lv = new Level1();
+  lv.place(SPOTS.washer.x, SPOTS.washer.z - 0.4, -1);
+  assert.equal(lv.actionWord(), 'Start washer');
+  lv.useSpot('washer');
+  assert.ok(lv.washerT > 0);
+  assert.equal(lv.jinuSay, MISCHIEF.washer[1]);
+  assert.equal(lv.actionWord(), 'Rumbling!');
+  lv.place(SPOTS.toaster.x, SPOTS.toaster.z + 0.4, 0);
+  assert.equal(lv.actionWord(), 'Pop it');
+  lv.useSpot('toaster');
+  lv.useSpot('toaster');
+  assert.equal(lv.jinuSay, MISCHIEF.toaster[2]);
+});

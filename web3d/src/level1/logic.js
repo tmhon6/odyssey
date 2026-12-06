@@ -202,6 +202,10 @@ export const MISCHIEF = {
   doorbell: { word: 'Ring doorbell', sound: 'doorbell', say: 'Ding dong!', 1: "Who's at the door?!", 3: 'Is it the pizza guy?', 5: "MINU, I know it's you!", 8: "The doorbell isn't a toy!", mad: 'MINUUU! STOP RINGING THE DOORBELL!!! 😡' },
   tv: { word: 'Flip TV', sound: 'tv', say: '📺 Click! Cartoons!', 2: 'Are you watching cartoons?! No fair!', 5: "Turn it down, I can't hear myself think!", 8: 'Mom said no TV before school!', mad: 'MINUUU! THAT TV IS SO LOUD!!! 😡' },
   fridge: { 3: 'Close the fridge, Minu!', 6: "You're letting all the cold out!", mad: 'MINUUU! STOP SLAMMING THE FRIDGE!!! 😡' },
+  washer: { word: 'Start washer', sound: 'washer', say: 'Rumble rumble... the washer dances!', 1: "What's that rumbling?!", 3: 'Is the house shaking?!', 6: "Minu, there's nothing IN the washer!", mad: 'MINUUU! STOP MAKING THE HOUSE SHAKE!!! 😡' },
+  freezer: { 3: 'Shut the freezer!', 6: 'Brrr! I can feel the cold from up here!', mad: 'MINUUU! THE FREEZER IS NOT A TOY!!! 😡' },
+  toaster: { 2: 'Did the toaster just pop? Is that my waffle?', 5: "Stop teasing me with the toaster, I'm STARVING!", mad: 'MINUUU! I WANT A REAL WAFFLE!!! 😡' },
+  piano: { 2: 'Is that a song or a cat?', 4: 'Play something I know!', 7: "Minu, I'm trying to brush my teeth!", mad: 'MINUUU! THAT PIANO IS SO LOUD!!! 😡' },
   bounce: { 3: 'Are you jumping on the bed?!', 7: "You'll break it! Then where will we sleep?", mad: 'MINUUU! NO JUMPING ON THE BEDS!!! 😡' },
 };
 
@@ -228,6 +232,7 @@ export const SPOTS = {
   // just for fun (and to annoy Jinu)
   doorbell: { x: 0.5, z: 2.2, floor: 0, label: 'Doorbell' },
   tv: { x: 4.2, z: 3.3, floor: -1, label: 'TV' },
+  washer: { x: 12.3, z: 5.8, floor: -1, label: 'Washing machine' },
 };
 
 // Where things start: [id, x, y, z, floor, where]. y is the height of what they sit on, and
@@ -561,6 +566,7 @@ export class Level1 {
     this.madT = 0;                   // Jinu is SUPER MAD while this runs down
     this.pranks = {};                // how many times Minu has done each silly thing
     this.tvOn = false;
+    this.washerT = 0;                // the washer rumbles while this runs down
     this.hint = null; this.hintT = 0;
     this.rhinoRun = null;            // x while Rhino charges
     this.stairs = null;              // { t, up } while Minu takes the stairs
@@ -882,6 +888,7 @@ export class Level1 {
     if (this.msgT > 0) this.msgT -= dt;
     if (this.jinuT > 0) this.jinuT -= dt;
     if (this.madT > 0) this.madT -= dt;
+    if (this.washerT > 0) this.washerT -= dt;
     if (this.state === 'win' || this.state === 'honk') { this.stateT += dt; return; }
 
     this.clock -= dt;
@@ -999,8 +1006,8 @@ export class Level1 {
     if (s === 'door') return h ? 'Give to Jinu' : 'Knock';
     if (s === 'laundry') return 'Call Rhino!';
     if (s === 'piano') return 'Play piano';
-    if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : MISCHIEF[s].word;
-    if (s === 'toaster') return h === 'frozen' ? 'Toast it' : 'Look';
+    if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : s === 'washer' && this.washerT > 0 ? 'Rumbling!' : MISCHIEF[s].word;
+    if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h ? 'Look' : 'Pop it';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
     return `Open ${SPOTS[s].label.toLowerCase()}`;
   }
@@ -1053,6 +1060,13 @@ export class Level1 {
       if (h) { this.say('Put it down first, then play!'); return false; }
       m.moving = false;
       this.emit('piano');
+      return true;
+    }
+    if (kind === 'washer') {
+      this.washerT = 4;
+      this.sound('washer');
+      this.say(MISCHIEF.washer.say, 2);
+      this.mischief('washer');
       return true;
     }
     if (kind === 'doorbell' || kind === 'tv') {
@@ -1115,6 +1129,8 @@ export class Level1 {
       if (h) { this.say('Your hands are full.'); return false; }
       if (this.exists('frozen') || this.exists('hotwaffle') || this.toaster > 0 || this.delivered.includes(1)) {
         this.say('Only ice cubes left.');
+        this.sound('fridge');
+        this.mischief('freezer');
       } else {
         m.holding = 'frozen';
         this.sound('pick');
@@ -1154,7 +1170,10 @@ export class Level1 {
         return true;
       }
       if (h) { this.say('Only waffles go in the toaster.'); return false; }
-      this.say(this.toaster > 0 ? 'Toasting...' : 'A toaster. Waffles go in here.');
+      if (this.toaster > 0) { this.say('Toasting...'); return true; }
+      this.sound('pop');
+      this.say('Ka-CHUNK! Pop! (Nothing in it.)', 1.6);
+      this.mischief('toaster');
       return true;
     }
     if (kind === 'dresser') {

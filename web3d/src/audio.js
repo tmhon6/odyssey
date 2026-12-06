@@ -78,6 +78,7 @@ const SOUNDS = {
   doorbell: (t) => { tone(659, t, 0.5, { type: 'sine', vol: 0.3 }); tone(523, t + 0.45, 0.8, { type: 'sine', vol: 0.3 }); },
   tv: (t) => { noise(t, 0.12, 0.12); [784, 988, 784, 1175, 1319].forEach((f, i) => tone(f, t + 0.15 + i * 0.11, 0.09, { type: 'square', vol: 0.12 })); },
   fridge: (t) => { noise(t, 0.08, 0.25); tone(90, t, 0.15, { type: 'sine', vol: 0.35, slide: -30 }); },
+  washer: (t) => { for (let i = 0; i < 12; i++) { tone(70 + (i % 2) * 15, t + i * 0.25, 0.22, { type: 'sawtooth', vol: 0.12 }); noise(t + i * 0.25, 0.1, 0.08); } },
   knock: (t) => { for (let i = 0; i < 3; i++) { tone(140, t + i * 0.13, 0.08, { type: 'square', vol: 0.3, slide: -40 }); noise(t + i * 0.13, 0.04, 0.15); } },
   stairs: (t) => { for (let i = 0; i < 5; i++) tone(300 + i * 60, t + i * 0.12, 0.06, { type: 'triangle', vol: 0.2 }); },
   tap: (t) => tone(1200, t, 0.03, { type: 'sine', vol: 0.12 }),

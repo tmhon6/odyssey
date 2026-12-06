@@ -425,6 +425,15 @@ export class Level1View {
       else if (m.emissiveIntensity) { m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; }
     }
 
+    // The washer dances while it rumbles.
+    this.washerMesh ??= this.root.getObjectByName('washer');
+    if (this.washerMesh) {
+      const w = this.washerMesh, on = lv.washerT > 0;
+      w.rotation.z = on ? Math.sin(t * 31) * 0.04 : 0;
+      w.rotation.y = on ? Math.sin(t * 7) * 0.06 : 0;
+      w.position.y = on ? Math.abs(Math.sin(t * 23)) * 0.05 : 0;
+    }
+
     // Win: the door opens and Jinu comes out into the hall.
     if (lv.state === 'win') {
       this.winT += dt;
