@@ -6,6 +6,9 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { addPoints } from '../points.js';
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo, clamp } from '../kit/kit.js';
+import { buildTown, makeSchool, makeBedroom } from './town.js';
+import { makeKart } from './kart.js';
+import { coarse } from '../stage.js';
 
 
 level({
@@ -16,28 +19,18 @@ level({
   b: 'DRIFT',
   setup(k) {
     const { scene, camera, input } = k;
-    k.light({ sky: '#bfdcf5', sun: 2.6, dir: [4, 14, 8], size: 40 });
-    k.ground(400, 200, '#86b65a');
-    scene.add(box(340, 0.2, 500, '#86b65a', [175, -0.115, -215], { rough: 0.95, shadow: false }));     // the neighbourhood around the road
     // -- the bedroom, seen from above --
-    scene.add(box(12, 0.1, 9, '#c79a6b', [0, 0.05, 0], { rough: 0.6 }));
-    const wallM = '#efe1c8';
-    scene.add(box(12, 1.2, 0.2, wallM, [0, 0.6, -4.5]), box(0.2, 1.2, 9, wallM, [-6, 0.6, 0]), box(12, 0.3, 0.2, wallM, [0, 0.15, 4.5]));
-    scene.add(box(0.2, 1.2, 3.5, wallM, [6, 0.6, -2.75]), box(0.2, 1.2, 3.5, wallM, [6, 0.6, 2.75]));
-    const door = box(0.12, 1.1, 2, '#8a5a3a', [6, 0.55, 0]);
+    scene.add(makeBedroom());
+    const door = box(0.12, 1.1, 2, '#8a5a3a', [6, 0.55, 0], { rough: 0.5 });
     scene.add(door);
-    scene.add(box(2.4, 0.5, 3.4, '#5e8ad0', [-4.4, 0.25, -2.4]), box(2.4, 0.2, 1, '#ffffff', [-4.4, 0.55, -3.6]));     // bed
-    scene.add(box(1.6, 0.8, 0.8, '#a06a42', [2.5, 0.4, -4]));                                                           // dresser
-    scene.add(box(1.6, 0.7, 1.2, '#d9b07a', [-1, 0.35, 3]));                                                            // little table
-    // the driveway and the neighbour's car
-    scene.add(box(14, 0.06, 5, '#9a9a96', [13, 0.03, 0], { rough: 0.9 }));
-    const car = makeKart('#d94f3d', 1.6); car.position.set(17, 0, 0); car.rotation.y = Math.PI / 2;
+    // the neighbour's kart in the driveway
+    const car = makeKart('#d94f3d'); car.scale.setScalar(1.6); car.position.set(17, 0, 0); car.rotation.y = Math.PI / 2;
     scene.add(car);
     const things = [
-      { id: 'shirt', label: 'shirt 👕', obj: box(0.7, 0.08, 0.6, '#5f8a56', [2.5, 0.84, -4]), flip: true },
-      { id: 'pants', label: 'pants 👖', obj: box(0.5, 0.08, 0.8, '#4f4a62', [-4.4, 0.55, -1.4]), flip: true },
-      { id: 'socks', label: 'socks 🧦', obj: box(0.4, 0.1, 0.3, '#ff9ec7', [-3.5, 0.1, 2.8]), flip: true },
-      { id: 'toast', label: 'toast 🍞', obj: box(0.45, 0.08, 0.45, '#d9a54a', [-1, 0.75, 3]), flip: false },
+      { id: 'shirt', label: 'shirt 👕', obj: box(0.7, 0.08, 0.6, '#5f8a56', [2.5, 0.84, -4], { rough: 0.9 }), flip: true },
+      { id: 'pants', label: 'pants 👖', obj: box(0.5, 0.08, 0.8, '#4f4a62', [-4.4, 0.62, -1.4], { rough: 0.9 }), flip: true },
+      { id: 'socks', label: 'socks 🧦', obj: box(0.4, 0.1, 0.3, '#ff9ec7', [-3.5, 0.15, 2.8], { rough: 0.9 }), flip: true },
+      { id: 'toast', label: 'toast 🍞', obj: box(0.45, 0.08, 0.45, '#d9a54a', [-1, 0.76, 3], { rough: 0.8 }), flip: false },
     ];
     for (const th of things) scene.add(th.obj);
     const jinu = cast.jinu();
@@ -54,49 +47,23 @@ level({
     const NS = 1200;
     const samples = curve.getSpacedPoints(NS);
     const roadAt = (u, off = 0) => { const pt = curve.getPointAt(u), tan = curve.getTangentAt(u); return pt.add(new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(off)); };
-    const roadGeo = new THREE.BufferGeometry();
-    const verts = [], idx = [];
     const side = new THREE.Vector3();
-    samples.forEach((pt, i) => {
-      const tan = curve.getTangentAt(i / NS);
-      side.set(-tan.z, 0, tan.x).normalize();
-      verts.push(pt.x - side.x * ROAD_W / 2, 0.03, pt.z - side.z * ROAD_W / 2, pt.x + side.x * ROAD_W / 2, 0.03, pt.z + side.z * ROAD_W / 2);
-      if (i < NS) { const v = i * 2; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
-    });
-    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    roadGeo.setIndex(idx);
-    roadGeo.computeVertexNormals();
-    if (roadGeo.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; roadGeo.setIndex(idx); roadGeo.computeVertexNormals(); }
-    const road = new THREE.Mesh(roadGeo, mat('#55575c', { rough: 0.9 }));
-    road.receiveShadow = true;
-    scene.add(road);
-    // cones along both sides, one instanced mesh
-    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 10), mat('#ff7b39'), 2 * 140);
-    const m4 = new THREE.Matrix4();
-    for (let i = 0; i < 140; i++) {
-      const u = (i + 0.5) / 140, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
-      side.set(-tan.z, 0, tan.x).normalize();
-      for (const sgn of [-1, 1]) cones.setMatrixAt(i * 2 + (sgn > 0 ? 1 : 0), m4.makeTranslation(pt.x + side.x * sgn * (ROAD_W / 2 + 0.5), 0.25, pt.z + side.z * sgn * (ROAD_W / 2 + 0.5)));
-    }
-    scene.add(cones);
     // trees and little houses along the way (solid: crash into one and the kart goes KABOOM)
-    const obstacles = [];
+    const obstacles = [], spots = [];
     for (let i = 0; i < 54; i++) {
       const u = i / 54, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
       side.set(-tan.z, 0, tan.x).normalize();
-      const sgn = i % 2 ? 1 : -1, d = ROAD_W / 2 + 4 + (i % 3) * 2;
+      const isHouse = i % 3 === 0;
+      const sgn = i % 2 ? 1 : -1, d = isHouse ? ROAD_W / 2 + 6 : ROAD_W / 2 + 4 + (i % 3) * 2;
       const x = pt.x + side.x * sgn * d, z = pt.z + side.z * sgn * d;
-      if (samples.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (ROAD_W / 2 + 3.2) ** 2)) continue;
-      obstacles.push({ x, z, r: i % 3 === 0 ? 2.3 : 0.45 });
-      if (i % 3 === 0) scene.add(box(4, 3, 4, ['#e8d8b8', '#c9a46a', '#d9c0a8'][i % 3 === 0 ? (i / 3) % 3 : 0], [x, 1.5, z]), box(4.4, 0.4, 4.4, '#7a3b2a', [x, 3.2, z]));
-      else scene.add(cyl(0.2, 0.25, 2, '#5a4636', [x, 1, z]), ball(1.3, '#4f7f3a', [x, 2.8, z]));
+      if (samples.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (isHouse ? ROAD_W / 2 + 5.6 : ROAD_W / 2 + 3.2) ** 2)) continue;
+      obstacles.push({ x, z, r: isHouse ? 2.7 : 0.45 });
+      spots.push({ kind: isHouse ? 'house' : 'tree', x, z, i, face: Math.atan2(-side.x * sgn, -side.z * sgn) });
     }
     // the school at the end of the road, with the finish line at its gate
     const end = curve.getPointAt(1), endTan = curve.getTangentAt(1);
-    const school = new THREE.Group();
-    school.add(box(16, 6, 7, '#c9714f', [0, 3, -6]), box(16.6, 0.6, 7.6, '#7a3b2a', [0, 6.2, -6]));
-    const sign = textPlane('LANTERN HILL SCHOOL', { w: 9, h: 1.2, bg: '#ffd23f', px: 512, font: 'bold 84px Trebuchet MS, sans-serif' }); sign.position.set(0, 4.8, -2.45); school.add(sign);
-    school.add(box(0.3, 2.4, 0.3, '#3a3a3a', [-ROAD_W / 2 - 0.5, 1.2, 0]), box(0.3, 2.4, 0.3, '#3a3a3a', [ROAD_W / 2 + 0.5, 1.2, 0]));
+    const sign = textPlane('LANTERN HILL SCHOOL', { w: 9, h: 1.2, bg: '#1f3a5a', fg: '#ffe7a8', px: 512, font: 'bold 84px Georgia, serif' });
+    const school = makeSchool(ROAD_W, sign);
     const banner = textPlane('FINISH', { w: ROAD_W + 1, h: 0.8, bg: '#ffffff', fg: '#d94f3d' }); banner.position.set(0, 2.2, 0); school.add(banner);
     school.add(box(ROAD_W, 0.03, 0.8, '#ffffff', [0, 0.05, 0], { shadow: false }));
     school.position.copy(end);
@@ -106,19 +73,21 @@ level({
     const st = textPlane('KITE ST', { w: 2.4, h: 0.6, bg: '#2f7d4f', fg: '#ffffff' });
     const s0 = curve.getPointAt(0.01), sn = curve.getTangentAt(0.01);
     st.position.set(s0.x - sn.z * (ROAD_W / 2 + 1), 2.6, s0.z + sn.x * (ROAD_W / 2 + 1)); st.rotation.y = Math.atan2(sn.x, sn.z) + Math.PI / 2;
-    scene.add(st, box(0.12, 2.6, 0.12, '#666', [st.position.x, 1.3, st.position.z]));
-    if (k.sun) { k.sun.shadow.camera.left = k.sun.shadow.camera.bottom = -60; k.sun.shadow.camera.right = k.sun.shadow.camera.top = 60; }
+    scene.add(st, cyl(0.06, 0.06, 2.6, '#7a8088', [st.position.x, 1.3, st.position.z], { metal: 0.7, rough: 0.35 }));
+    // the street, kerbs, pavements, houses, trees and grass, under the shared sky and sun
+    const town = buildTown({ scene, renderer: k.stage.renderer, curve, samples, ROAD_W, spots });
+    town.setQuality(k.stage.quality);
     // made-up street signs along the way
     [['MAPLE AVE', 0.14], ['PUDDLE LN', 0.28], ['ACORN WAY', 0.42], ['BIRCH RD', 0.56], ['KITE HILL', 0.7], ['LANTERN LN', 0.86]].forEach(([name, u]) => {
       const pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
       const sg = textPlane(name, { w: 2.6, h: 0.6, bg: '#2f7d4f', fg: '#ffffff' });
       sg.position.set(pt.x + tan.z * (ROAD_W / 2 + 1), 2.6, pt.z - tan.x * (ROAD_W / 2 + 1)); sg.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI / 2;
-      scene.add(sg, box(0.12, 2.6, 0.12, '#666', [sg.position.x, 1.3, sg.position.z]));
+      scene.add(sg, cyl(0.06, 0.06, 2.6, '#7a8088', [sg.position.x, 1.3, sg.position.z], { metal: 0.7, rough: 0.35 }));
       obstacles.push({ x: sg.position.x, z: sg.position.z, r: 0.25 });
     });
     // gift boxes in rows across the road; drive through one to get a random item
     const GIFT_ROWS = [0.07, 0.17, 0.27, 0.37, 0.47, 0.57, 0.67, 0.77, 0.87, 0.94];
-    const gifts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, emissive: '#552266', emissiveIntensity: 0.25 }), GIFT_ROWS.length * 3);
+    const gifts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, emissive: '#552266', emissiveIntensity: 0.15 }), GIFT_ROWS.length * 3);
     const giftList = [];
     const gcols = ['#ff6fae', '#5fd0ff', '#ffd23f'];
     GIFT_ROWS.forEach((u, r) => [-2.8, 0, 2.8].forEach((off, j) => {
@@ -126,12 +95,28 @@ level({
       gifts.setColorAt(r * 3 + j, new THREE.Color(gcols[j]));
     }));
     scene.add(gifts);
+    // gold ribbons and a bow on each gift box (the same spin as the boxes)
+    const ribbonGeo = (() => {
+      const parts = [new THREE.BoxGeometry(0.95, 0.95, 0.16), new THREE.BoxGeometry(0.16, 0.95, 0.95), new THREE.TorusGeometry(0.13, 0.045, 8, 16)];
+      parts[2].translate(0, 0.5, 0);
+      const pos = [], nor = [], idx = []; let off = 0;
+      for (const p of parts) {
+        const q = p.index ? p : p.toNonIndexed();
+        pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array);
+        if (q.index) idx.push(...Array.from(q.index.array, (v) => v + off)); off += q.attributes.position.count;
+      }
+      const g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g2.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g2.setIndex(idx);
+      return g2;
+    })();
+    const ribbons = new THREE.InstancedMesh(ribbonGeo, new THREE.MeshStandardMaterial({ color: '#f2c94c', roughness: 0.3, metalness: 0.6 }), GIFT_ROWS.length * 3);
+    scene.add(ribbons);
     const giftM = new THREE.Matrix4(), giftQ = new THREE.Quaternion(), giftS = new THREE.Vector3(), giftE = new THREE.Euler(), giftP = new THREE.Vector3();
     // drift sparks behind the back wheels
     const sparkM = new THREE.MeshBasicMaterial({ color: '#5fd0ff' });
-    const sparks = [-0.6, 0.6].map((x) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), sparkM); b.position.set(x, 0.2, 0.95); b.visible = false; return b; });
+    const sparks = [-0.6, 0.6].map((x) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), sparkM); b.position.set(x, 0.2, -0.95); b.visible = false; return b; });
     // a thrown bouncy ball
-    const shot = ball(0.4, '#ff5a5a', [0, -10, 0]); shot.visible = false; scene.add(shot);
+    const shot = ball(0.4, mat('#ff4a4a', { rough: 0.15 }), [0, -10, 0]); shot.visible = false; scene.add(shot);
     const ITEMS = { juice: '🧃 Juice box', ball: '🔴 Bouncy ball', star: '⭐ Yellowy dash', shield: '🫧 Bubble shield', cloud: '😴 Sleepy cloud' };
     // the bubble around the kart while the shield is on
     const bubble = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 14), new THREE.MeshStandardMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.3, roughness: 0.1, emissive: '#3aa0d0', emissiveIntensity: 0.3 }));
@@ -139,22 +124,33 @@ level({
     // the prize for finding all of Level 1's marbles: a golden kart, a little faster, with a juice box to start
     let golden = (k.memory.l1_marbles ?? 0) >= 18;
     try { golden ||= localStorage.getItem('odyssey-golden-kart') === '1'; } catch { /* fine */ }
-    const kart = makeKart(golden ? '#f2c230' : '#d94f3d', 1);
-    if (golden) kart.children[0].material = mat('#f2c230', { rough: 0.15, metal: 0.8 });
+    // Jinu drives: the detailed model on computers, the light one on phones and at Low
+    const rich = !coarse && k.stage.qName !== 'low';
+    const driver = rich ? cast.jinu() : cast.kid('#5f8a56', { pants: '#4f4a62', shoes: '#d9b44a', style: 'jinu' });
+    const kart = makeKart(golden ? '#f2c230' : '#d94f3d', driver, { gold: golden });
     sparks.forEach((b) => kart.add(b));
     kart.add(bubble);
-    const head = kart.children.find((c) => c.geometry?.type === 'SphereGeometry');
+    const head = driver.userData.head.children[0];
     const skin = head.material, soot = mat('#4a4440');
     // KABOOM: a flash, puffs of smoke and the kart's parts flying (all made once, reused)
     const flashM = new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true });
     const flash = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), flashM); flash.visible = false; scene.add(flash);
-    const puffs = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8), new THREE.MeshStandardMaterial({ color: '#8a8a8a', roughness: 1, transparent: true })); m.visible = false; scene.add(m); return { m, v: new THREE.Vector3() }; });
+    const puffGeo = new THREE.IcosahedronGeometry(0.6, 2);
+    const puffs = Array.from({ length: 12 }, (_, i) => { const m = new THREE.Mesh(puffGeo, new THREE.MeshStandardMaterial({ color: i % 3 ? '#5a5652' : '#7a7470', roughness: 1, transparent: true, depthWrite: false, emissive: '#ff7a1a', emissiveIntensity: 2 })); m.visible = false; scene.add(m); return { m, v: new THREE.Vector3(), s: 0.6 + (i % 4) * 0.2 }; });
+    // the fireball inside the flash, a ring that rushes out along the ground, and a sooty mark left behind
+    const fireM = new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, depthWrite: false });
+    const fire = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), fireM); fire.visible = false; scene.add(fire);
+    const shockM = new THREE.MeshBasicMaterial({ color: '#fff0c0', transparent: true, depthWrite: false });
+    const shock = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 6, 40), shockM); shock.rotation.x = -Math.PI / 2; shock.visible = false; scene.add(shock);
+    const scorchM = new THREE.MeshBasicMaterial({ color: '#141210', transparent: true, depthWrite: false });
+    const scorch = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24), scorchM); scorch.rotation.x = -Math.PI / 2; scorch.visible = false; scene.add(scorch);
+    let scorchT = 0;
     const parts = [
       ...[0, 1, 2, 3].map(() => { const w = cyl(0.22, 0.22, 0.2, '#1d1d1f', [0, 0, 0]); w.rotation.z = Math.PI / 2; return w; }),
       box(1.1, 0.35, 0.9, '#d94f3d', [0, 0, 0]), box(1.1, 0.35, 0.9, '#d94f3d', [0, 0, 0]), box(0.8, 0.4, 0.6, '#2a2d38', [0, 0, 0]),
     ].map((m) => { m.visible = false; scene.add(m); return { m, v: new THREE.Vector3(), s: new THREE.Vector3() }; });
 
-    const rivals = ['#3d7fd9', '#ffd23f'].map((c) => { const g = makeKart(c, 1); scene.add(g); return g; });
+    const rivals = [['#3d7fd9', '#e07a5f'], ['#2fae6a', '#9a8fd0']].map(([c, shirt]) => { const g = makeKart(c, cast.kid(shirt, { hair: '#3a2a1a' })); scene.add(g); return g; });
     scene.add(kart);
 
     let phase, got, flipping, kv, kyaw, prog, boostT, riv, raceT, drift, driftT, item, shotS, starT, bumpCd, boomT, sootT, booms, shield, cloudT;
@@ -165,6 +161,8 @@ level({
       return { i: best, off: Math.sqrt(bd) };
     };
 
+    const go2 = (r) => (r.done ? 0 : r.speed);
+    let camD = 1;                        // how far back the race camera sits (1 = normal; ?shots can change it)
     function reset() {
       phase = 'room'; got = new Set(); flipping = null;
       jinu.position.set(-3.5, 0, -1); jinu.visible = true; jinu.rotation.y = 0;
@@ -185,12 +183,15 @@ level({
       kart.visible = false;
       const c = kart.position;
       flash.visible = true; flash.position.set(c.x, 0.8, c.z); flash.scale.setScalar(0.3);
-      puffs.forEach((p, i) => { p.m.visible = true; p.m.position.set(c.x, 0.6, c.z); p.m.scale.setScalar(0.4); p.m.material.opacity = 0.9; const a = i / puffs.length * Math.PI * 2; p.v.set(Math.cos(a) * 2.2, 1.2 + (i % 3) * 0.6, Math.sin(a) * 2.2); });
+      fire.visible = true; fire.position.set(c.x, 0.9, c.z); fire.scale.setScalar(0.4);
+      shock.visible = true; shock.position.set(c.x, 0.12, c.z); shock.scale.setScalar(0.5);
+      scorch.visible = true; scorch.position.set(c.x, 0.045, c.z); scorchT = 8;
+      puffs.forEach((p, i) => { p.m.visible = true; p.m.position.set(c.x, 0.6, c.z); p.m.scale.setScalar(0.4); p.m.material.opacity = 0.9; p.m.material.emissiveIntensity = 2; const a = i / puffs.length * Math.PI * 2; p.v.set(Math.cos(a) * (1.8 + (i % 2)), 1.4 + (i % 3) * 0.7, Math.sin(a) * (1.8 + (i % 2))); p.m.rotation.set(i, i * 2, 0); });
       parts.forEach((p, i) => { p.m.visible = true; p.m.position.set(c.x, 0.5, c.z); const a = i * 2.1; p.v.set(Math.cos(a) * 4, 7 + (i % 3) * 2, Math.sin(a) * 4); p.s.set(Math.random() * 8, Math.random() * 8, Math.random() * 8); });
       k.play('boom'); k.big('KABOOM! 💥', 1.4);
     }
     function endBoom() {
-      flash.visible = false; puffs.forEach((p) => { p.m.visible = false; }); parts.forEach((p) => { p.m.visible = false; });
+      flash.visible = false; fire.visible = false; shock.visible = false; puffs.forEach((p) => { p.m.visible = false; }); parts.forEach((p) => { p.m.visible = false; });
     }
     function respawn() {
       endBoom();
@@ -219,11 +220,18 @@ level({
 
     return {
       reset, startRace,
+      camDist: (d) => { camD = d; },
       crashTest: () => { const o = obstacles.find((q) => q.r > 2); kart.position.set(o.x + 4, 0, o.z); kyaw = -1.5 * Math.PI; kv = 12; },
       dbg: () => ({ prog, kv: Math.round(kv * 10) / 10, d: riv?.map((r) => Math.round(r.d)), my: Math.round(prog / NS * ROAD_LEN), want: (() => { const aim = samples[Math.min(NS, prog + 20)]; const w = Math.atan2(aim.x - kart.position.x, aim.z - kart.position.z) - Math.PI - kyaw; return Math.atan2(Math.sin(w), Math.cos(w)); })(), boomT }),
       update(dt, t, mode) {
         const run = mode === 'play';
+        town.setQuality(k.stage.quality);
+        town.animate(t);
+        if (scorchT > 0) { scorchT -= dt; scorchM.opacity = Math.min(0.55, scorchT * 0.15); scorch.visible = scorchT > 0; }
+        const fl = school.userData.flag; fl.rotation.y = Math.sin(t * 2.3) * 0.25; fl.scale.y = 1 + Math.sin(t * 3.1) * 0.05;
+        gifts.visible = ribbons.visible = phase !== 'room';
         if (phase === 'room') {
+          town.follow(jinu.position.x, jinu.position.z);
           let moving = false;
           if (run && !flipping) {
             const vx = input.x, vz = input.y, sp = Math.hypot(vx, vz);
@@ -268,7 +276,14 @@ level({
               boomT -= dt;
               const f = 1 - boomT / 2;
               flash.scale.setScalar(0.3 + Math.min(1, f * 5) * 2.6); flashM.opacity = Math.max(0, 1 - f * 4); flash.visible = flashM.opacity > 0;
-              puffs.forEach((p) => { p.m.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - dt * 1.5); p.m.scale.setScalar(0.4 + f * 1.8); p.m.material.opacity = Math.max(0, 0.9 * (1 - f)); });
+              fire.scale.setScalar(0.4 + Math.min(1, f * 3) * 2.0); fireM.opacity = Math.max(0, 0.95 - f * 1.8); fire.visible = fireM.opacity > 0;
+              fireM.color.setRGB(1, 0.55 - f * 0.4, 0.15 - f * 0.1);
+              shock.scale.setScalar(0.5 + f * 9); shockM.opacity = Math.max(0, 0.8 - f * 2); shock.visible = shockM.opacity > 0;
+              puffs.forEach((p) => {
+                p.m.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - dt * 1.5); p.v.y += dt * 0.6;
+                p.m.scale.setScalar(0.4 + f * 1.8 * p.s); p.m.material.opacity = Math.max(0, 0.9 * (1 - f));
+                p.m.material.emissiveIntensity = Math.max(0, 2 - f * 6);              // glowing hot, then just smoke
+              });
               parts.forEach((p) => {
                 p.v.y -= 18 * dt; p.m.position.addScaledVector(p.v, dt);
                 if (p.m.position.y < 0.2) { p.m.position.y = 0.2; p.v.y = Math.abs(p.v.y) * 0.35; p.v.x *= 0.6; p.v.z *= 0.6; }
@@ -391,9 +406,14 @@ level({
             giftS.setScalar(g.back > 0 ? 0.001 : 1);
             giftP.set(g.pos.x, 0.8 + Math.sin(t * 2 + i) * 0.15, g.pos.z);
             gifts.setMatrixAt(i, giftM.compose(giftP, giftQ, giftS));
+            ribbons.setMatrixAt(i, giftM);
           });
           gifts.instanceMatrix.needsUpdate = true;
-          const back = new THREE.Vector3(-Math.sin(kyaw + Math.PI) * 7, 4.5, -Math.cos(kyaw + Math.PI) * 7);
+          ribbons.instanceMatrix.needsUpdate = true;
+          town.follow(kart.position.x, kart.position.z);
+          kart.userData.sit(dt, t); kart.userData.roll(dt, kv);
+          riv?.forEach((r) => { r.obj.userData.sit(dt, t); r.obj.userData.roll(dt, go2(r)); });
+          const back = new THREE.Vector3(-Math.sin(kyaw + Math.PI) * 7 * camD, 4.5 * camD, -Math.cos(kyaw + Math.PI) * 7 * camD);
           camera.position.lerp(kart.position.clone().add(back), Math.min(1, dt * 4));
           camera.lookAt(kart.position.x, 0.8, kart.position.z);
         }
@@ -402,15 +422,3 @@ level({
     };
   },
 });
-
-function makeKart(color, s) {
-  const g = new THREE.Group();
-  g.add(box(1.1, 0.35, 1.8, color, [0, 0.35, 0], { rough: 0.35 }));
-  g.add(box(0.8, 0.4, 0.6, '#2a2d38', [0, 0.65, -0.1]));
-  for (const [x, z] of [[-0.6, 0.6], [0.6, 0.6], [-0.6, -0.6], [0.6, -0.6]]) {
-    const w = cyl(0.22, 0.22, 0.2, '#1d1d1f', [x, 0.22, z]); w.rotation.z = Math.PI / 2; g.add(w);
-  }
-  g.add(ball(0.2, '#eabf9b', [0, 1.0, -0.1]));
-  g.scale.setScalar(s);
-  return g;
-}
