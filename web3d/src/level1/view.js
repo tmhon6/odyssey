@@ -403,6 +403,17 @@ export class Level1View {
       this.jinu.rotation.y = lv.jinuT > 0 ? 1.2 : Math.sin(t * 0.7) * 0.5;
       animateKid(this.jinu, dt, false, false, t);
       this.jinu.userData.arms[1].rotation.x = lv.jinuT > 0 ? -2.4 + Math.sin(t * 10) * 0.3 : 0;
+      // SUPER MAD: Jinu stomps, both fists up, the door rattles and steam puffs out over it.
+      const h = this.parts.doorHinge;
+      if (lv.madT > 0) {
+        this.jinu.position.y = FLOOR_H + Math.abs(Math.sin(t * 18)) * 0.18;
+        this.jinu.userData.arms[0].rotation.x = -2.6 + Math.sin(t * 14) * 0.4;
+        this.jinu.userData.arms[1].rotation.x = -2.6 - Math.sin(t * 14) * 0.4;
+        h.rotation.y = DOOR_SHUT + Math.sin(t * 40) * 0.05 * Math.min(1, lv.madT);
+        if (Math.random() < dt * 14) this.puff(SPOTS.door.x + 0.1, FLOOR_H + 2.4, SPOTS.door.z + (Math.random() - 0.5) * 1.2);
+      } else if (h.rotation.y !== DOOR_SHUT) {
+        h.rotation.y = DOOR_SHUT;
+      }
     }
 
     // Win: the door opens and Jinu comes out into the hall.

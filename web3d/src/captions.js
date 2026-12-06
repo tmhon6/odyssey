@@ -31,6 +31,7 @@ export const SOUND_CAPTIONS = {
   rhino: '🦏 Rhino snorts',
   win: '🎉 Hooray tune',
   knock: '🚪 Knock knock',
+  mad: '😡 Jinu stomps and yells',
   stairs: '👣 Footsteps on the stairs',
   boing: '🌀 Boing!',
   marble: '🔮 Clink',

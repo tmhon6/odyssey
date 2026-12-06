@@ -351,6 +351,7 @@ async function start() {
     if (p && p.y > 0 && p.y < H) {
       ui.bubble.hidden = false;
       set(ui.bubble, 'bubble', `<b>Jinu:</b> ${lv.jinuSay}`, 'innerHTML');
+      ui.bubble.classList.toggle('mad', lv.madT > 0);
       // Kept clear of the buttons in the bottom corner.
       ui.bubble.style.left = `${Math.max(Math.min(150, W / 2), Math.min(W - Math.min(150, W / 2) - (camera.aspect > 1 ? 120 : 0), p.x))}px`;
       ui.bubble.style.top = `${Math.min(H * 0.55, Math.max(110, p.y))}px`;
