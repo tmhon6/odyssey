@@ -7,7 +7,7 @@ import { Level1View } from './level1/view.js';
 import { layoutForDay } from './level1/layouts.js';
 import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, BUS_TIME, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
-import { createSky, createLights, createPipeline, QUALITY, QUALITY_ORDER } from './render.js';
+import { createSky, createLights, createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
 import { mountSwitch } from './switch.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +18,7 @@ const EMOJI = { lunchbox: '🍱', homework: '📄', bob: '🐱', yellowy: '⭐',
 const ASK = { glass: '🥛', hotwaffle: '🧇', shirt: '🎽', socks: '🧦', sneakers: '👟' };
 
 async function start() {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: params.has('webgl') });
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: useWebGL(params) });
   // If WebGPU stops working (some phones and older drivers), start again with WebGL 2.
   const fallBack = () => {
     if (params.has('webgl')) return;
@@ -57,6 +57,8 @@ async function start() {
     $('daynote').hidden = layout.day === 0 && layout.kind === 'A';
     $('daynote').textContent = `Morning ${layout.day + 1}. ${DAY_NOTES[layout.kind]}`;
   }
+  // Let the title card paint (with its spinner) before the house is built.
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   const view = new Level1View(scene, camera, pickLayout());
   if (params.has('shots')) window.__odyssey = { view };   // for screenshot tools
   showDay(view.layout);
@@ -84,7 +86,7 @@ async function start() {
     view.beams.setDust(quality.motes > 0);
     view.outdoors.setLeaves(quality.leaves);
     view.decor.setLamps(quality.lamps);
-    pixelRatio = Math.min(window.devicePixelRatio || 1, quality.ratio);
+    pixelRatio = pixelRatioFor(quality);
     renderer.setPixelRatio(pixelRatio);
     $('quality').textContent = `Picture: ${quality.label}`;
     resize();
@@ -400,6 +402,12 @@ async function start() {
     startIntro();
   }
   $('play').onclick = begin;
+  // Get the shaders ready before Play, so the first moments of play don't stutter.
+  const ready = () => { $('play').disabled = false; $('play').textContent = 'Play'; };
+  Promise.race([
+    (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}),
+    new Promise((r) => setTimeout(r, 6000)),
+  ]).then(ready);
   // Any key, tap or click lands the opening shot straight away.
   for (const ev of ['keydown', 'pointerdown']) addEventListener(ev, () => { if (intro.t > 0 && intro.t < intro.len - 0.3) endIntro(); }, true);
   $('pause').onclick = () => { if (mode === 'play') { mode = 'paused'; show('paused'); audio.music(false); } };
@@ -688,7 +696,7 @@ async function start() {
     }
     if (e.repeat && !k.startsWith('arrow')) return;
     keys.add(k);
-    if (mode === 'title' && (k === 'enter' || k === ' ')) { begin(); return; }
+    if (mode === 'title' && (k === 'enter' || k === ' ')) { if (!$('play').disabled) begin(); return; }
     if (mode === 'honk' && (k === 'enter' || k === ' ' || k === 'x')) { $('retry').click(); return; }
     if (mode === 'win' && (k === 'enter' || k === ' ')) { $('again').click(); return; }
     if (mode === 'bag' && ['b', 'z', 'j', 'escape', 'enter', ' ', 'x'].includes(k)) { $('bagclose').click(); $('resume').click(); return; }
