@@ -354,7 +354,9 @@ export const SPOTS = {
 };
 // Where Minu sits (or lies) on a seat: height of the seat and which way Minu faces.
 export const SEATS = { couch: { y: 0.45, face: 0 }, sofa: { y: 0.45, face: -Math.PI / 2 }, chair: { y: 0.47, face: 0 }, bigBed: { y: 0.6, face: Math.PI, nap: true } };
-// What Jinu says when Minu hands him something silly through the door.
+// How long something stays frosty after the freezer (seconds).
+export const FROSTY_TIME = 40;
+// What Jinu says when Minu hands him something silly that he knows through the door.
 export const JINU_GIFTS = {
   ball: "A ball? I'm in the BATHROOM, Minu!",
   banana: 'A banana? ...Actually, thanks. I was hungry. *munch*',
@@ -363,19 +365,32 @@ export const JINU_GIFTS = {
   book: "I'll read it on the bus. Now get my STUFF!",
   apple: 'An apple a day... keeps Minu away? Ha!',
   blocks: "I'm not five anymore!",
-  plane: 'Whoa, cool plane! ...Still need my stuff though.',
   car: 'Vroom vroom. Very funny.',
-  toothbrush: "That's DAD'S toothbrush! EWWW! 🤢",
-  meltduck: 'WHAT HAPPENED TO THE DUCK?! Did you MICROWAVE it?!',
-  meltball: "Is that... a melted ball? That's so gross.",
-  mushbanana: "I'm NOT eating that mushy thing!",
-  hotapple: 'Hot mushy apple? ...Okay, that actually smells good.',
-  scorchbook: 'My book! Why is it all brown and crispy?!',
-  scorchpillow: 'Why does that pillow smell like smoke?!',
-  scorchplane: 'The plane is all crispy now. Nice going.',
-  meltcar: 'That was my favourite car! It looks like a melted crayon!',
-  melttoothbrush: "Dad's toothbrush is all BENT! Don't let him see!",
 };
+// Jinu is little, and he doesn't know what every odd thing is. For these he guesses (wrong,
+// mostly), one guess each time Minu hands it over; the last line is when he finally gets it.
+export const JINU_PUZZLED = {
+  toothbrush: ['What IS that? A tiny broom for a mouse?', 'Is it a hairbrush for a hamster?', "A mini mop? ...Wait. That's DAD'S toothbrush! EWWW! 🤢"],
+  plane: ["What's that? A pointy paper... hat?", 'Is it a paper boat? Does it float?', "Ohhh, it's a PLANE! Cool! ...Still need my stuff though."],
+  meltduck: ['What IS that? A yellow pancake?', 'Is it cheese? Did the cheese get sad?', 'Wait... is that the DUCK?! Did you MICROWAVE it?!'],
+  meltball: ['Is that a cookie? It smells funny.', 'A squishy flat... frisbee?', "Is that a melted BALL? That's so gross."],
+  mushbanana: ["What's that brown thing? A sock?", 'Is it a slug?! EWWW, get it away!', "That's a BANANA? I'm NOT eating that mushy thing!"],
+  hotapple: ['Is that a wrinkly... potato?', "A hot ball? Ow, it's warm!", "It smells like apple pie! ...Okay, that's actually good."],
+  scorchbook: ["What's that? A crunchy brown pancake?", 'Is it a pirate map? It looks super old!', "That's my BOOK?! Why is it all brown and crispy?!"],
+  scorchpillow: ['Is that a giant toasted marshmallow?', 'Why does that cloud smell like smoke?', "It's a PILLOW? Why does it smell like a campfire?!"],
+  scorchplane: ['Is that a crispy leaf?', "A burnt cracker? I'm not eating that.", "That was a PLANE?! It's all crispy now."],
+  meltcar: ["What's that? A blob of gum?", 'Is it a melted crayon? Can I draw with it?', 'That was my favourite CAR?! Nooo!'],
+  melttoothbrush: ['Is it a bendy straw?', 'A noodle? A purple noodle?', "That's DAD'S toothbrush?! It's all BENT! Don't let him see!"],
+};
+// Anything straight out of the freezer: Jinu has no idea what it is.
+export const JINU_FROSTY = [
+  "What's that? An ice cube with stuff in it?",
+  'Is it a snowball? Is it SNOWING in the kitchen?',
+  'Why is it so COLD?! Is it a popsicle? Can I lick it?',
+  'Brrr! Did that come from the North Pole?',
+  'Is it a frozen... dinosaur egg?',
+];
+export const JINU_FROSTY_THANKS = 'Why is it so COLD?! Is it from the North Pole? ...Thanks, I guess. Brrr! 🥶';
 // Which lamps each light switch works: 'living' (living and dining room), 'kitchen', 'basement'.
 export const SWITCHES = { lightLiving: 'living', lightKitchen: 'kitchen', lightBasement: 'basement' };
 export const CUPBOARD_FINDS = [
@@ -725,6 +740,8 @@ export class Level1 {
     this.jinuT = 5;
     this.knocks = 0;                 // knocks in a row on the bathroom door
     this.madT = 0;                   // Jinu is SUPER MAD while this runs down
+    this.guesses = {};               // how many times Jinu has guessed at each odd thing
+    this.frosty = null;              // { id, t } the thing Minu just took out of the freezer
     this.pranks = {};                // how many times Minu has done each silly thing
     this.tvOn = false;
     this.washerT = 0;                // the washer rumbles while this runs down
@@ -1365,6 +1382,7 @@ export class Level1 {
       return true;
     }
     if (kind === 'fridge' || kind === 'freezer') {
+      if (kind === 'freezer') this.frosty = { id: h, t: this.t };
       this.sound('fridge');
       this.say(line, 3);
       this.mischief(kind);
@@ -1548,20 +1566,30 @@ export class Level1 {
         if (this.firstItem === null) this.firstItem = 'sneakers';
         this.sound('deliver');
         this.emit('deliver', { id: 'sneakers' });
-        this.talk('MY SNEAKERS! Why are they BLACK and MELTED?! And they STINK! ...Fine, I\'ll wear them. 😤', 5);
+        this.talk('What IS that? A burnt potato? ...WAIT. Are those MY SNEAKERS?! Why are they BLACK and MELTED?! And they STINK! ...Fine, I\'ll wear them. 😤', 5);
         this.progress();
         this.checkWin();
         return true;
       }
+      const frosty = this.frosty && this.frosty.id === h && this.t - this.frosty.t < FROSTY_TIME;
       if (ids.includes(h)) {
+        if (frosty) this.frosty = null;
         this.delivered.push(this.active.splice(ids.indexOf(h), 1)[0]);
         m.holding = null;
         if (this.firstItem === null) this.firstItem = h;
         this.sound('deliver');
         this.emit('deliver', { id: h });
-        this.talk("Thanks! You're the best, Minu!");
+        this.talk(frosty ? JINU_FROSTY_THANKS : "Thanks! You're the best, Minu!", frosty ? 4 : undefined);
         this.progress();
         this.checkWin();
+        return true;
+      }
+      if (frosty || JINU_PUZZLED[h]) {
+        const key = frosty ? 'frosty' : h, lines = frosty ? JINU_FROSTY : JINU_PUZZLED[h];
+        const n = this.guesses[key] || 0;
+        this.guesses[key] = n + 1;
+        this.talk(lines[n % lines.length], 3.5);
+        this.sound('wrong');
         return true;
       }
       if (JINU_GIFTS[h]) { this.talk(JINU_GIFTS[h], 3.5); this.sound('wrong'); return true; }
