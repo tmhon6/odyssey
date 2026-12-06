@@ -114,6 +114,7 @@ export const FURNITURE = [
   { floor: 1, name: 'dresser', mod: 'bedroom', r: [12.85, 14.35, 0.95, 1.55] },
   { floor: 1, name: 'desk', mod: 'bedroom', r: [12.3, 13.7, 6.17, 6.83] },
   { floor: 1, name: 'big bed', r: [2.0, 6.0, -7.2, -4.4] },
+  { floor: 1, name: 'mom', r: [3.1, 3.7, -2.5, -1.9] },             // Mom, standing by the bed
   { floor: 1, name: 'guest bed', mod: 'guest', r: [13.65, 15.55, -7.2, -4.3] },
   { floor: 1, name: 'guest dresser', mod: 'guest', r: [9.35, 10.65, -7.05, -6.55] },
   // basement
@@ -187,6 +188,16 @@ export const PACK = ['lunchbox', 'homework', 'bob', 'yellowy', 'rhino'];
 
 // Knock too much and Jinu gets crosser and crosser; the 10th knock makes him SUPER MAD.
 export const MAD_KNOCKS = 10;
+
+// Mom stands in Mom and Dad's room in the morning. Talk to her and she tells Minu to help his
+// brother, and what Jinu needs next.
+export const MOM_LINES = [
+  "Good morning, sweetie! Your brother's stuck in the bathroom getting ready. Please help him!",
+  'Help your brother, Minu!',
+  "Go on, help your brother. The bus won't wait!",
+  "I'm not going anywhere, honey. Go help Jinu!",
+];
+export const MOM_CROSS = 'Minu! Stop teasing your brother and help him!';
 export const KNOCK_LINES = {
   3: "Yes, I'm STILL in here!",
   5: 'Stop knocking, Minu!',
@@ -233,6 +244,7 @@ export const SPOTS = {
   doorbell: { x: 0.5, z: 2.2, floor: 0, label: 'Doorbell' },
   tv: { x: 4.2, z: 3.3, floor: -1, label: 'TV' },
   washer: { x: 12.3, z: 5.8, floor: -1, label: 'Washing machine' },
+  mom: { x: 3.4, z: -2.2, floor: 1, label: 'Mom' },
 };
 
 // Where things start: [id, x, y, z, floor, where]. y is the height of what they sit on, and
@@ -567,6 +579,8 @@ export class Level1 {
     this.pranks = {};                // how many times Minu has done each silly thing
     this.tvOn = false;
     this.washerT = 0;                // the washer rumbles while this runs down
+    this.momTalks = 0;
+    this.momT = 0;                   // Mom turns to Minu and talks while this runs down
     this.hint = null; this.hintT = 0;
     this.rhinoRun = null;            // x while Rhino charges
     this.stairs = null;              // { t, up } while Minu takes the stairs
@@ -889,6 +903,7 @@ export class Level1 {
     if (this.jinuT > 0) this.jinuT -= dt;
     if (this.madT > 0) this.madT -= dt;
     if (this.washerT > 0) this.washerT -= dt;
+    if (this.momT > 0) this.momT -= dt;
     if (this.state === 'win' || this.state === 'honk') { this.stateT += dt; return; }
 
     this.clock -= dt;
@@ -1006,6 +1021,7 @@ export class Level1 {
     if (s === 'door') return h ? 'Give to Jinu' : 'Knock';
     if (s === 'laundry') return 'Call Rhino!';
     if (s === 'piano') return 'Play piano';
+    if (s === 'mom') return 'Talk to Mom';
     if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : s === 'washer' && this.washerT > 0 ? 'Rumbling!' : MISCHIEF[s].word;
     if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h ? 'Look' : 'Pop it';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
@@ -1060,6 +1076,18 @@ export class Level1 {
       if (h) { this.say('Put it down first, then play!'); return false; }
       m.moving = false;
       this.emit('piano');
+      return true;
+    }
+    if (kind === 'mom') {
+      const line = this.madT > 0 || Object.values(this.pranks).some((n) => n >= 5)
+        ? MOM_CROSS
+        : MOM_LINES[Math.min(this.momTalks, MOM_LINES.length - 1)];
+      this.momTalks++;
+      this.momT = 4;
+      const next = this.state === 'play' && this.momTalks > 1 ? ` ${this.makeHint()}` : '';
+      this.say(`Mom: "${line}"${next}`, 4.5);
+      this.sound('blip');
+      m.moving = false;
       return true;
     }
     if (kind === 'washer') {
