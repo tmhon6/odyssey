@@ -4,6 +4,7 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
 import { createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
+import { upgradeTextures } from './textures.js';
 
 export const params = new URLSearchParams(location.search);
 export const $ = (id) => document.getElementById(id);
@@ -77,6 +78,7 @@ export async function createStage({ canvas, fov = 45, near = 0.1, far = 160, exp
       last = now;
       t += dt;
       update(dt, t);
+      if (t > 3) upgradeTextures(3);     // sharpen the surfaces a little at a time
       try {
         if (stage.post) stage.post.render(); else renderer.render(scene, camera);
       } catch (err) {

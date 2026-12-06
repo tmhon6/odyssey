@@ -46,6 +46,11 @@ jobs:
           cp site/index.html build/site/
           cp -r build/web build/site/8bit
           cp -r web3d/dist build/site/3d
+          # the start page gets the same version stamp as the 3D pages, so devices can spot a new build
+          cp web3d/dist/version.json build/site/version.json
+          BUILD=$(node -p "require('./web3d/dist/version.json').build")
+          AT=$(node -p "require('./web3d/dist/version.json').at")
+          sed -i "s/__BUILD__/$BUILD/; s/__BUILT_AT__/$AT/" build/site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site

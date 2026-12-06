@@ -3,6 +3,29 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache" />
+  <script>
+    // Which build this is (filled in when the site is published). If a newer build is out, load
+    // this page again from a fresh address, so no device keeps showing an old version.
+    (function () {
+      var B = '__BUILD__', A = '__BUILT_AT__';
+      if (B.indexOf('__') === 0) return;
+      function check() {
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+          if (!v || !v.build || v.build === B) return;
+          var k = 'odyssey-fresh-' + v.build;
+          try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+          var u = new URL(location.href); u.searchParams.set('v', v.build); location.replace(u.toString());
+        }).catch(function () {});
+      }
+      check();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      document.addEventListener('DOMContentLoaded', function () {
+        var d = new Date(A), f = document.querySelector('footer');
+        if (f) f.insertAdjacentHTML('beforeend', '<br /><small style="opacity:.6">Version ' + B + ' · ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '</small>');
+      });
+    })();
+  </script>
   <meta name="theme-color" content="#2f4a7a" />
   <title>Odyssey</title>
   <style>
