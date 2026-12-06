@@ -7,6 +7,7 @@ import { Level1View } from './level1/view.js';
 import { layoutForDay } from './level1/layouts.js';
 import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, BUS_TIME, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
+import { addPoints } from './points.js';
 import { createSky, createLights, createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
 import { mountSwitch, mountMute } from './switch.js';
 import { mountLevelPicker } from './levelpick.js';
@@ -332,6 +333,8 @@ async function start() {
     const mtext = `${lv.found}/${lv.marbles.length}`;
     if (cache.marbles !== mtext) { ui.marbles.classList.remove('pop'); void ui.marbles.offsetWidth; ui.marbles.classList.add('pop'); }
     set(ui.marbles, 'marbles', mtext);
+    // all the marbles: the Golden Marble Kart is unlocked for the Level 4 race (kept on this device)
+    if (lv.found === lv.marbles.length && !cache.golden) { cache.golden = true; addPoints(2000, 'All marbles!'); try { localStorage.setItem('odyssey-golden-kart', '1'); } catch { /* fine */ } }
     // Say what A will do, so it's clear what is close enough to use.
     const word = lv.busy() ? null : lv.actionWord();
     set(ui.useword, 'useword', shortWord(word));
@@ -783,6 +786,7 @@ async function start() {
         mode = 'win';
         audio.music(false);
         const m = view.lv.memory();
+        if (m.l1_time_left > 0) addPoints(m.l1_time_left * 5, 'Time left!');
         const used = BUS_TIME - m.l1_time_left;
         let best = Infinity;
         try { best = Number(localStorage.getItem('odyssey-l1-best')) || Infinity; } catch { /* fine */ }
@@ -791,7 +795,7 @@ async function start() {
         if (record) { try { localStorage.setItem('odyssey-l1-best', String(used)); } catch { /* fine */ } }
         $('winstats').innerHTML = `Ready in <b>${clock(used)}</b>${record && best < Infinity ? ' — a new record!' : best < Infinity ? ` (best ${clock(best)})` : ''}` +
           (m.l1_attempts > 1 ? ` on try ${m.l1_attempts}.` : '.') +
-          `<br>Marbles found: <b>${m.l1_marbles} of ${view.lv.marbles.length}</b>` + (m.l1_marbles === view.lv.marbles.length ? ' 🎉' : '. More are hiding!');
+          `<br>Marbles found: <b>${m.l1_marbles} of ${view.lv.marbles.length}</b>` + (m.l1_marbles === view.lv.marbles.length ? ' 🎉<br>🏆 <b>Golden Marble Kart</b> unlocked for the race!' : '. Find all of them for a prize!');
         try { sessionStorage.setItem('odyssey-memory', JSON.stringify(m)); } catch { /* fine */ }
         day += 1;
         try { localStorage.setItem('odyssey-day', String(day)); } catch { /* fine */ }

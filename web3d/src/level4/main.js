@@ -4,6 +4,7 @@
 // Crash into a house, a tree or a sign (or ram a rival at full boost) and the kart goes KABOOM in a cartoon puff
 // of smoke, wheels flying; Jinu blinks out of the soot, unhurt, and a new kart drops back on the road.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
+import { addPoints } from '../points.js';
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo, clamp } from '../kit/kit.js';
 
 
@@ -131,7 +132,11 @@ level({
     // a thrown bouncy ball
     const shot = ball(0.4, '#ff5a5a', [0, -10, 0]); shot.visible = false; scene.add(shot);
     const ITEMS = { juice: '🧃 Juice box', ball: '🔴 Bouncy ball', star: '⭐ Yellowy dash' };
-    const kart = makeKart('#d94f3d', 1);
+    // the prize for finding all of Level 1's marbles: a golden kart, a little faster, with a juice box to start
+    let golden = (k.memory.l1_marbles ?? 0) >= 18;
+    try { golden ||= localStorage.getItem('odyssey-golden-kart') === '1'; } catch { /* fine */ }
+    const kart = makeKart(golden ? '#f2c230' : '#d94f3d', 1);
+    if (golden) kart.children[0].material = mat('#f2c230', { rough: 0.15, metal: 0.8 });
     sparks.forEach((b) => kart.add(b));
     const head = kart.children.find((c) => c.geometry?.type === 'SphereGeometry');
     const skin = head.material, soot = mat('#4a4440');
@@ -188,7 +193,7 @@ level({
     }
     function startRace() {
       phase = 'race'; jinu.visible = false;
-      kart.visible = true; kv = 0; boostT = 0; prog = 0; raceT = 0; drift = 0; driftT = 0; item = null; shotS = null; starT = 0;
+      kart.visible = true; kv = 0; boostT = 0; prog = 0; raceT = 0; drift = 0; driftT = 0; item = golden ? 'juice' : null; shotS = null; starT = 0;
       if (input.bBtn) input.bBtn.style.visibility = '';
       bumpCd = 0; boomT = 0; sootT = 0; booms = 0; endBoom();
       for (const g of giftList) g.back = 0;
@@ -199,6 +204,7 @@ level({
       k.goal('Race to Lantern Hill School! 🏫');
       k.score(null);
       k.big('3, 2, 1… GO!');
+      if (golden) k.say('🏆 The Golden Marble Kart! A prize for finding all the marbles. A bit faster, with a juice box to start.', 3.5);
       k.play('honk');
     }
 
@@ -277,7 +283,7 @@ level({
             if (sparkCol) sparkM.color.set(sparkCol);
             sparks.forEach((sp) => { sp.visible = !!(drift && sparkCol); sp.scale.setScalar(0.8 + Math.random() * 0.6); });
             boostT -= dt; starT -= dt;
-            const top = !go ? 0 : (off && starT <= 0 ? 4.5 : 12) + (boostT > 0 ? 7 : 0) + (starT > 0 ? 6 : 0);
+            const top = !go ? 0 : (off && starT <= 0 ? 4.5 : golden ? 12.8 : 12) + (boostT > 0 ? 7 : 0) + (starT > 0 ? 6 : 0);
             kv += (top - kv) * Math.min(1, dt * (boostT > 0 ? 3 : 1.6));
             if (drift) kyaw -= (drift * 1.6 + steer * 1.1) * dt;
             else kyaw -= steer * dt * 2.2;
@@ -363,6 +369,7 @@ level({
             if (prog >= NS - 2) {
               const finalPlace = 1 + riv.filter((r) => r.done).length;
               k.remember({ level4: { place: finalPlace } });
+              addPoints([1000, 500, 250][finalPlace - 1], ['1st place!', '2nd place!', '3rd place!'][finalPlace - 1]);
               k.win(finalPlace === 1 ? 'Jinu races through the Lantern Hill gate first! 🏆' : `Jinu makes it to the school gate, place ${finalPlace}. Vroom!`, 'Made it to school!');
             }
             k.score(item ? `${ITEMS[item]} · tap A` : '🎁 —');

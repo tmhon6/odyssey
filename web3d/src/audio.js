@@ -1,5 +1,6 @@
 // Placeholder sounds and a little morning tune, made with Web Audio in code.
 import { soundCaption } from './captions.js';
+import { soundPoints } from './points.js';
 
 let ctx = null;
 let master = null;
@@ -85,6 +86,7 @@ const SOUNDS = {
 
 export function play(name) {
   soundCaption(name);           // a caption line at the bottom, even with the sound off
+  soundPoints(name);            // good moments give points (points.js)
   if (!ctx || muted || !SOUNDS[name]) return;
   SOUNDS[name](ctx.currentTime + 0.01);
 }
