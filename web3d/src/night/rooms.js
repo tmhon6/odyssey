@@ -1,5 +1,5 @@
 // The two rooms of the night (Levels 17 and 18): the kids' bathroom, and Minu and Jinu's bedroom
-// with the bunk bed by the window. Each is open at the front, like a stage set. Lit by warm lamps
+// with the bunk bed by the window. Each is filmed through its front wall, like a stage set. Lit by warm lamps
 // inside and cool moonlight through the windows.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
@@ -21,13 +21,14 @@ const fabric = (c) => once('fab' + c, () => pbr(T.fabricPBR(c, 6), { repeat: [2,
 const woodM = (c, rep = [1, 1]) => once('wd' + c + rep, () => pbr(T.woodPBR(c, 8), { repeat: rep }));
 const glow = (c, k = 2) => once('glow' + c + k, () => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) }));
 
-// A shell of a room: floor, ceiling, back and side walls (the front stays open for the camera).
+// A shell of a room: floor, ceiling and four walls. The front wall faces only inward, so the
+// camera can film through it from outside, like a stage set, but from inside the room it's solid.
 function shell(g, w, d, { floor, wall, lowWall = null }) {
   g.add(mesh(new THREE.PlaneGeometry(w, d), floor, { rot: [-Math.PI / 2, 0, 0], shadow: false }));
   const ceil = mesh(new THREE.PlaneGeometry(w, d), matte('#efeae2', 0.95), { rot: [Math.PI / 2, 0, 0], pos: [0, H, 0], shadow: false });
   g.add(ceil);
   const walls = [];
-  for (const [ww, pos, ry] of [[w, [0, H / 2, -d / 2], 0], [d, [-w / 2, H / 2, 0], Math.PI / 2], [d, [w / 2, H / 2, 0], -Math.PI / 2]]) {
+  for (const [ww, pos, ry] of [[w, [0, H / 2, -d / 2], 0], [d, [-w / 2, H / 2, 0], Math.PI / 2], [d, [w / 2, H / 2, 0], -Math.PI / 2], [w, [0, H / 2, d / 2], Math.PI]]) {
     const m = mesh(new THREE.PlaneGeometry(ww, H), wall, { pos, rot: [0, ry, 0], shadow: false });
     walls.push(m);
     g.add(m);
