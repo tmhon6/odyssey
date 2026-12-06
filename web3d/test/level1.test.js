@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -331,4 +331,18 @@ test('every marble can be reached, and running through one picks it up', async (
   assert.equal(hi.got, false, 'standing next to the bed is not enough');
   run(lv, 2, 1 / 60);
   assert.equal(hi.got, true, 'bouncing on the bed reaches it');
+});
+
+test('Jinu gets crosser with each knock, and SUPER MAD on the 10th', () => {
+  const lv = new Level1();
+  for (let i = 1; i <= 9; i++) use(lv, 'door');
+  assert.equal(lv.knocks, 9);
+  assert.equal(lv.jinuSay, KNOCK_LINES[9]);
+  assert.equal(lv.madT, 0);
+  lv.events.length = 0;
+  use(lv, 'door');
+  assert.equal(lv.jinuSay, MAD_LINE);
+  assert.ok(lv.madT > 0);
+  assert.ok(lv.events.some((e) => e.type === 'jinumad'));
+  assert.equal(lv.knocks, 0);              // and it starts over
 });

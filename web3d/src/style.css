@@ -82,6 +82,12 @@ button { font: inherit; cursor: pointer; color: inherit; }
   border: 9px solid transparent; border-top-color: #6cc070;
 }
 #bubble b { color: #2f7d3a; }
+/* Jinu is SUPER MAD (10 knocks in a row): a red, shaking speech bubble */
+#bubble.mad { background: #ffe1dc; border-color: #d9412f; color: #8a1c10; font-weight: bold; animation: madshake 0.12s linear infinite; }
+#bubble.mad b { color: #c0281a; }
+#bubble.mad::after { border-top-color: #d9412f; }
+@keyframes madshake { 0%, 100% { translate: -2px 0; } 50% { translate: 2px 0; } }
+@media (prefers-reduced-motion: reduce) { #bubble.mad { animation: none; } }
 #edge {
   position: absolute; top: 40%; background: var(--sun); color: var(--ink);
   font-weight: bold; padding: 8px 10px; border-radius: 12px; font-size: 14px;

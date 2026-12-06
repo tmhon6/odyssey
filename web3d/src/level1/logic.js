@@ -181,6 +181,17 @@ export const ITEMS = {
 };
 export const PACK = ['lunchbox', 'homework', 'bob', 'yellowy', 'rhino'];
 
+// Knock too much and Jinu gets crosser and crosser; the 10th knock makes him SUPER MAD.
+export const MAD_KNOCKS = 10;
+export const KNOCK_LINES = {
+  3: "Yes, I'm STILL in here!",
+  5: 'Stop knocking, Minu!',
+  7: "MINU! I'm in the BATHROOM!",
+  8: 'Knock ONE more time and see what happens...',
+  9: "I'm warning you... 😠",
+};
+export const MAD_LINE = 'AAARGH! MINUUUU! STOP KNOCKING!!! 😡💢';
+
 export const DEMANDS = [
   ['glass', 'I want milk!'],
   ['hotwaffle', 'And waffles! Hot ones!'],
@@ -530,6 +541,8 @@ export class Level1 {
     this.msg = null; this.msgT = 0;
     this.jinuSay = DEMANDS[0][1] + ' ' + DEMANDS[1][1];
     this.jinuT = 5;
+    this.knocks = 0;                 // knocks in a row on the bathroom door
+    this.madT = 0;                   // Jinu is SUPER MAD while this runs down
     this.hint = null; this.hintT = 0;
     this.rhinoRun = null;            // x while Rhino charges
     this.stairs = null;              // { t, up } while Minu takes the stairs
@@ -829,6 +842,7 @@ export class Level1 {
     this.t += dt;
     if (this.msgT > 0) this.msgT -= dt;
     if (this.jinuT > 0) this.jinuT -= dt;
+    if (this.madT > 0) this.madT -= dt;
     if (this.state === 'win' || this.state === 'honk') { this.stateT += dt; return; }
 
     this.clock -= dt;
@@ -1014,10 +1028,22 @@ export class Level1 {
     if (kind === 'door') {
       const ids = this.activeIds();
       if (!h) {
+        this.knocks++;
+        if (this.knocks >= MAD_KNOCKS) {
+          this.knocks = 0;
+          this.madT = 3.5;
+          this.sound('knock');
+          this.sound('mad');
+          this.talk(MAD_LINE, 4);
+          this.say('Jinu is SUPER MAD! 💢', 3);
+          this.emit('jinumad');
+          return true;
+        }
         this.sound('knock');
-        this.talk(ids.length ? this.active.map((i) => DEMANDS[i][1]).join(' ') : "I'm almost ready!", 4);
+        this.talk(KNOCK_LINES[this.knocks] || (ids.length ? this.active.map((i) => DEMANDS[i][1]).join(' ') : "I'm almost ready!"), 4);
         return true;
       }
+      this.knocks = 0;
       if (ids.includes(h)) {
         this.delivered.push(this.active.splice(ids.indexOf(h), 1)[0]);
         m.holding = null;
