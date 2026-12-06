@@ -153,6 +153,7 @@ function buildWall(group, w, floor) {
   const matsAt = (at) => (alongX
     ? [paintMat, paintMat, capMat, paintMat, sideMat(at, 0, 1), sideMat(at, 0, -1)]
     : [sideMat(at, 1, 0), sideMat(at, -1, 0), capMat, paintMat, paintMat, paintMat]);
+  let upper = false;                               // building the top of a cut-down wall (see below)
   const piece = (s0, s1, y0, y1) => {
     if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return;
     const edges = [s0, ...cuts.filter((v) => v > s0 && v < s1).sort((u, v) => u - v), s1];
@@ -161,7 +162,7 @@ function buildWall(group, w, floor) {
       const mats = matsAt((e0 + e1) / 2);
       const wm = alongX ? wallBox(e0, e1, y0, y1, c - h, c + h, mats) : wallBox(c - h, c + h, y0, y1, e0, e1, mats);
       wm.userData.wall = true;                     // the camera looks for walls between it and Minu
-      if (w.side) wm.userData.keep = wm.userData.side = true;   // the outside wall by the stairs never turns see-through
+      if (w.side || upper) wm.userData.keep = wm.userData.side = true;   // shown only while the camera is inside, never see-through
       group.add(wm);
       // a painted baseboard along the bottom of the wall
       if (y0 === 0) {
@@ -208,11 +209,19 @@ function buildWall(group, w, floor) {
     if (o.kind === 'window') windowFrame(group, o.q);
   }
   piece(s, p1, 0, H);
-  // Beside the main stairs the inside wall goes all the way up (not cut down like the others),
-  // so the stairwell has a real wall next to it as the steps climb to the upstairs hall.
-  if (floor === 0 && alongX && H === CUT && c >= STAIRS.base[2] - 0.05 && c <= STAIRS.z0) {
-    const s0 = Math.max(p0, STAIRS.x0 - 0.2), s1 = Math.min(p1, STAIRS.base[1]);
-    if (s1 > s0) piece(s0, s1, CUT, WALL_H);
+  // Inside walls that face the dollhouse camera are cut down so it can see in. From inside the
+  // house, though, they go all the way up: the top part is shown only while the camera is inside
+  // (like the cut-away side), with the doorways still open up to the door frames.
+  if (H === CUT) {
+    upper = true;
+    let u = p0;
+    for (const o of holes) {
+      piece(u, o.a, CUT, WALL_H);
+      piece(o.a, o.b, DOOR_TOP, WALL_H);
+      u = o.b;
+    }
+    piece(u, p1, CUT, WALL_H);
+    upper = false;
   }
 }
 
