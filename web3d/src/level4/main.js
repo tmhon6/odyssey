@@ -1,6 +1,8 @@
 // Level 4: Calypso, 7:30 am, Jinu's morning. First a top-down adventure: find his clothes (which go
 // on backwards until he flips them) and his toast, then out to the neighbour's car. Then a kart race
 // through made-up neighbourhood streets to the school gate: drift, pick up gift boxes, beat two rivals.
+// Crash into a house, a tree or a sign (or ram a rival at full boost) and the kart goes KABOOM in a cartoon puff
+// of smoke, wheels flying; Jinu blinks out of the soot, unhurt, and a new kart drops back on the road.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo, clamp } from '../kit/kit.js';
 
@@ -8,7 +10,7 @@ import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo,
 level({
   n: 4,
   intro: 'Jinu is up! Get dressed (careful, clothes go on backwards), eat some toast, then hop in the neighbour\'s car and race to school.',
-  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'Then race to Lantern Hill School! Hold <b>DRIFT</b> (Shift) while turning, let go for a spark boost. Drive through gift boxes 🎁 and tap <b>A</b> (Space) to use what you got. The finish line is the school gate!'],
+  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'Then race to Lantern Hill School! Hold <b>DRIFT</b> (Shift) while turning, let go for a spark boost. Drive through gift boxes 🎁 and tap <b>A</b> (Space) to use what you got. The finish line is the school gate!', 'Crash into a house, a tree or a sign and your kart goes KABOOM! A new one drops in, but it costs you a little time.'],
   a: 'A',
   b: 'DRIFT',
   setup(k) {
@@ -75,13 +77,15 @@ level({
       for (const sgn of [-1, 1]) cones.setMatrixAt(i * 2 + (sgn > 0 ? 1 : 0), m4.makeTranslation(pt.x + side.x * sgn * (ROAD_W / 2 + 0.5), 0.25, pt.z + side.z * sgn * (ROAD_W / 2 + 0.5)));
     }
     scene.add(cones);
-    // trees and little houses along the way
+    // trees and little houses along the way (solid: crash into one and the kart goes KABOOM)
+    const obstacles = [];
     for (let i = 0; i < 26; i++) {
       const u = i / 26, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
       side.set(-tan.z, 0, tan.x).normalize();
       const sgn = i % 2 ? 1 : -1, d = ROAD_W / 2 + 4 + (i % 3) * 2;
       const x = pt.x + side.x * sgn * d, z = pt.z + side.z * sgn * d;
       if (samples.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (ROAD_W / 2 + 3.2) ** 2)) continue;
+      obstacles.push({ x, z, r: i % 3 === 0 ? 2.3 : 0.45 });
       if (i % 3 === 0) scene.add(box(4, 3, 4, ['#e8d8b8', '#c9a46a', '#d9c0a8'][i % 3 === 0 ? (i / 3) % 3 : 0], [x, 1.5, z]), box(4.4, 0.4, 4.4, '#7a3b2a', [x, 3.2, z]));
       else scene.add(cyl(0.2, 0.25, 2, '#5a4636', [x, 1, z]), ball(1.3, '#4f7f3a', [x, 2.8, z]));
     }
@@ -108,6 +112,7 @@ level({
       const sg = textPlane(name, { w: 2.6, h: 0.6, bg: '#2f7d4f', fg: '#ffffff' });
       sg.position.set(pt.x + tan.z * (ROAD_W / 2 + 1), 2.6, pt.z - tan.x * (ROAD_W / 2 + 1)); sg.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI / 2;
       scene.add(sg, box(0.12, 2.6, 0.12, '#666', [sg.position.x, 1.3, sg.position.z]));
+      obstacles.push({ x: sg.position.x, z: sg.position.z, r: 0.25 });
     });
     // gift boxes in rows across the road; drive through one to get a random item
     const GIFT_ROWS = [0.12, 0.3, 0.48, 0.66, 0.84];
@@ -128,10 +133,21 @@ level({
     const ITEMS = { juice: '🧃 Juice box', ball: '🔴 Bouncy ball', star: '⭐ Yellowy dash' };
     const kart = makeKart('#d94f3d', 1);
     sparks.forEach((b) => kart.add(b));
+    const head = kart.children.find((c) => c.geometry?.type === 'SphereGeometry');
+    const skin = head.material, soot = mat('#4a4440');
+    // KABOOM: a flash, puffs of smoke and the kart's parts flying (all made once, reused)
+    const flashM = new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true });
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), flashM); flash.visible = false; scene.add(flash);
+    const puffs = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8), new THREE.MeshStandardMaterial({ color: '#8a8a8a', roughness: 1, transparent: true })); m.visible = false; scene.add(m); return { m, v: new THREE.Vector3() }; });
+    const parts = [
+      ...[0, 1, 2, 3].map(() => { const w = cyl(0.22, 0.22, 0.2, '#1d1d1f', [0, 0, 0]); w.rotation.z = Math.PI / 2; return w; }),
+      box(1.1, 0.35, 0.9, '#d94f3d', [0, 0, 0]), box(1.1, 0.35, 0.9, '#d94f3d', [0, 0, 0]), box(0.8, 0.4, 0.6, '#2a2d38', [0, 0, 0]),
+    ].map((m) => { m.visible = false; scene.add(m); return { m, v: new THREE.Vector3(), s: new THREE.Vector3() }; });
+
     const rivals = ['#3d7fd9', '#ffd23f'].map((c) => { const g = makeKart(c, 1); scene.add(g); return g; });
     scene.add(kart);
 
-    let phase, got, flipping, kv, kyaw, prog, boostT, riv, raceT, drift, driftT, item, shotS, starT;
+    let phase, got, flipping, kv, kyaw, prog, boostT, riv, raceT, drift, driftT, item, shotS, starT, bumpCd, boomT, sootT, booms;
     // where along the road a point is (0 at the start, NS at the school gate), searching near the last answer
     const nearest = (p, from) => {
       let best = from, bd = 1e9;
@@ -146,13 +162,35 @@ level({
       door.visible = true;
       kart.visible = false; rivals.forEach((r) => { r.visible = false; });
       if (input.bBtn) input.bBtn.style.visibility = 'hidden';
+      endBoom();
       k.goal('Get dressed: shirt, pants, socks. Then toast!');
       k.score('0 / 4');
+    }
+    function boom() {
+      boomT = 2; booms++; kv = 0; drift = 0; driftT = 0;
+      kart.visible = false;
+      const c = kart.position;
+      flash.visible = true; flash.position.set(c.x, 0.8, c.z); flash.scale.setScalar(0.3);
+      puffs.forEach((p, i) => { p.m.visible = true; p.m.position.set(c.x, 0.6, c.z); p.m.scale.setScalar(0.4); p.m.material.opacity = 0.9; const a = i / puffs.length * Math.PI * 2; p.v.set(Math.cos(a) * 2.2, 1.2 + (i % 3) * 0.6, Math.sin(a) * 2.2); });
+      parts.forEach((p, i) => { p.m.visible = true; p.m.position.set(c.x, 0.5, c.z); const a = i * 2.1; p.v.set(Math.cos(a) * 4, 7 + (i % 3) * 2, Math.sin(a) * 4); p.s.set(Math.random() * 8, Math.random() * 8, Math.random() * 8); });
+      k.play('boom'); k.big('KABOOM! 💥', 1.4);
+    }
+    function endBoom() {
+      flash.visible = false; puffs.forEach((p) => { p.m.visible = false; }); parts.forEach((p) => { p.m.visible = false; });
+    }
+    function respawn() {
+      endBoom();
+      const u = Math.max(0.004, prog / NS - 0.01);
+      kart.position.copy(roadAt(u)); const tn = curve.getTangentAt(u); kyaw = Math.atan2(tn.x, tn.z) - Math.PI;
+      kart.rotation.set(0, kyaw + Math.PI, 0);
+      kart.visible = true; sootT = 3; head.material = soot; bumpCd = 1.5;
+      k.say(booms === 1 ? 'Jinu blinks out of the smoke, all sooty. *cough* "Whoa… cool! New kart!"' : 'Jinu blinks. *cough cough* "Again!" A new kart drops in.', 2.6);
     }
     function startRace() {
       phase = 'race'; jinu.visible = false;
       kart.visible = true; kv = 0; boostT = 0; prog = 0; raceT = 0; drift = 0; driftT = 0; item = null; shotS = null; starT = 0;
       if (input.bBtn) input.bBtn.style.visibility = '';
+      bumpCd = 0; boomT = 0; sootT = 0; booms = 0; endBoom();
       for (const g of giftList) g.back = 0;
       shot.visible = false;
       kart.position.copy(roadAt(0.004));
@@ -165,7 +203,9 @@ level({
     }
 
     return {
-      reset, startRace, dbg: () => ({ prog, kv: Math.round(kv * 10) / 10, d: riv?.map((r) => Math.round(r.d)), my: Math.round(prog / NS * ROAD_LEN) }),
+      reset, startRace,
+      crashTest: () => { const o = obstacles.find((q) => q.r > 2); kart.position.set(o.x + 4, 0, o.z); kyaw = -1.5 * Math.PI; kv = 12; },
+      dbg: () => ({ prog, kv: Math.round(kv * 10) / 10, d: riv?.map((r) => Math.round(r.d)), my: Math.round(prog / NS * ROAD_LEN) }),
       update(dt, t, mode) {
         const run = mode === 'play';
         if (phase === 'room') {
@@ -208,7 +248,22 @@ level({
             const near = nearest(kart.position, prog);
             prog = near.i;
             const off = near.off > ROAD_W / 2;
-            const go = raceT > 1.2;                                         // 3, 2, 1… GO!
+            // KABOOM: the parts fly, the smoke spreads, then a new kart drops in
+            if (boomT > 0) {
+              boomT -= dt;
+              const f = 1 - boomT / 2;
+              flash.scale.setScalar(0.3 + Math.min(1, f * 5) * 2.6); flashM.opacity = Math.max(0, 1 - f * 4); flash.visible = flashM.opacity > 0;
+              puffs.forEach((p) => { p.m.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - dt * 1.5); p.m.scale.setScalar(0.4 + f * 1.8); p.m.material.opacity = Math.max(0, 0.9 * (1 - f)); });
+              parts.forEach((p) => {
+                p.v.y -= 18 * dt; p.m.position.addScaledVector(p.v, dt);
+                if (p.m.position.y < 0.2) { p.m.position.y = 0.2; p.v.y = Math.abs(p.v.y) * 0.35; p.v.x *= 0.6; p.v.z *= 0.6; }
+                p.m.rotation.x += p.s.x * dt; p.m.rotation.y += p.s.y * dt; p.m.rotation.z += p.s.z * dt;
+              });
+              if (boomT <= 0) respawn();
+            }
+            if (sootT > 0) { sootT -= dt; if (sootT <= 0) head.material = skin; }
+            bumpCd -= dt;
+            const go = raceT > 1.2 && boomT <= 0;                           // 3, 2, 1… GO!
             // drifting: hold DRIFT while turning; the longer the drift, the bigger the spark boost on release
             const steer = input.x;
             if (input.bHeld && go && kv > 6 && (drift || Math.abs(steer) > 0.3)) {
@@ -237,6 +292,14 @@ level({
             kart.rotation.z = drift * 0.06;
             kart.position.x += Math.sin(kyaw + Math.PI) * kv * dt;
             kart.position.z += Math.cos(kyaw + Math.PI) * kv * dt;
+            // crashing into a house, a tree or a sign
+            if (go) for (const o of obstacles) {
+              const ox = kart.position.x - o.x, oz = kart.position.z - o.z, od = Math.hypot(ox, oz), rr = o.r + 0.7;
+              if (od < rr) {
+                if (kv > 3.5 && starT <= 0) { boom(); break; }
+                kart.position.x = o.x + ox / od * rr; kart.position.z = o.z + oz / od * rr;   // just nudged aside when slow or dashing
+              }
+            }
             // gift boxes
             const myD = prog / NS * ROAD_LEN;
             for (const g of giftList) {
@@ -251,6 +314,7 @@ level({
                 }
               }
             }
+            if (!go) input.pressA();
             if (input.pressA() && item && go) {
               if (item === 'juice') { boostT = 1.6; k.big('Juice box boost! 🧃', 0.8); k.play('whoosh'); }
               if (item === 'star') { starT = 2.2; k.big('Yellowy dash! ⭐', 0.8); k.play('star'); }
@@ -285,8 +349,10 @@ level({
               if (!r.done && r.spin <= 0) r.obj.rotation.y = Math.atan2(q.x - pt.x, q.z - pt.z);
               // bumping: karts push apart, and a Yellowy dash knocks rivals spinning
               const dx = kart.position.x - pt.x, dz = kart.position.z - pt.z, dd = Math.hypot(dx, dz);
-              if (dd < 1.5 && dd > 0.01) {
+              if (dd < 1.5 && dd > 0.01 && go) {
                 if (starT > 0 && r.spin <= 0) { r.spin = 1.2; k.play('hit'); }
+                // ramming a rival at full boost is a crash too
+                if (starT <= 0 && kv > 15 && bumpCd <= 0) boom();
                 kart.position.x += dx / dd * (1.5 - dd); kart.position.z += dz / dd * (1.5 - dd);
                 if (starT <= 0) kv *= 0.85;
               }

@@ -13,6 +13,7 @@ export const SOUND_CAPTIONS = {
   stomp: '🦶 Stomp, stomp',
   star: '✨ Sparkle',
   hit: '💥 Bonk!',
+  boom: '💥 KABOOM!',
   lose: '🎵 Uh-oh tune',
   bark: '🐶 Woof woof!',
   wag: '🐶 Happy whimper',
