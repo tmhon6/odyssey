@@ -108,7 +108,7 @@ level({
             dozeT -= dt;
             if (dozeT <= 0) { sleepy = 0.3; k.say('Dad: "Still with me, Minu?" Minu blinks awake.', 2); }
           } else {
-            sleepy = clamp(sleepy + dt * (0.05 + step * 0.006), 0, 1);
+            sleepy = clamp(sleepy + dt * (0.08 + step * 0.01), 0, 1);
             if (input.pressA()) { if (sleepy > 0.4) { sleepy = Math.max(0, sleepy - 0.45); k.play('blip'); } else next(); sleepy = Math.max(0, sleepy - 0.1); }
             if (sleepy >= 1) { dozeT = 1.6; k.big('Zzz…', 1.4); }
           }

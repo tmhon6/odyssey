@@ -45,7 +45,7 @@ level({
     const meter = document.createElement('div');
     meter.className = 'kbar';
     meter.style.height = '18px';
-    meter.innerHTML = '<span style="position:absolute;left:35%;width:30%;top:0;bottom:0;background:rgba(143,224,122,.5)"></span><b style="position:absolute;top:0;bottom:0;width:6px;background:#fff;border-radius:3px"></b>';
+    meter.innerHTML = '<span style="position:absolute;left:42%;width:16%;top:0;bottom:0;background:rgba(143,224,122,.5)"></span><b style="position:absolute;top:0;bottom:0;width:6px;background:#fff;border-radius:3px"></b>';
     hud.append(meter);
 
     let phase, step, rock, calm, aimX, fireT, cheered, sx;
@@ -131,8 +131,8 @@ level({
             for (const c of clouds) {
               if (c.happy) { c.m.position.y += dt * 1.5; continue; }
               c.m.position.x = -5 + c.c * 2 + Math.sin(t * 1.2) * 1.4;
-              c.m.position.z += dt * 0.3;
-              if (c.m.position.z > 5.5) c.m.position.z = -7;
+              c.m.position.z += dt * 0.55;
+              if (c.m.position.z > 5.5) { c.m.position.z = -7; if (cheered > 0) { cheered--; k.say('A grumpy cloud got through! Jinu sulks.', 1.4); } }
             }
             if (cheered >= 18) startRoom();
           }
@@ -142,8 +142,8 @@ level({
         } else if (phase === 'rock') {
           if (run) {
             rock = clamp(rock + (input.aHeld ? dt * 0.55 : -dt * 0.45), 0, 1);
-            const good = rock > 0.35 && rock < 0.65;
-            if (good) calm += dt / 7;
+            const good = rock > 0.42 && rock < 0.58;
+            if (good) calm += dt / 8; else calm = Math.max(0, calm - dt / 30);
             k.score(`Calm ${Math.min(100, Math.round(calm * 100))}%`);
             if (calm >= 1) { k.remember({ level14: true }); k.win('The baby yawns and smiles in her sleep. Jinu peeks over and whispers: "Hi, baby. I\'m your big friend." Even he is smiling now.', 'Shhh… she\'s asleep'); }
           }

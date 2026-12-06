@@ -5,7 +5,7 @@
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo, clamp } from '../kit/kit.js';
 
 const TRACK = { x: 120, z: 0, rx: 20, rz: 11, w: 6 };   // the race loop, an oval away from the house
-const LAPS = 2;
+const LAPS = 3;
 
 level({
   n: 4,
@@ -95,7 +95,7 @@ level({
       kart.visible = true; kv = 0; kyaw = -Math.PI; boost = 0; boostT = 0; laps = 0; raceT = 0;
       const p = ovalAt(0.05); kart.position.copy(p); kart.rotation.y = 0;
       lapA = angleOf(p);
-      riv = rivals.map((r, i) => { r.visible = true; return { obj: r, a: 0.12 + i * 0.07, off: i ? -1.5 : 1.5, speed: 0.33 + i * 0.03, laps: 0 }; });
+      riv = rivals.map((r, i) => { r.visible = true; return { obj: r, a: 0.12 + i * 0.07, off: i ? -1.5 : 1.5, speed: 0.5 + i * 0.04, laps: 0 }; });
       k.goal(`Race to school! Lap 1 of ${LAPS}`);
       k.score(null);
       k.big('3, 2, 1… GO!');
@@ -147,7 +147,7 @@ level({
             boost = Math.min(1, boost + dt * 0.12);
             if (input.aHeld && boost >= 1) { boostT = 1.6; boost = 0; k.play('whoosh'); k.big('Boost!', 0.8); }
             boostT -= dt;
-            const top = (off ? 5 : 11) + (boostT > 0 ? 6 : 0);
+            const top = (off ? 4 : 11.5) + (boostT > 0 ? 6 : 0);
             kv += (top - kv) * Math.min(1, dt * 1.6);
             kyaw -= input.x * dt * 2.2;
             // a gentle hand on the wheel: when Jinu isn't steering, the kart follows the road
@@ -155,7 +155,7 @@ level({
               const a0 = angleOf(kart.position) + 0.25, aim = ovalAt(a0);
               let want = Math.atan2(aim.x - kart.position.x, aim.z - kart.position.z) - Math.PI - kyaw;
               want = Math.atan2(Math.sin(want), Math.cos(want));
-              kyaw += want * Math.min(1, dt * 1.5);
+              kyaw += want * Math.min(1, dt * 0.6);
             }
             kart.rotation.y = kyaw + Math.PI;
             kart.position.x += Math.sin(kyaw + Math.PI) * kv * dt;

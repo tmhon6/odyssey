@@ -6,7 +6,7 @@ import { level, cast, box, THREE, animateKid, mat, audio, clamp } from '../kit/k
 
 const LANES = [['◀', '#ff6a5a', 'ArrowLeft'], ['▼', '#5ab0ff', 'ArrowDown'], ['▲', '#8fe07a', 'ArrowUp'], ['▶', '#ffd23f', 'ArrowRight']];
 const SONG = [60, 64, 67, 72, 67, 64, 62, 65, 69, 74, 69, 65, 64, 67, 71, 76, 71, 67, 65, 69, 72, 77, 72, 69];
-const SPEED = 5, HIT_Z = 0.6, START_Z = -13;
+const SPEED = 6.5, HIT_Z = 0.6, START_Z = -13;
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 
 level({
@@ -63,11 +63,11 @@ level({
       if (k.mode() !== 'play') return;
       padEl.children[lane].animate([{ transform: 'translateY(4px)' }, { transform: 'none' }], 150);
       let best = null;
-      for (const n of notes) if (n.lane === lane && !n.done && Math.abs(n.z - HIT_Z) < 1.1 && (!best || Math.abs(n.z - HIT_Z) < Math.abs(best.z - HIT_Z))) best = n;
+      for (const n of notes) if (n.lane === lane && !n.done && Math.abs(n.z - HIT_Z) < 0.75 && (!best || Math.abs(n.z - HIT_Z) < Math.abs(best.z - HIT_Z))) best = n;
       if (best) {
         best.done = true; scene.remove(best.m);
         audio.piano(midi(best.pitch));
-        progress += 0.06; streak++; hits++;
+        progress += 0.045; streak++; hits++;
         if (streak % 8 === 0) k.big(`${streak} in a row!`, 1);
       } else { k.play('tap'); }
     }
@@ -83,7 +83,7 @@ level({
         if (run) {
           beatT -= dt;
           if (beatT <= 0) {
-            beatT = songI % 4 === 3 ? 0.9 : 0.55 - Math.min(0.15, progress * 0.15);
+            beatT = songI % 4 === 3 ? 0.7 : 0.45 - Math.min(0.15, progress * 0.15);
             const lane = (songI * 7 + (songI >> 2)) % 4;
             const m = new THREE.Mesh(gem, mat(LANES[lane][1], { emissive: LANES[lane][1], glow: 1.2 }));
             scene.add(m);
@@ -93,7 +93,7 @@ level({
           for (let i = notes.length - 1; i >= 0; i--) {
             const n = notes[i];
             n.z += SPEED * dt;
-            if (!n.done && n.z > HIT_Z + 1.1) { n.done = true; progress -= 0.04; streak = 0; misses++; k.play('blip'); }
+            if (!n.done && n.z > HIT_Z + 0.75) { n.done = true; progress -= 0.05; streak = 0; misses++; k.play('blip'); }
             if (n.done || n.z > HIT_Z + 2) { if (!n.done || n.z > HIT_Z + 2) scene.remove(n.m); if (n.z > HIT_Z + 2 || n.done) notes.splice(i, 1); }
           }
           progress = clamp(progress, 0, 1);

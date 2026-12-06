@@ -12,6 +12,8 @@ const MEMORIES = [
   ['⚽', 'kicking the ball at recess'],
   ['🎨', 'painting a rainbow together'],
   ['🎂', "singing at Leo's birthday"],
+  ['🚂', 'playing trains on the rug'],
+  ['🦖', 'roaring like dinosaurs at lunch'],
 ];
 const QUIET = { beat: 0.55, lead: 'sine', volume: 0.14, bass: [45, 41, 43, 40], melody: [[69, 2], [72, 1], [71, 1], [69, 2], [64, 2], [65, 2], [67, 1], [65, 1], [64, 4]] };
 
@@ -32,7 +34,7 @@ level({
     truck.add(box(2.2, 1.1, 0.4, '#f2f2f2', [0, 0.55, 0]), box(0.7, 0.8, 0.4, '#e85d5d', [1.45, 0.4, 0]));
     truck.position.set(2, 1.75, -4.83); truck.scale.setScalar(0.8);
     scene.add(truck);
-    const table = box(7, 0.2, 4.6, '#c8a27a', [0, 0.8, 0]);
+    const table = box(7, 0.2, 5.6, '#c8a27a', [0, 0.8, 0]);
     scene.add(table);
     const jinu = cast.jinu(); jinu.position.set(-1.2, 0, 3); jinu.rotation.y = Math.PI; scene.add(jinu);
     const leo = cast.hero('#e0a35f', { scale: 0.86, style: 'jinu', hair: '#5a3a1a' }); leo.position.set(1.2, 0, 3); leo.rotation.y = Math.PI; scene.add(leo);
@@ -52,7 +54,7 @@ level({
     scene.add(ghost);
 
     // the cards
-    const W = 1.0, H = 1.3;
+    const W = 1.0, H = 1.15;
     const back = () => { const p = textPlane('★', { w: W, h: H, bg: '#3d5a99', fg: '#ffd23f', font: 'bold 200px sans-serif' }); p.rotation.x = -Math.PI / 2; p.position.y = 0.011; return p; };
     const cards = [];
     function deal() {
@@ -67,7 +69,7 @@ level({
         face.rotation.x = Math.PI / 2; face.rotation.z = Math.PI; face.position.y = -0.011;
         g.add(face);
         const col = i % 4, row = Math.floor(i / 4);
-        g.position.set(-2.1 + col * 1.4, 0.93, -1.5 + row * 1.5);
+        g.position.set(-2.1 + col * 1.4, 0.93, -1.95 + row * 1.3);
         scene.add(g);
         cards.push({ obj: g, m, up: false, done: false, turn: 0 });
       });
@@ -91,7 +93,7 @@ level({
             k.goal('Say goodbye');
             setTimeout(() => k.win(`Jinu and Leo remembered all ${MEMORIES.length} things. Leo gives Jinu a hug and waves from the truck: "Bye, Jinu! I'll send you a picture!"`, 'Goodbye, Leo'), 1600);
           }
-        } else wait = 1.1;
+        } else wait = 0.8;
       }
     }
     return {
@@ -101,8 +103,9 @@ level({
           let tap;
           while ((tap = input.tap())) { const hit = k.pick(tap, cards.map((c) => c.obj)); if (hit) { cursor = cards.findIndex((c) => c.obj === hit.obj); flip(cards[cursor]); } }
           const d = input.dir();
-          if (d === 'left') cursor = (cursor + 11) % 12; else if (d === 'right') cursor = (cursor + 1) % 12;
-          else if (d === 'up') cursor = (cursor + 8) % 12; else if (d === 'down') cursor = (cursor + 4) % 12;
+          const N = cards.length;
+          if (d === 'left') cursor = (cursor + N - 1) % N; else if (d === 'right') cursor = (cursor + 1) % N;
+          else if (d === 'up') cursor = (cursor + N - 4) % N; else if (d === 'down') cursor = (cursor + 4) % N;
           if (input.pressA()) flip(cards[cursor]);
           if (wait > 0 && (wait -= dt) <= 0) { for (const c of open) c.up = false; open = []; k.play('back'); }
         }

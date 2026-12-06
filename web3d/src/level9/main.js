@@ -5,7 +5,7 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, THREE, animateKid, mat, clamp } from '../kit/kit.js';
 
-const W = 7, L = 12, WIN = 5, PW = 1.7;
+const W = 7, L = 12, WIN = 7, PW = 1.5;
 const POINTS = [
   'Minu: "The hero is like a kid waiting for his dad to come home!"',
   'Minu: "And the ghost is just the dad, wanting to be remembered."',
@@ -16,7 +16,7 @@ const POINTS = [
 
 level({
   n: 9,
-  intro: 'Library time. Minu has a big idea about the story they read, and a big kid wants to argue. Keep the idea bouncing! First to five points wins the debate.',
+  intro: 'Library time. Minu has a big idea about the story they read, and a big kid wants to argue. Keep the idea bouncing! First to seven points wins the debate.',
   how: ['Drag left and right on the left (or arrows / A and D) to move Minu\'s book.', 'Shhh! When the librarian shushes, everything slows down.', 'When the big kids giggle, the idea wobbles.'],
   a: null,
   setup(k) {
@@ -65,11 +65,11 @@ level({
           myX = clamp(myX + input.x * dt * 8 * slow, -W / 2 + PW / 2, W / 2 - PW / 2);
           // the big kid follows the idea, but not perfectly
           const aim = b.x + Math.sin(t * 1.7) * 0.6;
-          theirX += clamp(aim - theirX, -dt * 3.6 * slow, dt * 3.6 * slow);
+          theirX += clamp(aim - theirX, -dt * 4.6 * slow, dt * 4.6 * slow);
           theirX = clamp(theirX, -W / 2 + PW / 2, W / 2 - PW / 2);
           if (serveT > 0) serveT -= dt;
           else {
-            const speedUp = 1 + (me + them) * 0.05;
+            const speedUp = 1.15 + (me + them) * 0.06;
             b.addScaledVector(v, dt * slow * speedUp);
             if (giggle > 0) b.x += Math.sin(t * 18) * dt * 2.2;
             if (Math.abs(b.x) > W / 2 - 0.3) { b.x = Math.sign(b.x) * (W / 2 - 0.3); v.x *= -1; k.play('block'); }

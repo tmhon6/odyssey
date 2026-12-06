@@ -4,12 +4,12 @@
 import { level, cast, box, textPlane, THREE, animateKid, mat } from '../kit/kit.js';
 import { makeProblem, ROUNDS } from './problems.js';
 
-const FUSE = 12;
+const FUSE = 9;
 
 level({
   n: 2,
   intro: 'Mrs. L has ten problems on the board. Answer each one before its fuse burns down. They get harder as you go!',
-  how: ['Tap the right answer (or press 1, 2, 3).', 'Bob can clear a wrong answer: tap <b>Bob</b> (or B). He helps three times.', 'Get 8 or more right for a gold star.'],
+  how: ['Tap the right answer (or press 1, 2, 3).', 'Bob can clear a wrong answer: tap <b>Bob</b> (or B). He helps three times.', 'Get 9 or more right for a gold star.'],
   stick: false, a: null, b: 'Bob<small>HINT</small>',
   setup(k) {
     const { scene, camera, input } = k;
@@ -52,7 +52,7 @@ level({
     let p, i, right, wrongs, fuseT, hints, wait, answered;
     function next() {
       if (i >= ROUNDS) {
-        const star = right >= 8;
+        const star = right >= 9;
         k.remember({ level2: { right } });
         k.win(`${right} of ${ROUNDS} right${star ? '. Mrs. L gives Minu a <b>gold star</b> ⭐' : '. Mrs. L says: "Great effort!"'}`, star ? 'Gold star!' : 'Class dismissed!');
         box3.innerHTML = '';
@@ -77,7 +77,7 @@ level({
       if (p.choices[j] === p.answer) {
         answered = true; right++; b.classList.add('right'); k.play('deliver'); k.big('Yes!'); wait = 0.9; i++;
       } else {
-        b.classList.add('wrong'); k.play('wrong'); fuseT -= 3; k.say('Not that one. Try again!', 1.4);
+        b.classList.add('wrong'); k.play('wrong'); fuseT -= 4; k.say('Not that one. Try again!', 1.4);
       }
       k.score(`✔ ${right}`);
     }

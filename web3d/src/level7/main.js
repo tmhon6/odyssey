@@ -78,7 +78,7 @@ level({
         fanA = Math.sin(t * 0.5) * 0.7;
         head.rotation.y = Math.PI / 2 + fanA;
         blades.rotation.z += dt * 25;
-        const power = 2.2 + Math.min(given, 6) * 0.35;
+        const power = 3.2 + Math.min(given, 6) * 0.45;
         wind = new THREE.Vector3(Math.cos(fanA), 0, -Math.sin(fanA)).multiplyScalar(power);
         let moving = false;
         if (run) {
@@ -97,7 +97,7 @@ level({
               if (c.got) continue;
               const to = c.kid.position.clone().sub(jinu.position);
               const d = to.length();
-              if (to.normalize().dot(fwd) > 0.35 && d < best) { best = d; target = c; }
+              if (to.normalize().dot(fwd) > 0.8 && d < best) { best = d; target = c; }
             }
             const dir = target ? target.kid.position.clone().sub(jinu.position).setY(0).normalize() : fwd;
             const m = new THREE.Mesh(paperGeo, mat('#ffffff', { rough: 0.9 }));
@@ -116,7 +116,7 @@ level({
           f.m.rotation.set(t * 5 + i, t * 3, t * 4);
           let done = f.life <= 0;
           for (const c of kids) {
-            if (!c.got && c.kid.position.distanceTo(f.m.position.clone().setY(0)) < 0.9) {
+            if (!c.got && c.kid.position.distanceTo(f.m.position.clone().setY(0)) < 0.7) {
               c.got = true; c.paper.visible = true; given++; done = true;
               k.play('deliver'); k.score(`${given} / ${KIDS}`);
               if (given === 3) headline(1);

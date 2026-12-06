@@ -66,14 +66,14 @@ level({
       k.play('starpunch');
       tries++;
       const d = Math.hypot(at.x - shoe.position.x, at.z - shoe.position.z);
-      if (d < 4.2 && !found) {
+      if (d < 2.6 && !found) {
         found = true; walkT = 0;
         k.big('There it is!');
         k.say('Kasper: "I see it! Over there, by the light!"', 2.6);
         k.goal('Kasper runs to get the shoe');
       } else if (!found) {
-        k.say(d < 8 ? 'Close! Something yellow glinted nearby…' : tries % 2 ? 'Nothing here. Try another spot!' : 'Kasper: "Not here. Let\'s try over there!"', 1.8);
-        if (tries >= 4 && !hintOn) { hintOn = true; k.say('Yellowy starts to glow… follow the star!', 2.4); k.play('chime'); }
+        k.say(d < 5 ? 'Close! Something yellow glinted nearby…' : tries % 2 ? 'Nothing here. Try another spot!' : 'Kasper: "Not here. Let\'s try over there!"', 1.8);
+        if (tries >= 7 && !hintOn) { hintOn = true; k.say('Yellowy starts to glow… follow the star!', 2.4); k.play('chime'); }
       }
     }
     function reset() {

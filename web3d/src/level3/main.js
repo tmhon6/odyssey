@@ -11,13 +11,13 @@ const EYE = 1.25;
 
 level({
   n: 3,
-  intro: '<i>"Ineluctable modality of the visible."</i> Recess! Minu counts to ten with his eyes shut, then he is <b>it</b>. Tag all three friends in the playground maze. Whoever you tag becomes it and chases you back, so run!',
-  how: ['Drag on the left (or WASD / arrows): up and down to walk, left and right to turn.', 'Touch a friend to tag them. The map at the top shows where everyone is.', 'Find Seal and his twin hiding by the slides for a bonus.'],
+  intro: '<i>"Ineluctable modality of the visible."</i> Recess! Minu counts to ten with his eyes shut, then he is <b>it</b>. Tag all five friends in the playground maze. Whoever you tag becomes it and chases you back, so run!',
+  how: ['Drag on the left (or WASD / arrows): up and down to walk, left and right to turn.', 'Touch a friend to tag them. The map shows friends close by, and blinks everyone\'s spot every few seconds.', 'Find Seal and his twin hiding by the slides for a bonus.'],
   a: null, fov: 70,
   setup(k) {
     const { scene, camera, input } = k;
     k.light({ sky: '#bfe0ff', fog: [10, 34, '#cfe6ff'], sun: 2.8, dir: [8, 14, 4], size: 22 });
-    const maze = makeMaze(7, 7, rng(3));
+    const maze = makeMaze(9, 9, rng(Math.floor(Math.random() * 1000) + 1));   // a new maze each time the page loads
     const N = maze.length;
     const world = (i) => (i - (N - 1) / 2) * S;
     const tileOf = (v) => Math.round(v / S + (N - 1) / 2);
@@ -59,9 +59,9 @@ level({
     const seals = [0, 1].map((j) => { const s = seal(); const [x, z] = slides[j * 3 % slides.length]; s.position.set(world(x) - 0.6, 0, world(z) - 0.5); scene.add(s); return s; });
 
     // the friends
-    const NAMES = ['Aya', 'Theo', 'Nina'];
+    const NAMES = ['Aya', 'Theo', 'Nina', 'Omar', 'Lily'];
     const friends = NAMES.map((name, j) => {
-      const kid = cast.kid(['#e07a5f', '#9a8fd0', '#f2cc8f'][j], { hair: ['#1d1410', '#7a4a2a', '#3a2a1a'][j] });
+      const kid = cast.kid(['#e07a5f', '#9a8fd0', '#f2cc8f', '#5fb3c9', '#d97ab3'][j], { hair: ['#1d1410', '#7a4a2a', '#3a2a1a', '#1d1410', '#6b3e26'][j] });
       scene.add(kid);
       const ring = cyl(0.5, 0.5, 0.03, mat('#ffd23f', { emissive: '#ffd23f', glow: 1 }), [0, 0.03, 0], { shadow: false });
       kid.add(ring);
@@ -95,7 +95,7 @@ level({
       seals.forEach((s) => { s.visible = true; });
       count(4.5, '<div><i>Ineluctable modality of the visible.</i><br><br><small style="font:bold 18px Trebuchet MS">Eyes shut. Counting…</small></div>');
       k.goal('Counting to ten…');
-      k.score('Tagged 0 / 3');
+      k.score(`Tagged 0 / ${friends.length}`);
     }
 
     function moveFriend(f, speed, dt, mode) {
@@ -123,7 +123,8 @@ level({
       mg.fillStyle = '#1f2340'; mg.fillRect(0, 0, map.width, map.height);
       mg.fillStyle = '#4f7f3a';
       for (const [x, z] of walls) mg.fillRect(x * 8, z * 8, 8, 8);
-      for (const f of friends) { mg.fillStyle = f === chaser ? '#ff5a5a' : f.tagged ? '#8a8fa8' : '#ffd23f'; mg.beginPath(); mg.arc((f.x / S + (N - 1) / 2) * 8 + 4, (f.z / S + (N - 1) / 2) * 8 + 4, 3.2, 0, 7); mg.fill(); }
+      const ping = (performance.now() / 1000) % 6 < 0.8;
+      for (const f of friends) { if (!ping && f !== chaser && Math.hypot(f.x - me.x, f.z - me.z) > 7) continue; mg.fillStyle = f === chaser ? '#ff5a5a' : f.tagged ? '#8a8fa8' : '#ffd23f'; mg.beginPath(); mg.arc((f.x / S + (N - 1) / 2) * 8 + 4, (f.z / S + (N - 1) / 2) * 8 + 4, 3.2, 0, 7); mg.fill(); }
       const mx = (me.x / S + (N - 1) / 2) * 8 + 4, mz = (me.z / S + (N - 1) / 2) * 8 + 4;
       mg.fillStyle = '#5ab0ff'; mg.beginPath();
       mg.moveTo(mx + Math.sin(yaw) * 6, mz + Math.cos(yaw) * 6);
@@ -158,16 +159,16 @@ level({
           if (free(me.x, nz)) me.z = nz;
           for (const f of friends) {
             const isChaser = f === chaser;
-            const mode2 = isChaser ? 'chase' : f.tagged ? 'wander' : Math.hypot(f.x - me.x, f.z - me.z) < 7 ? 'flee' : 'wander';
-            moveFriend(f, isChaser ? 2.7 : mode2 === 'flee' ? 2.5 : 1.4, dt, mode2);
-            const near = Math.hypot(f.x - me.x, f.z - me.z) < 0.95;
+            const mode2 = isChaser ? 'chase' : f.tagged ? 'wander' : Math.hypot(f.x - me.x, f.z - me.z) < 9 ? 'flee' : 'wander';
+            moveFriend(f, isChaser ? 3.15 : mode2 === 'flee' ? 3.0 : 1.6, dt, mode2);
+            const near = Math.hypot(f.x - me.x, f.z - me.z) < 0.85;
             if (phase === 'hunt' && near && !f.tagged) {
               f.tagged = true; f.ring.visible = false; tags++;
-              k.play('tag'); k.score(`Tagged ${tags} / 3`);
-              if (tags >= 3) { k.remember({ level3: { seals: sealsFound.size } }); k.win(`Minu tagged everyone${sealsFound.size ? ` and found ${sealsFound.size === 2 ? 'Seal and his twin' : 'Seal'}` : ''}. The bell rings: recess is over!`, 'Tag, you got them all!'); }
-              else { chaser = f; phase = 'run'; phaseT = 8; k.big(`${f.name} is it!<small>Run!</small>`); k.goal(`Run from ${f.name}! 8`); }
+              k.play('tag'); k.score(`Tagged ${tags} / ${friends.length}`);
+              if (tags >= friends.length) { k.remember({ level3: { seals: sealsFound.size } }); k.win(`Minu tagged everyone${sealsFound.size ? ` and found ${sealsFound.size === 2 ? 'Seal and his twin' : 'Seal'}` : ''}. The bell rings: recess is over!`, 'Tag, you got them all!'); }
+              else { chaser = f; phase = 'run'; phaseT = 10; k.big(`${f.name} is it!<small>Run!</small>`); k.goal(`Run from ${f.name}! 10`); }
             }
-            if (phase === 'run' && isChaser && near && phaseT < 7.2) {
+            if (phase === 'run' && isChaser && near && phaseT < 9.2) {
               k.say(`${f.name} got you! Count again, then it's your turn.`, 2.4); k.play('hit');
               chaser = null;
               count(2.5, '<div style="font:bold 28px Trebuchet MS">You\'re it again!</div>');
