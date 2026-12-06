@@ -1,6 +1,7 @@
 // Level 10: Wandering Rocks, 3 pm. School is out: Minu finds Jinu and they cross the busy streets
 // home, hop by hop, like the classic road-crossing arcade game. Buses, bikes and crowds of kids all
-// move at once. A bump sends them back to the last sidewalk, and the crossing guard says be careful.
+// move at once. Minu has 3 lives: a car, bus or bike bonks him flat (cartoon style, with stars) and
+// he starts again from the last sidewalk; with no lives left, it's Try again. A crowd only bumps him back.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, clamp } from '../kit/kit.js';
 import { makeBus } from '../cast.js';
@@ -15,7 +16,7 @@ const ROWS = [
 level({
   n: 10,
   intro: 'The bell rings! Minu finds Jinu at the gate, and now they have to cross three busy streets to get home. Hop when the way is clear.',
-  how: ['Flick on the left, or tap the arrow keys, to hop one step. <b>A</b> hops forward.', 'Buses, cars, bikes and crowds all move at once. Watch the gaps.', 'A bump sends you back to the last sidewalk. No rush!'],
+  how: ['Flick on the left, or tap the arrow keys, to hop one step. <b>A</b> hops forward.', 'Buses, cars, bikes and crowds all move at once. Watch the gaps.', 'You have 3 lives ❤️. A car, bus or bike bonks you flat and you lose one, then start again from the last sidewalk. Lose all 3 and you try the level again!'],
   a: 'HOP',
   setup(k) {
     const { scene, camera, input } = k;
@@ -61,9 +62,14 @@ level({
     const minu = cast.minu(), jinu = cast.jinu();
     scene.add(minu, jinu);
 
-    let cx, row, safeRow, hopT, from, bumps, best;
+    // dizzy stars that spin over Minu's head after a bonk
+    const stars = new THREE.Group();
+    for (let q = 0; q < 4; q++) { const st = ball(0.11, mat('#ffd23f', { emissive: '#ffd23f', glow: 1.2 }), [Math.cos(q * Math.PI / 2) * 0.45, 0, Math.sin(q * Math.PI / 2) * 0.45], { shadow: false }); stars.add(st); }
+    stars.visible = false; scene.add(stars);
+    const LIVES = 3;
+    let cx, row, safeRow, hopT, from, bumps, best, lives, ouch;
     const pos = new THREE.Vector3();
-    function reset() { cx = 0; row = 0; safeRow = 0; hopT = 1; bumps = 0; best = 0; from = new THREE.Vector3(0, 0, 0); minu.position.set(0, 0, 0); jinu.position.set(-0.7, 0, 0.6); k.goal('Cross to home 🏠'); k.score('Street 1 of 3'); }
+    function reset() { cx = 0; row = 0; safeRow = 0; hopT = 1; bumps = 0; best = 0; lives = LIVES; ouch = 0; minu.scale.set(1, 1, 1); stars.visible = false; from = new THREE.Vector3(0, 0, 0); minu.position.set(0, 0, 0); jinu.position.set(-0.7, 0, 0.6); k.goal('Cross to home 🏠'); k.score('Street 1 of 3'); }
     const street = () => Math.min(3, 1 + ROWS.slice(0, row + 1).filter((r, i) => i > 0 && r[0] === 's').length);
     return {
       reset,
@@ -79,6 +85,19 @@ level({
         if (run) {
           let d = input.dir();
           if (input.pressA()) d = 'up';
+          if (ouch > 0) {
+            // flat as a pancake, seeing stars
+            ouch -= dt;
+            const f = clamp(ouch / 0.3, 0, 1);
+            minu.scale.set(1 + 0.4 * Math.min(1, ouch), Math.max(0.2, 1 - Math.min(1, ouch * 2) * 0.8), 1 + 0.4 * Math.min(1, ouch));
+            stars.visible = true; stars.position.set(minu.position.x, 0.75 + (1 - f) * 0.6, minu.position.z); stars.rotation.y += dt * 7;
+            if (ouch <= 0) {
+              stars.visible = false; minu.scale.set(1, 1, 1);
+              if (lives <= 0) { k.lose(`Bonk! Out of lives on street ${street()} of 3. Look both ways and try again!`, 'Oh no!'); }
+              else { row = safeRow; from = minu.position.clone(); hopT = 0; input.clear(); }
+            }
+            d = null;
+          }
           if (d && hopT >= 1) {
             from = minu.position.clone();
             if (d === 'up' && row < ROWS.length - 1) row++;
@@ -92,24 +111,31 @@ level({
           if (hopT >= 1 && ROWS[row][0] === 's') {
             if (row > safeRow) { safeRow = row; if (row < ROWS.length - 1) { k.play('star'); k.say(row === 7 ? 'Crossing guard: "Nice and careful, boys!"' : 'Safe on the sidewalk!', 1.6); } }
           }
-          k.score(`Street ${street()} of 3`);
+          k.score(`Street ${street()} of 3 · ${'❤️'.repeat(Math.max(0, lives))}${'🖤'.repeat(LIVES - Math.max(0, lives))}`);
           best = Math.max(best, row);
           // bumps
-          if (hopT >= 1) {
+          if (hopT >= 1 && ouch <= 0) {
             for (const m of movers) {
               if (m.row === row && Math.abs(m.x - cx) < m.len / 2 + 0.3) {
-                bumps++; k.play(m.crowd ? 'boing' : 'honk');
-                k.say(m.crowd ? 'Oof, a crowd of kids! Back to the sidewalk.' : 'HONK! Careful! Back to the sidewalk.', 1.8);
-                row = safeRow; from = minu.position.clone(); hopT = 0;
+                bumps++;
+                if (m.crowd) {
+                  k.play('boing'); k.say('Oof, a crowd of kids! Back to the sidewalk.', 1.8);
+                  row = safeRow; from = minu.position.clone(); hopT = 0;
+                } else {
+                  lives--; ouch = 1.3; k.play('hit'); k.play('honk');
+                  k.big(lives > 0 ? `BONK! 💫<small>${lives} ${lives === 1 ? 'life' : 'lives'} left</small>` : 'BONK! 💫<small>No lives left</small>', 1.3);
+                }
                 break;
               }
             }
           }
-          if (row === ROWS.length - 1 && hopT >= 1) { k.remember({ level10: { bumps } }); k.win(`Minu and Jinu made it home across three streets${bumps ? '' : ' without a single bump'}. Jinu: "Again! Again!"`, 'Home safe!'); }
+          if (row === ROWS.length - 1 && hopT >= 1 && ouch <= 0) { k.remember({ level10: { bumps } }); k.win(`Minu and Jinu made it home across three streets${bumps ? '' : ' without a single bump'}${lives === LIVES ? ' with all 3 lives' : ''}. Jinu: "Again! Again!"`, 'Home safe!'); }
         }
         pos.set(cx, 0, z(row));
-        minu.position.lerpVectors(from, pos, hopT);
-        minu.position.y = Math.sin(hopT * Math.PI) * 0.4;
+        if (ouch <= 0) {
+          minu.position.lerpVectors(from, pos, hopT);
+          minu.position.y = Math.sin(hopT * Math.PI) * 0.4;
+        }
         // Jinu follows a step behind, holding on
         const behind = minu.position.clone().add(new THREE.Vector3(-0.6, 0, 0.7));
         jinu.position.lerp(behind, Math.min(1, dt * 5)); jinu.position.y = Math.max(0, minu.position.y - 0.1);
