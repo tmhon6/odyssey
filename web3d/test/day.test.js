@@ -39,6 +39,7 @@ test('Level 8: a full row clears, pieces turn and stay in bounds', async () => {
   const r = clearRows(g);
   assert.equal(r.count, 1);
   assert.ok(r.grid.every((row) => row.every((c) => !c)));
+  g = r.grid;
   for (const p of PIECES) {
     let c = p.cells;
     for (let i = 0; i < 4; i++) c = rotate(c);
