@@ -85,6 +85,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # the first version of a series (e.g. v0.1.0) is the "since" commit in release.json
+          BASE="v$(node -p "require('./release.json').version").0"
+          SINCE=$(node -p "require('./release.json').since")
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$BASE" >/dev/null; then
+            gh release create "$BASE" --target "$SINCE" --title "Odyssey ${BASE#v}" --notes "The start of the ${BASE#v} series."
+          fi
           VERSION=$(node web3d/version.mjs)
           case "$VERSION" in *.x) echo "No version number, skipping"; exit 0;; esac
           TAG="v$VERSION"
