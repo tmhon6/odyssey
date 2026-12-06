@@ -136,8 +136,9 @@ level({
         dim.style.opacity = String(sleepy * 0.55 + (doze > 0 ? 0.3 : 0));
         bar.firstChild.style.width = `${sleepy * 100}%`;
         k.score(`Sleepy ${Math.round(sleepy * 100)}%`);
-        camera.position.set(px + 2, 2.8, 7.5);
-        camera.lookAt(px + 2, 1.4, 0);
+        const ahead = camera.aspect < 1 ? 0.8 : 2, back = camera.aspect < 1 ? 11 : 7.5;
+        camera.position.set(px + ahead, 2.8, back);
+        camera.lookAt(px + ahead, 1.4, 0);
       },
     };
   },
