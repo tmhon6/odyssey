@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the whole history, to count changes for the version number
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -50,7 +52,8 @@ jobs:
           cp web3d/dist/version.json build/site/version.json
           BUILD=$(node -p "require('./web3d/dist/version.json').build")
           AT=$(node -p "require('./web3d/dist/version.json').at")
-          sed -i "s/__BUILD__/$BUILD/; s/__BUILT_AT__/$AT/" build/site/index.html
+          VERSION=$(node -p "require('./web3d/dist/version.json').version")
+          sed -i "s/__BUILD__/$BUILD/; s/__BUILT_AT__/$AT/; s/__VERSION__/$VERSION/" build/site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site
@@ -66,3 +69,24 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  tag:
+    # After a deploy, tag that commit with its version (v0.1.7 ...) and make a GitHub release for it.
+    if: github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the version and publish a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node web3d/version.mjs)
+          case "$VERSION" in *.x) echo "No version number, skipping"; exit 0;; esac
+          TAG="v$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then echo "$TAG already exists"; exit 0; fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Odyssey $VERSION" --generate-notes

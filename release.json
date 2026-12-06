@@ -1,0 +1,5 @@
+{
+  "about": "Version numbers: MAJOR.MINOR comes from 'version' here; the last number counts the changes merged into main since the 'since' commit (that commit is .0). To start a new series, set 'version' (e.g. 0.2) and 'since' to the commit that should be 0.2.0. Every build on main gets a git tag vX.Y.Z and a GitHub release.",
+  "version": "0.1",
+  "since": "07b7b83b7f0c75f3e64deeff8132dc1436343c82"
+}
