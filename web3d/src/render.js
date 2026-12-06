@@ -233,7 +233,9 @@ export function createLights(scene) {
 // iPhones and iPads draw with WebGL 2: Safari's WebGPU is new and still trips over some of
 // the effects here. (An iPad says it is a Mac; it gives itself away by having a touch screen.)
 export const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-export const useWebGL = (params) => params.has('webgl') || (IS_IOS && !params.has('webgpu'));
+// Safari on a Mac also gets WebGL 2: its WebGPU drew some scenes (the night rooms) as a blank screen.
+export const IS_SAFARI = /Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Edg\//.test(navigator.userAgent);
+export const useWebGL = (params) => params.has('webgl') || ((IS_IOS || IS_SAFARI) && !params.has('webgpu'));
 
 // The pixel ratio to draw at: the quality's, but never more than about 2.2 million pixels in
 // all. A big tablet screen at 1.5x is three times that, which runs an iPad out of memory.

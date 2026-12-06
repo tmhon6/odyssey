@@ -92,11 +92,14 @@ a.go { text-decoration: none; box-sizing: border-box; }
 body.text #hud { pointer-events: none; }
 .term {
   position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%);
-  width: min(96vw, 760px); max-height: 56vh; display: flex; flex-direction: column;
+  width: min(96vw, 760px); display: flex; flex-direction: column;
   background: rgba(2, 10, 4, 0.86); border: 2px solid #2f8a4a; border-radius: 14px; pointer-events: auto;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #50fa78; box-shadow: 0 0 24px rgba(40, 255, 120, 0.15);
 }
-.term .log { overflow-y: auto; padding: 10px 14px 4px; font-size: 15px; line-height: 1.38; flex: 1; min-height: 60px; }
+/* The log has its own height and scrolls, and the menu never shrinks: Safari doesn't shrink a
+   scrolling flex child to fit a max-height, which pushed the last row of words off the screen. */
+.term .log { overflow-y: auto; padding: 10px 14px 4px; font-size: 15px; line-height: 1.38; flex: 0 0 auto; height: clamp(60px, 24vh, 220px); min-height: 0; }
+.term .menu, .term .type { flex: 0 0 auto; }
 .term .log p { margin: 0 0 4px; }
 .term .log .me { color: #c8ffd2; }
 .term .log .head { color: #c8ffd2; font-weight: bold; letter-spacing: 0.1em; }
@@ -111,7 +114,7 @@ body.text #hud { pointer-events: none; }
   border-radius: 8px; padding: 6px 10px; cursor: pointer;
 }
 .term .chip.on { background: #50fa78; color: #02150a; border-color: #50fa78; }
-.term .chip:active { transform: translateY(2px); }
+.term .chip:active { filter: brightness(1.4); }   /* no movement, so a press near the edge still counts as a click */
 .term .answers { display: flex; flex-direction: column; gap: 6px; }
 .term .answers .chip { text-align: left; display: flex; gap: 10px; align-items: center; }
 .term .answers .chip .n { color: #2fae55; }
@@ -128,8 +131,8 @@ body.text #hud { pointer-events: none; }
 }
 .term-top { position: absolute; top: calc(8px + var(--safe-t)); right: calc(8px + var(--safe-r)); display: flex; gap: 6px; pointer-events: auto; }
 @media (max-height: 500px) {
-  .term { max-height: 62vh; width: min(70vw, 680px); left: auto; right: calc(8px + var(--safe-r)); transform: none; }
-  .term .log { font-size: 13px; }
+  .term { width: min(70vw, 680px); left: auto; right: calc(8px + var(--safe-r)); transform: none; }
+  .term .log { font-size: 13px; height: clamp(48px, 20vh, 120px); }
   .term .chip { font-size: 13px; padding: 4px 8px; }
 }
 
