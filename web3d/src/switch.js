@@ -48,3 +48,38 @@ export function mountSwitch({ level, into, before = null, go = (u) => { location
   into.insertBefore(btn, before);
   return btn;
 }
+
+/**
+ * A round speaker button that turns all sound and music off and on (M on a keyboard).
+ * Put it in the HUD's top bar, before `before`. Remembered between levels.
+ */
+export function mountMute({ into, before = null, audio }) {
+  const btn = document.createElement('button');
+  btn.id = 'mute';
+  btn.type = 'button';
+  btn.className = 'round mute';
+  const show = (m) => {
+    btn.textContent = m ? '🔇' : '🔊';
+    btn.setAttribute('aria-label', m ? 'Sound is off. Turn it on' : 'Sound is on. Turn it off');
+    btn.setAttribute('aria-pressed', String(m));
+    const s = document.getElementById('sound');
+    if (s) s.textContent = `Sound: ${m ? 'off' : 'on'}`;
+  };
+  show(audio.isMuted());
+  audio.onMute(show);
+  btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  btn.addEventListener('click', (e) => { e.stopPropagation(); audio.unlock(); audio.setMuted(!audio.isMuted()); });
+  window.addEventListener('keydown', (e) => {
+    if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
+      audio.setMuted(!audio.isMuted());
+    }
+  });
+  if (!document.getElementById('mute-style')) {
+    const css = document.createElement('style');
+    css.id = 'mute-style';
+    css.textContent = '.mute { pointer-events: auto; cursor: pointer; font-size: 16px; line-height: 1; padding: 0; }';
+    document.head.appendChild(css);
+  }
+  into.insertBefore(btn, before);
+  return btn;
+}

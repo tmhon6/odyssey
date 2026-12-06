@@ -8,6 +8,7 @@ import { createStage, fullScreen, saveMemory, loadMemory, screenOf, params, coar
 import { makeKid, animateKid, makeBob, makeYellowy, makeRhino } from '../characters.js';
 import { makeDad } from '../cast.js';
 import * as audio from '../audio.js';
+import { mountMute } from '../switch.js';
 import '../sfx.js';
 import { DAY, levelInfo, nextLevel } from './chain.js';
 import './kit.css';
@@ -307,6 +308,7 @@ export async function level(def) {
       hud.hidden = id === 'ktitle';
     }
     const goFull = fullScreen($('kfull'));
+    mountMute({ into: $('kfull').parentNode, before: $('kfull'), audio });
     $('kgfx')?.remove();
     function begin() {
       goFull();

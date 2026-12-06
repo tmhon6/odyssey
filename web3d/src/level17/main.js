@@ -8,7 +8,7 @@ import { animateKid } from '../characters.js';
 import { buildNight, BATH, BED, sitPose, lieDown } from '../night/rooms.js';
 import { Level17, VERBS, WHATS } from './logic.js';
 import * as audio from '../audio.js';
-import { mountSwitch } from '../switch.js';
+import { mountSwitch, mountMute } from '../switch.js';
 import { TUNES } from '../sfx.js';
 
 async function start() {
@@ -223,6 +223,7 @@ async function start() {
   }
   const goFull = fullScreen($('full'));
   mountSwitch({ level: 17, into: document.querySelector('#hud .term-top'), before: $('full') });
+  mountMute({ into: document.querySelector('#hud .term-top'), before: $('full'), audio });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;
   function begin() {
     goFull();
@@ -238,7 +239,7 @@ async function start() {
   $('resume').onclick = () => { mode = 'play'; show(null); audio.music(true); };
   $('restart').onclick = () => { reset(); mode = 'play'; show(null); audio.music(true); camFresh = true; };
   $('again').onclick = () => { reset(); mode = 'play'; show(null); audio.setTune(TUNES.night); audio.music(true); camFresh = true; };
-  $('sound').onclick = () => { audio.setMuted(!audio.isMuted()); $('sound').textContent = `Sound: ${audio.isMuted() ? 'off' : 'on'}`; };
+  $('sound').onclick = () => audio.setMuted(!audio.isMuted());
   $('quality').onclick = () => stage.nextQuality();
 
   // -- how things move ----------------------------------------------------------------------------

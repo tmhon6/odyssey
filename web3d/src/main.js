@@ -8,7 +8,7 @@ import { layoutForDay } from './level1/layouts.js';
 import { ITEMS, PACK, DEMAND_SHORT, DEMANDS, ROOMS, SPOTS, FLOOR_H, BUS_TIME, roomAt } from './level1/logic.js';
 import * as audio from './audio.js';
 import { createSky, createLights, createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
-import { mountSwitch } from './switch.js';
+import { mountSwitch, mountMute } from './switch.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -413,10 +413,7 @@ async function start() {
   $('pause').onclick = () => { if (mode === 'play') { mode = 'paused'; show('paused'); audio.music(false); } };
   $('resume').onclick = () => { mode = 'play'; show(null); audio.music(true); };
   $('restart').onclick = () => { view.reset(); mode = 'play'; show(null); audio.music(true); };
-  $('sound').onclick = () => {
-    audio.setMuted(!audio.isMuted());
-    $('sound').textContent = `Sound: ${audio.isMuted() ? 'off' : 'on'}`;
-  };
+  $('sound').onclick = () => audio.setMuted(!audio.isMuted());
   $('quality').onclick = () => {
     const i = QUALITY_ORDER.indexOf(qName);
     applyQuality(QUALITY_ORDER[(i + 1) % QUALITY_ORDER.length], true);
@@ -448,6 +445,7 @@ async function start() {
 
   // -- switch to the 8-bit version (button in the top bar, or Tab) -------------------------
   mountSwitch({ level: 1, into: document.querySelector('#hud .top'), before: $('pause') });
+  mountMute({ into: document.querySelector('#hud .top'), before: $('pause'), audio });
 
   // -- full screen, like Legend of Octo: the first tap asks for it, ⛶ toggles it -------------
   const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);

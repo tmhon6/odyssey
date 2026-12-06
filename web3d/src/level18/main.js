@@ -8,7 +8,7 @@ import { buildNight, BED, lieDown } from '../night/rooms.js';
 import { makeItem } from '../models.js';
 import { makeBus, makeToothbrush, makeTreat, makeVisorProp, makeDog, animateDog } from '../cast.js';
 import * as audio from '../audio.js';
-import { mountSwitch } from '../switch.js';
+import { mountSwitch, mountMute } from '../switch.js';
 import { TUNES } from '../sfx.js';
 
 export const THOUGHTS = [
@@ -182,6 +182,7 @@ async function start() {
   }
   const goFull = fullScreen($('full'));
   mountSwitch({ level: 18, into: document.querySelector('#hud .term-top'), before: $('full') });
+  mountMute({ into: document.querySelector('#hud .term-top'), before: $('full'), audio });
   $('gfx').textContent = `Graphics: ${stage.gpuName}`;
   function begin() {
     goFull();
@@ -197,7 +198,7 @@ async function start() {
   $('pause').onclick = () => { if (mode === 'play') { mode = 'paused'; show('paused'); audio.music(false); } };
   $('resume').onclick = () => { mode = 'play'; show(null); audio.music(true); };
   $('restart').onclick = begin;
-  $('sound').onclick = () => { audio.setMuted(!audio.isMuted()); $('sound').textContent = `Sound: ${audio.isMuted() ? 'off' : 'on'}`; };
+  $('sound').onclick = () => audio.setMuted(!audio.isMuted());
   $('quality').onclick = () => stage.nextQuality();
   window.addEventListener('keydown', (e) => {
     if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) begin();
