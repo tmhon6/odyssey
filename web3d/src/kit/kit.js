@@ -130,6 +130,7 @@ function makeInput(hud, def) {
   hud.append(pad);
   const btn = (cls, label, key) => {
     const b = el('button', { class: `kbtn ${cls}`, type: 'button' }, label);
+    if (label.replace(/<[^>]+>.*$/, '').length > 3) b.style.fontSize = '19px';
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); input[key] = true; input[`_${key}`]++; b.classList.add('lit'); });
     const up = () => { input[key] = false; b.classList.remove('lit'); };
     b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
