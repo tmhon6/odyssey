@@ -23,6 +23,7 @@ const surf = {
   tile: (c, g, o = {}) => baked('tile' + c + g + JSON.stringify(o), () => T.tilePBR(c, g, o)),
   fabric: (c) => baked('fab' + c, () => T.fabricPBR(c)),
   wood: (c) => baked('wd' + c, () => T.woodPBR(c)),
+  concrete: (c) => baked('cc' + c, () => T.concretePBR(c)),
   brick: () => baked('brick', () => T.brickPBR('#8f4f3a', '#c4b8a4', { rows: 32 })),
 };
 const matCache = new Map();
@@ -75,13 +76,14 @@ const LOOKS = {
   'Big bathroom': { wall: ['tile', '#efede6', '#cbc7bc', { tiles: 16, aspect: 2, brick: true }], floor: ['tile', '#2f3336', '#8f918c', { tiles: 10 }] },
   'Laundry room': { wall: ['plaster', '#e3e0d6'], floor: ['tile', '#bdb8ad', '#8f8a80', { tiles: 6 }] },
   Pantry: { wall: ['plaster', '#e8e1d0'], floor: ['tile', '#bdb8ad', '#8f8a80', { tiles: 6 }] },
-  'Storage closet': { wall: ['plaster', '#d8d2c4'], floor: ['plaster', '#a19b90'] },
+  'Storage closet': { wall: ['tile', '#a8a397', '#c4bfb3', { tiles: 6, aspect: 2, brick: true }], floor: ['concrete', '#958f86'] },
   'Basement den': { wall: ['paper', '#8a6a4a', '#957556', 'leaves'], floor: ['oak', '#8f6a48'], wainscot: '#e9e1d0' },
-  'Unfinished basement': { wall: ['plaster', '#a9a397'], floor: ['plaster', '#9a958b'] },
+  // poured concrete underfoot, bare concrete block walls
+  'Unfinished basement': { wall: ['tile', '#a29d92', '#bfbaae', { tiles: 6, aspect: 2, brick: true }], floor: ['concrete', '#8e8a82'] },
 };
 function surface([kind, a, b, o]) {
   if (kind === 'paper') return baked('paper' + a + b + o, () => T.wallpaperPBR(a, b, o));
-  return kind === 'oak' ? surf.oak(a) : kind === 'plaster' ? surf.plaster(a) : surf.tile(a, b, o);
+  return kind === 'oak' ? surf.oak(a) : kind === 'plaster' ? surf.plaster(a) : kind === 'concrete' ? surf.concrete(a) : surf.tile(a, b, o);
 }
 function wallTex(name) {
   const paper = LOOKS[name].wall[0] === 'paper';
@@ -781,6 +783,130 @@ export function buildHouse() {
 // The basement: the steps down from the kitchen, the den, the laundry room, the pantry, the
 // storage closet and the unfinished part, with earth all around (cut away at the front, like
 // the rest of the dollhouse). Footprints match FURNITURE in logic.js.
+// The unfinished part of the basement: bare joists, a beam on steel posts, ducts and pipes
+// overhead, a furnace and a water heater, a workbench, small high windows with dusty light
+// coming through them, stains on the concrete and cobwebs in the corners. Everything
+// overhead is marked like a ceiling, so it shows only while the camera is inside the house
+// and the bird's-eye view still looks straight down.
+function unfinished(g) {
+  const X0 = 0, X1 = 8.65, Z0 = BACK_Z, Z1 = 0.7, top = WALL_H;
+  const over = new THREE.Group();
+  over.userData.ceiling = true;
+  g.add(over);
+  const joistWood = wood('#b08a5e');
+  // the subfloor of the kitchen above, seen between the joists
+  const sub = mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), pbr(surf.wood('#9c7a52'), { repeat: [3, 3] }), { rot: [Math.PI / 2, 0, 0], pos: [(X0 + X1) / 2, top - 0.004, (Z0 + Z1) / 2], shadow: false });
+  sub.receiveShadow = false;
+  over.add(sub);
+  // joists every 40 cm, one mesh for all of them
+  const nJ = Math.floor((X1 - X0) / 0.4);
+  const joists = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.24, Z1 - Z0), joistWood, nJ);
+  const mtx = new THREE.Matrix4();
+  for (let i = 0; i < nJ; i++) joists.setMatrixAt(i, mtx.makeTranslation(X0 + 0.25 + i * 0.4, top - 0.12, (Z0 + Z1) / 2));
+  joists.castShadow = true;
+  over.add(joists);
+  // the main beam across the joists, on two steel posts
+  over.add(box(wood('#8f6a44'), X1 - X0, 0.28, 0.2, [(X0 + X1) / 2, top - 0.38, -3.2], { r: 0.01 }));
+  for (const x of [2.9, 5.8]) {
+    g.add(rod('#4a4d52', 0.06, top - 0.52, [x, (top - 0.52) / 2, -3.2], { mat: { metalness: 0.6, roughness: 0.5 } }));
+    g.add(box('#4a4d52', 0.2, 0.02, 0.2, [x, top - 0.52, -3.2], { r: 0.005, mat: { metalness: 0.6, roughness: 0.5 } }));
+    g.add(box('#4a4d52', 0.22, 0.02, 0.22, [x, 0.01, -3.2], { r: 0.005, mat: { metalness: 0.6, roughness: 0.5 } }));
+  }
+  // a big sheet-metal duct from the furnace, with branches up through the floor
+  const tin = mat('#b9bcc0', { metalness: 0.75, roughness: 0.38 });
+  over.add(box(tin, 0.5, 0.3, 4.2, [0.7, top - 0.42, -0.7], { r: 0.01 }));
+  over.add(box(tin, 6.4, 0.26, 0.4, [3.6, top - 0.4, -2.6], { r: 0.01 }));
+  for (let x = 0.9; x < 7; x += 0.6) over.add(box('#9a9da2', 0.02, 0.27, 0.41, [x, top - 0.4, -2.6], { r: 0.002, shadow: false }));   // seams
+  for (const x of [2.2, 4.6, 6.6]) over.add(rod(tin, 0.1, 0.3, [x, top - 0.22, -2.2]));
+  // pipes: copper water lines and a grey drain pipe, along the joists
+  const copper = mat('#b87048', { metalness: 0.8, roughness: 0.32 });
+  for (const [x, r] of [[1.6, 0.018], [1.7, 0.018]]) over.add(mesh(new THREE.CylinderGeometry(r, r, Z1 - Z0, 8), copper, { pos: [x, top - 0.28, (Z0 + Z1) / 2], rot: [Math.PI / 2, 0, 0] }));
+  over.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, Z1 - Z0, 10), mat('#8c8f8a', { roughness: 0.6 }), { pos: [7.6, top - 0.3, (Z0 + Z1) / 2], rot: [Math.PI / 2, 0, 0] }));
+  // wires stapled along a joist
+  over.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, Z1 - Z0, 4), mat('#e8e2d0'), { pos: [4.27, top - 0.2, (Z0 + Z1) / 2], rot: [Math.PI / 2, 0, 0], shadow: false }));
+
+  // the furnace and the water heater, by the nook
+  const furn = new THREE.Group();
+  furn.position.set(0.65, 0, 2.15);
+  furn.add(box(mat('#d8d6d0', { roughness: 0.5, metalness: 0.2 }), 0.95, 1.5, 1.15, [0, 0.75, 0], { r: 0.02 }));
+  furn.add(box('#bcbab4', 0.02, 0.6, 0.9, [0.48, 0.5, 0], { r: 0.005 }));
+  for (let i = 0; i < 6; i++) furn.add(box('#7a7870', 0.025, 0.02, 0.6, [0.49, 1.05 + i * 0.05, 0], { r: 0.003, shadow: false }));   // vents
+  furn.add(box(tin, 0.5, top - 1.5 - 0.5, 0.5, [0, 1.5 + (top - 2.0) / 2, 0], { r: 0.01 }));
+  furn.add(mesh(new THREE.CircleGeometry(0.04, 12), mat('#ff8a3a', { emissive: '#ff6a1a', emissiveIntensity: 1.5 }), { pos: [0.49, 0.32, 0.25], rot: [0, Math.PI / 2, 0], shadow: false }));   // the pilot light
+  g.add(furn);
+  const heater = new THREE.Group();
+  heater.position.set(1.72, 0, 2.4);
+  heater.add(rod(mat('#e9e8e2', { roughness: 0.4 }), 0.3, 1.45, [0, 0.725, 0]));
+  heater.add(rod('#cfcdc6', 0.31, 0.04, [0, 1.47, 0]));
+  heater.add(rod(copper, 0.02, top - 1.5, [0.12, 1.5 + (top - 1.5) / 2, 0]));
+  heater.add(rod(copper, 0.02, top - 1.5, [-0.12, 1.5 + (top - 1.5) / 2, 0]));
+  heater.add(box('#c9584a', 0.12, 0.16, 0.04, [0, 0.35, -0.3], { r: 0.01, shadow: false }));
+  g.add(heater);
+
+  // a workbench with a pegboard of tools, and paint cans
+  const bench = new THREE.Group();
+  bench.position.set(4.2, 0, -6.9);
+  bench.add(box(wood('#a07a52'), 2.0, 0.06, 0.6, [0, 0.9, 0], { r: 0.01 }));
+  for (const [x, z] of [[-0.95, -0.25], [0.95, -0.25], [-0.95, 0.25], [0.95, 0.25]]) bench.add(box(wood('#7a5638'), 0.07, 0.9, 0.07, [x, 0.45, z], { r: 0.01 }));
+  bench.add(box(wood('#7a5638'), 1.9, 0.03, 0.5, [0, 0.2, 0], { r: 0.01 }));
+  bench.add(box(mat('#b49a74', { roughness: 0.8 }), 1.8, 0.9, 0.02, [0, 1.6, -0.29], { r: 0.005 }));
+  for (let i = 0; i < 7; i++) {
+    const tx = -0.75 + i * 0.25, c = ['#c9584a', '#3d7fd9', '#7a7a7a', '#e0b54a'][i % 4];
+    bench.add(box('#5a5a5a', 0.03, 0.22, 0.02, [tx, 1.65, -0.26], { r: 0.008, rot: [0, 0, (i % 3 - 1) * 0.2] }));
+    bench.add(box(c, 0.06, 0.09, 0.03, [tx, 1.52, -0.26], { r: 0.01, shadow: false }));
+  }
+  bench.add(box('#3d7fd9', 0.45, 0.2, 0.22, [0.5, 1.03, 0.05], { r: 0.02 }));                 // a toolbox
+  bench.add(rod('#8c8f93', 0.04, 0.12, [-0.5, 0.99, 0.1], { mat: { metalness: 0.6 } }));       // a jar of screws
+  g.add(bench);
+  for (const [x, z, c] of [[5.55, -5.9, '#e8e0c8'], [5.85, -5.95, '#7a9a4a'], [5.7, -5.65, '#c9584a']]) {
+    g.add(rod(mat('#b9bcc0', { metalness: 0.7, roughness: 0.4 }), 0.12, 0.26, [x, 0.13, z]));
+    g.add(rod(c, 0.121, 0.04, [x, 0.18, z], { shadow: false }));
+  }
+
+  // small high windows into window wells, and the dusty light that comes through them
+  const wellMat = new THREE.MeshStandardMaterial({ color: '#d9e4cc', emissive: '#c9d8b4', emissiveIntensity: 0.9, roughness: 0.4 });
+  const shaftMat = new THREE.MeshBasicMaterial({ color: '#ffe6b8', transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+  const moteMat = new THREE.MeshBasicMaterial({ color: '#fff1d0', transparent: true, opacity: 0.55, depthWrite: false, fog: false });
+  for (const x of [1.9, 6.9]) {
+    const wz = BACK_Z + 0.11;
+    g.add(mesh(new THREE.PlaneGeometry(0.85, 0.38), wellMat, { pos: [x, 2.62, wz], shadow: false }));
+    g.add(box('#8e8a82', 1.0, 0.06, 0.2, [x, 2.4, wz + 0.05], { r: 0.01 }));                    // the sill
+    g.add(box('#f1ece3', 0.04, 0.38, 0.05, [x, 2.62, wz + 0.01], { r: 0.005, shadow: false }));  // the middle bar
+    // the shaft: a slanted beam of light down to a soft patch on the floor
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.35, 2.9), shaftMat);
+    shaft.position.set(x, 1.45, wz + 1.15);
+    shaft.rotation.x = -0.88;
+    shaft.renderOrder = 2;
+    over.add(shaft);
+    over.add(mesh(new THREE.PlaneGeometry(0.9, 0.6), new THREE.MeshBasicMaterial({ color: '#ffe2a8', transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }), { rot: [-Math.PI / 2, 0, 0], pos: [x, 0.012, wz + 2.3], shadow: false }));
+    const motes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.008, 4, 3), moteMat, 18);
+    for (let i = 0; i < 18; i++) {
+      const t = (i * 0.618) % 1;
+      motes.setMatrixAt(i, mtx.makeTranslation(x + Math.sin(i * 2.3) * 0.35, 2.4 - t * 1.9, wz + 0.4 + t * 1.6 + Math.cos(i * 1.7) * 0.15));
+    }
+    motes.name = 'dust';
+    over.add(motes);
+  }
+
+  // the floor: an oil stain, damp rings, and a drain
+  const stain = (x, z, r, c, o) => g.add(mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: o, roughness: 0.6, depthWrite: false }), { rot: [-Math.PI / 2, 0, 0], pos: [x, 0.004, z], shadow: false }));
+  stain(6.2, -4.6, 0.45, '#3a3630', 0.35);
+  stain(1.6, 1.2, 0.6, '#4a463e', 0.25);
+  stain(3.8, -1.0, 0.3, '#2e2b27', 0.3);
+  g.add(mesh(new THREE.CircleGeometry(0.12, 20), mat('#2b2b2b', { metalness: 0.5, roughness: 0.5 }), { rot: [-Math.PI / 2, 0, 0], pos: [4.4, 0.006, -4.0], shadow: false }));
+  for (let i = -2; i <= 2; i++) g.add(box('#4a4a4a', 0.2, 0.004, 0.012, [4.4, 0.009, -4.0 + i * 0.04], { r: 0.001, shadow: false }));
+
+  // cobwebs in the corners up by the joists
+  const web = new THREE.MeshBasicMaterial({ color: '#f2f0ea', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+  for (const [x, z, ry] of [[0.02, BACK_Z + 0.02, 0], [X1 - 0.1, BACK_Z + 0.02, Math.PI / 2], [0.02, 0.6, -Math.PI / 2]]) {
+    const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.6, 0, 0), new THREE.Vector3(0, -0.5, 0.6)]);
+    const w = new THREE.Mesh(tri, web);
+    w.position.set(x, top - 0.25, z);
+    w.rotation.y = ry;
+    over.add(w);
+  }
+}
+
 function buildBasement(g) {
   const S = CELLAR_STAIRS;
   // the earth around the basement walls, and under it
@@ -902,12 +1028,15 @@ function buildBasement(g) {
   bike.add(box('#8c8f93', 0.05, 0.05, 0.45, [0.5, 0.85, 0], { r: 0.3 }));
   g.add(bike);
 
+  unfinished(g);
+
   // bare bulbs, and the warm light they give
-  for (const [x, z] of [[5.5, 3.0], [12.5, 2.5], [4.5, -3.0], [15.0, -4.8], [10.9, -4.8]]) {
+  for (const [x, z] of [[5.5, 3.0], [12.5, 2.5], [4.5, -1.6], [3.0, -5.2], [15.0, -4.8], [10.9, -4.8]]) {
     g.add(rod('#2b2723', 0.008, 0.4, [x, WALL_H - 0.2, z]));
     g.add(ball(mat('#fff4d6', { emissive: '#ffd99a', emissiveIntensity: 2.2 }), 0.07, [x, WALL_H - 0.42, z], { shadow: false }));
+    g.add(rod('#b8a888', 0.003, 0.35, [x + 0.04, WALL_H - 0.62, z]));   // the pull chain
   }
-  for (const [x, z, i] of [[5.2, 3.2, 9], [12.6, 2.4, 9], [4.5, -3.2, 6], [13.0, -4.8, 5]]) {
+  for (const [x, z, i] of [[5.2, 3.2, 9], [12.6, 2.4, 9], [4.2, -2.2, 7], [13.0, -4.8, 5]]) {
     const l = new THREE.PointLight('#ffd9a8', i, 9, 1.6);
     l.position.set(x, WALL_H - 0.6, z);
     g.add(l);
