@@ -28,6 +28,8 @@ export class Level1View {
     this.walls = [];
     house.traverse((o) => { if (o.userData.wall) this.walls.push(o); });
     this.sideWalls = this.walls.filter((o) => o.userData.side);
+    this.ceilings = [];
+    house.traverse((o) => { if (o.userData.ceiling) this.ceilings.push(o); });
     this.ray = new THREE.Raycaster();
     this.faded = new Set();
     // where a tap sent Minu: a ring on the floor
@@ -206,6 +208,7 @@ export class Level1View {
     // inside = within the house's walls and below its roof (the bird's-eye view looks down from above)
     const on = p.z < FRONT_Z - 0.05 && p.z > BACK_Z && p.x > -0.1 && p.x < HOUSE_W + 0.1 && p.y < 2 * FLOOR_H;
     for (const w of this.sideWalls) w.visible = on;
+    for (const c of this.ceilings) c.visible = on;
   }
 
   fadeWalls(camPos, points, dt) {
@@ -333,6 +336,8 @@ export class Level1View {
     // the garden hide, and the earth around the basement shows instead.
     const vf = this.forceUp ?? (lv.state === 'win' || y > FLOOR_H * 0.5 ? 1 : y < -FLOOR_H * 0.5 ? -1 : 0);
     this.parts.storeys[1].visible = vf === 1;
+    const shaft = (this._shaft ??= this.parts.storeys[0].getObjectByName('stairShaft'));
+    if (shaft) shaft.visible = vf === 0;
     this.decor.update(vf, this.minu.position);
     this.parts.storeys[0].visible = vf >= 0;
     this.parts.foundation.visible = vf >= 0;
@@ -486,8 +491,8 @@ export class Level1View {
 
     // Steam on hot waffles.
     for (const g of this.itemGroups.values()) {
-      if (g.userData.steam && g.visible && Math.random() < dt * 4) {
-        const p = ball('#ffffff', 0.05, [g.position.x + (Math.random() - 0.5) * 0.2, g.position.y + 0.15, g.position.z], { lo: true, shadow: false });
+      if (g.userData.steam && g.visible && Math.random() < dt * (g.userData.smoke ? 9 : 4)) {
+        const p = ball(g.userData.smoke ? '#8a8580' : '#ffffff', 0.05, [g.position.x + (Math.random() - 0.5) * 0.2, g.position.y + 0.15, g.position.z], { lo: true, shadow: false });
         this.root.add(p);
         this.flying.push({ o: p, v: new THREE.Vector3(0, 0.6, 0), life: 0.9, g: 0, fade: true, floorY: 0 });
       }
@@ -565,6 +570,7 @@ export class Level1View {
         g.userData.floor = f.floor;
         g.userData.target = { kind: 'item', uid: f.uid };
         g.userData.steam = model.userData.steam;
+        g.userData.smoke = model.userData.smoke;
         g.position.set(f.x, f.floor * FLOOR_H + f.y, f.z);
         g.scale.setScalar(0.01);       // pop in
         g.userData.grow = 0;

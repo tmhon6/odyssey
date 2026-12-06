@@ -178,6 +178,7 @@ export const ITEMS = {
   shirt: 'Basketball shirt',
   socks: 'Dino socks',
   sneakers: 'Red sneakers',
+  burnt: 'Burnt sneakers',
   lunchbox: 'Lunchbox',
   homework: 'Homework',
   bob: 'Bob',
@@ -580,6 +581,7 @@ export class Level1 {
     this.tvOn = false;
     this.washerT = 0;                // the washer rumbles while this runs down
     this.momTalks = 0;
+    this.shoeToast = 0;              // sneakers in the toaster (uh oh) while this runs down
     this.momT = 0;                   // Mom turns to Minu and talks while this runs down
     this.chatting = false;           // true while the box to talk with Mom is open
     this.hint = null; this.hintT = 0;
@@ -933,6 +935,18 @@ export class Level1 {
       }
     }
 
+    // Sneakers in the toaster: out they pop, burnt black and smoking.
+    if (this.shoeToast > 0) {
+      this.shoeToast -= dt;
+      if (this.shoeToast <= 0) {
+        this.addItem('burnt', ...HOT_WAFFLE_AT);
+        this.sound('pop');
+        this.say('POP! 💨 Burnt sneakers! Phew, what a smell!', 3);
+        this.emit('burnt');
+        this.yell("What's that SMELL?! Is something BURNING?!", 3.5);
+      }
+    }
+
     // Toaster.
     if (this.toaster > 0) {
       this.toaster -= dt;
@@ -1026,7 +1040,7 @@ export class Level1 {
     if (s === 'piano') return 'Play piano';
     if (s === 'mom') return 'Talk to Mom';
     if (MISCHIEF[s]?.word) return s === 'tv' && this.tvOn ? 'TV off' : s === 'washer' && this.washerT > 0 ? 'Rumbling!' : MISCHIEF[s].word;
-    if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h ? 'Look' : 'Pop it';
+    if (s === 'toaster') return h === 'frozen' ? 'Toast it' : h === 'sneakers' ? 'Toast sneakers?!' : h ? 'Look' : 'Pop it';
     if (s === 'fridge' && h === 'cup') return 'Pour milk';
     return `Open ${SPOTS[s].label.toLowerCase()}`;
   }
@@ -1140,6 +1154,17 @@ export class Level1 {
         return true;
       }
       this.knocks = 0;
+      if (h === 'burnt' && ids.includes('sneakers')) {
+        this.delivered.push(this.active.splice(ids.indexOf('sneakers'), 1)[0]);
+        m.holding = null;
+        if (this.firstItem === null) this.firstItem = 'sneakers';
+        this.sound('deliver');
+        this.emit('deliver', { id: 'sneakers' });
+        this.talk('MY SNEAKERS! Why are they BLACK?! And why do they smell like toast?! ...Fine, I\'ll wear them. 😤', 5);
+        this.progress();
+        this.checkWin();
+        return true;
+      }
       if (ids.includes(h)) {
         this.delivered.push(this.active.splice(ids.indexOf(h), 1)[0]);
         m.holding = null;
@@ -1193,6 +1218,15 @@ export class Level1 {
       return true;
     }
     if (kind === 'toaster') {
+      if (this.shoeToast > 0 || this.toaster > 0) { this.say('Toasting...'); return true; }
+      if (h === 'sneakers') {
+        m.holding = null;
+        this.shoeToast = 3;
+        this.sound('pop');
+        this.say('Sneakers in the toaster?! Uh oh...', 2.5);
+        this.emit('shoetoast');
+        return true;
+      }
       if (h === 'frozen') {
         m.holding = null;
         this.toaster = 2.5;
@@ -1201,7 +1235,7 @@ export class Level1 {
         this.progress();
         return true;
       }
-      if (h) { this.say('Only waffles go in the toaster.'); return false; }
+      if (h) { this.say('That doesn\'t fit in the toaster.'); return false; }
       if (this.toaster > 0) { this.say('Toasting...'); return true; }
       this.sound('pop');
       this.say('Ka-CHUNK! Pop! (Nothing in it.)', 1.6);
@@ -1287,7 +1321,7 @@ export class Level1 {
 
   makeHint() {
     const h = this.minu.holding;
-    if (this.activeIds().includes(h)) return `Take the ${ITEMS[h].toLowerCase()} to the bathroom door upstairs!`;
+    if (this.activeIds().includes(h === 'burnt' ? 'sneakers' : h)) return `Take the ${ITEMS[h].toLowerCase()} to the bathroom door upstairs!`;
     if (PACK.includes(h)) return 'Put it in the bag!';
     const needs = this.needs();
     if (!needs.length) return "Wait for Jinu's next idea...";
@@ -1303,10 +1337,10 @@ export class Level1 {
     const h = this.minu.holding;
     const at = (name) => ({ x: SPOTS[name].x, y: 1.2, z: SPOTS[name].z, floor: SPOTS[name].floor });
     const find = (id) => this.floor.find((f) => f.id === id);
-    if (this.activeIds().includes(h)) return at('door');
+    if (this.activeIds().includes(h === 'burnt' ? 'sneakers' : h)) return at('door');
     if (PACK.includes(h)) return { pack: true };
     for (const n of this.needs()) {
-      const f = find(n);
+      const f = find(n) || (n === 'sneakers' ? find('burnt') : null);
       if (f) return f;
       if (n === 'glass') {
         if (h === 'milk') return find('cup') || at('fridge');

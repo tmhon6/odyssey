@@ -142,6 +142,15 @@ export function makeItem(id) {
         g.add(sock);
       }
       break;
+    case 'burnt':
+      // the red sneakers after a trip through the toaster: black, crispy and smoking
+      for (const s of [-1, 1]) {
+        g.add(box('#2a2220', 0.15, 0.12, 0.32, [s * 0.11, 0.08, 0], { r: 0.06 }));
+        g.add(box('#4a403a', 0.16, 0.04, 0.33, [s * 0.11, 0.02, 0], { r: 0.02 }));
+        g.add(box('#7a2a1e', 0.1, 0.02, 0.12, [s * 0.11, 0.145, 0.03], { r: 0.01, shadow: false }));
+      }
+      g.userData.steam = g.userData.smoke = true;
+      break;
     case 'sneakers':
       for (const s of [-1, 1]) {
         g.add(box('#e23b3b', 0.15, 0.12, 0.32, [s * 0.11, 0.08, 0], { r: 0.06 }));
