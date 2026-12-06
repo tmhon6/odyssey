@@ -1,0 +1,196 @@
+// Level 3: Proteus, 10:30 am. The one first-person level: recess tag in a hedge maze on the
+// playground, seen through Minu's own eyes. Minu counts with his eyes shut, then he is "it" and
+// chases his friends, like a maze-chase arcade game. Whoever he tags becomes "it" and chases him back
+// for a while. Seal and his twin hide among the slides.
+// © 2026 TM Hong. All rights reserved. Free to play for personal use.
+import { level, cast, box, ball, cyl, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
+import { makeMaze, nextStep } from './maze.js';
+
+const S = 2.2;           // metres per maze tile
+const EYE = 1.25;
+
+level({
+  n: 3,
+  intro: '<i>"Ineluctable modality of the visible."</i> Recess! Minu counts to ten with his eyes shut, then he is <b>it</b>. Tag all three friends in the playground maze. Whoever you tag becomes it and chases you back, so run!',
+  how: ['Drag on the left (or WASD / arrows): up and down to walk, left and right to turn.', 'Touch a friend to tag them. The map at the top shows where everyone is.', 'Find Seal and his twin hiding by the slides for a bonus.'],
+  a: null, fov: 70,
+  setup(k) {
+    const { scene, camera, input } = k;
+    k.light({ sky: '#bfe0ff', fog: [10, 34, '#cfe6ff'], sun: 2.8, dir: [8, 14, 4], size: 22 });
+    const maze = makeMaze(7, 7, rng(3));
+    const N = maze.length;
+    const world = (i) => (i - (N - 1) / 2) * S;
+    const tileOf = (v) => Math.round(v / S + (N - 1) / 2);
+    const wall = (x, z) => x < 0 || z < 0 || x >= N || z >= N || maze[z][x] === 1;
+    k.ground(N * S + 30, N * S + 30, '#8cbf5a');
+    scene.add(box(N * S, 0.04, N * S, '#e5cf9a', [0, 0.01, 0], { rough: 1, shadow: false }));
+    // hedges, with a few walls as playground things instead
+    const walls = [];
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (maze[z][x]) walls.push([x, z]);
+    const hedge = new THREE.InstancedMesh(new THREE.BoxGeometry(S, 1.9, S), mat('#4f7f3a', { rough: 0.95 }), walls.length);
+    hedge.castShadow = hedge.receiveShadow = true;
+    const m4 = new THREE.Matrix4();
+    walls.forEach(([x, z], i) => { m4.makeTranslation(world(x), 0.95, world(z)); hedge.setMatrixAt(i, m4); });
+    scene.add(hedge);
+    const r = rng(9);
+    const open = [];
+    for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) if (!maze[z][x]) open.push([x, z]);
+    // slides and swings stand in the open corners (decor, low enough to see over)
+    const slides = [];
+    for (const [x, z] of open.filter(([x, z]) => (x + z) % 6 === 0).slice(0, 6)) {
+      const g = new THREE.Group();
+      g.add(box(0.5, 0.06, 1.6, '#e85d5d', [0, 0.7, 0], { rough: 0.4 }));
+      g.children[0].rotation.x = 0.5;
+      g.add(cyl(0.04, 0.04, 1.3, '#d0d6e0', [0.25, 0.65, -0.7], { metal: 0.6 }), cyl(0.04, 0.04, 1.3, '#d0d6e0', [-0.25, 0.65, -0.7], { metal: 0.6 }));
+      g.position.set(world(x) + 0.35, 0, world(z) + 0.35);
+      g.rotation.y = r() * 6;
+      scene.add(g);
+      slides.push([x, z]);
+    }
+    // Seal and his twin, white sea lions
+    function seal() {
+      const g = new THREE.Group();
+      const w = mat('#f4f4f0', { rough: 0.5 });
+      g.add(ball(0.32, w, [0, 0.3, 0]), ball(0.22, w, [0, 0.62, 0.15]));
+      g.children[0].scale.set(1, 0.9, 1.4);
+      g.add(ball(0.04, '#111', [0.08, 0.68, 0.34]), ball(0.04, '#111', [-0.08, 0.68, 0.34]), ball(0.05, '#333', [0, 0.6, 0.37]));
+      return g;
+    }
+    const seals = [0, 1].map((j) => { const s = seal(); const [x, z] = slides[j * 3 % slides.length]; s.position.set(world(x) - 0.6, 0, world(z) - 0.5); scene.add(s); return s; });
+
+    // the friends
+    const NAMES = ['Aya', 'Theo', 'Nina'];
+    const friends = NAMES.map((name, j) => {
+      const kid = cast.kid(['#e07a5f', '#9a8fd0', '#f2cc8f'][j], { hair: ['#1d1410', '#7a4a2a', '#3a2a1a'][j] });
+      scene.add(kid);
+      const ring = cyl(0.5, 0.5, 0.03, mat('#ffd23f', { emissive: '#ffd23f', glow: 1 }), [0, 0.03, 0], { shadow: false });
+      kid.add(ring);
+      return { name, kid, ring, tx: 0, tz: 0, x: 0, z: 0, tagged: false };
+    });
+
+    // a mini map, like an arcade maze
+    const map = document.createElement('canvas');
+    map.width = map.height = N * 8;
+    map.style.cssText = `position:absolute;left:calc(10px + var(--safe-l));top:calc(54px + var(--safe-t));width:${N * 7}px;height:${N * 7}px;border-radius:8px;border:2px solid #fff;opacity:.9`;
+    document.getElementById('khud').append(map);
+    const mg = map.getContext('2d');
+    const veil = document.createElement('div');
+    veil.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;display:grid;place-items:center;color:#fff;font:italic 26px Georgia,serif;text-align:center;padding:20px';
+    document.body.append(veil);
+
+    let me, yaw, phase, phaseT, chaser, tags, sealsFound, counted;
+    const startTile = open.find(([x, z]) => x === 1 && z === 1) || open[0];
+    function place(f, [x, z]) { f.x = world(x); f.z = world(z); f.tx = x; f.tz = z; f.kid.position.set(f.x, 0, f.z); }
+    function count(secs, text) {
+      phase = 'count'; phaseT = secs; counted = -1;
+      veil.style.opacity = '1';
+      veil.innerHTML = text;
+    }
+    function reset() {
+      me = { x: world(startTile[0]), z: world(startTile[1]) };
+      yaw = wall(startTile[0] + 1, startTile[1]) ? 0 : Math.PI / 2;
+      tags = 0; sealsFound = new Set(); chaser = null;
+      const far = open.filter(([x, z]) => x + z > N);
+      friends.forEach((f, j) => { f.tagged = false; f.ring.visible = true; place(f, far[(j * 17 + 5) % far.length]); });
+      seals.forEach((s) => { s.visible = true; });
+      count(4.5, '<div><i>Ineluctable modality of the visible.</i><br><br><small style="font:bold 18px Trebuchet MS">Eyes shut. Counting…</small></div>');
+      k.goal('Counting to ten…');
+      k.score('Tagged 0 / 3');
+    }
+
+    function moveFriend(f, speed, dt, mode) {
+      const cx = world(f.tx), cz = world(f.tz);
+      const dx = cx - f.x, dz = cz - f.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) {
+        // pick the next tile
+        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [f.tx + a, f.tz + b]).filter(([x, z]) => !wall(x, z));
+        const mt = [tileOf(me.x), tileOf(me.z)];
+        let pick;
+        if (mode === 'chase') pick = nextStep(maze, [f.tx, f.tz], mt) || opts[0];
+        else if (mode === 'flee') pick = opts.sort((a, b) => (Math.hypot(b[0] - mt[0], b[1] - mt[1]) - Math.hypot(a[0] - mt[0], a[1] - mt[1])) + (Math.random() - 0.5) * 1.5)[0];
+        else pick = opts.filter(([x, z]) => x !== f.px || z !== f.pz)[Math.floor(Math.random() * opts.length)] || opts[0];
+        f.px = f.tx; f.pz = f.tz;
+        [f.tx, f.tz] = pick;
+        return;
+      }
+      const step = Math.min(d, speed * dt);
+      f.x += dx / d * step; f.z += dz / d * step;
+      f.kid.position.set(f.x, 0, f.z);
+      f.kid.rotation.y = Math.atan2(dx, dz);
+    }
+
+    function drawMap() {
+      mg.fillStyle = '#1f2340'; mg.fillRect(0, 0, map.width, map.height);
+      mg.fillStyle = '#4f7f3a';
+      for (const [x, z] of walls) mg.fillRect(x * 8, z * 8, 8, 8);
+      for (const f of friends) { mg.fillStyle = f === chaser ? '#ff5a5a' : f.tagged ? '#8a8fa8' : '#ffd23f'; mg.beginPath(); mg.arc((f.x / S + (N - 1) / 2) * 8 + 4, (f.z / S + (N - 1) / 2) * 8 + 4, 3.2, 0, 7); mg.fill(); }
+      const mx = (me.x / S + (N - 1) / 2) * 8 + 4, mz = (me.z / S + (N - 1) / 2) * 8 + 4;
+      mg.fillStyle = '#5ab0ff'; mg.beginPath();
+      mg.moveTo(mx + Math.sin(yaw) * 6, mz + Math.cos(yaw) * 6);
+      mg.lineTo(mx + Math.sin(yaw + 2.5) * 4, mz + Math.cos(yaw + 2.5) * 4);
+      mg.lineTo(mx + Math.sin(yaw - 2.5) * 4, mz + Math.cos(yaw - 2.5) * 4); mg.fill();
+    }
+
+    return {
+      reset,
+      update(dt, t, mode) {
+        const run = mode === 'play';
+        if (run && phase === 'count') {
+          phaseT -= dt;
+          const n = Math.floor((4.5 - phaseT) / 0.4);
+          if (n !== counted && n >= 1 && n <= 10 && phaseT < 4.3) { counted = n; k.play('count'); veil.innerHTML = `<div style="font:bold 64px Trebuchet MS">${n}</div>`; }
+          if (phaseT <= 0) {
+            veil.style.opacity = '0';
+            phase = chaser ? 'run' : 'hunt'; phaseT = 9;
+            k.big(chaser ? `${chaser.name} is it!<small>Run!</small>` : 'Ready or not!');
+            k.goal(chaser ? `Run from ${chaser.name}!` : 'Tag your friends');
+            k.play('whoosh');
+          }
+        }
+        if (run && phase !== 'count') {
+          // walk and turn
+          yaw -= input.x * dt * 2.4;
+          const sp = -input.y * 3.4 * dt;
+          const nx = me.x + Math.sin(yaw) * sp, nz = me.z + Math.cos(yaw) * sp;
+          const R = 0.35, free = (x, z) => !wall(tileOf(x + R), tileOf(z + R)) && !wall(tileOf(x - R), tileOf(z - R)) && !wall(tileOf(x + R), tileOf(z - R)) && !wall(tileOf(x - R), tileOf(z + R));
+          if (free(nx, me.z)) me.x = nx;
+          if (free(me.x, nz)) me.z = nz;
+          for (const f of friends) {
+            const isChaser = f === chaser;
+            const mode2 = isChaser ? 'chase' : f.tagged ? 'wander' : Math.hypot(f.x - me.x, f.z - me.z) < 7 ? 'flee' : 'wander';
+            moveFriend(f, isChaser ? 2.7 : mode2 === 'flee' ? 2.5 : 1.4, dt, mode2);
+            const near = Math.hypot(f.x - me.x, f.z - me.z) < 0.95;
+            if (phase === 'hunt' && near && !f.tagged) {
+              f.tagged = true; f.ring.visible = false; tags++;
+              k.play('tag'); k.score(`Tagged ${tags} / 3`);
+              if (tags >= 3) { k.remember({ level3: { seals: sealsFound.size } }); k.win(`Minu tagged everyone${sealsFound.size ? ` and found ${sealsFound.size === 2 ? 'Seal and his twin' : 'Seal'}` : ''}. The bell rings: recess is over!`, 'Tag, you got them all!'); }
+              else { chaser = f; phase = 'run'; phaseT = 8; k.big(`${f.name} is it!<small>Run!</small>`); k.goal(`Run from ${f.name}! 8`); }
+            }
+            if (phase === 'run' && isChaser && near && phaseT < 7.2) {
+              k.say(`${f.name} got you! Count again, then it's your turn.`, 2.4); k.play('hit');
+              chaser = null;
+              count(2.5, '<div style="font:bold 28px Trebuchet MS">You\'re it again!</div>');
+              break;
+            }
+          }
+          if (phase === 'run') {
+            phaseT -= dt;
+            k.goal(`Run from ${chaser.name}! ${Math.ceil(phaseT)}`);
+            if (phaseT <= 0) { k.big('Safe!'); k.play('star'); chaser = null; phase = 'hunt'; k.goal('Tag your friends'); }
+          }
+          seals.forEach((s, j) => {
+            if (s.visible && Math.hypot(s.position.x - me.x, s.position.z - me.z) < 1.3) { s.visible = false; sealsFound.add(j); k.play('boing'); k.say(`${j ? "Seal's twin" : 'Seal'}: <b>Ark ark!</b> Found ${sealsFound.size} of 2`, 2); }
+          });
+        }
+        for (const f of friends) animateKid(f.kid, dt, run, null, t, { speed: f === chaser ? 4 : 2.6 });
+        friends.forEach((f) => { f.ring.material = f === chaser ? mat('#ff5a5a', { emissive: '#ff5a5a', glow: 1.4 }) : mat('#ffd23f', { emissive: '#ffd23f', glow: 1 }); });
+        seals.forEach((s, j) => { s.rotation.y = Math.sin(t + j) * 0.6; });
+        const bob = run && Math.abs(input.y) > 0.1 ? Math.sin(t * 11) * 0.04 : 0;
+        camera.position.set(me.x, EYE + bob, me.z);
+        camera.lookAt(me.x + Math.sin(yaw), EYE - 0.05, me.z + Math.cos(yaw));
+        drawMap();
+        void clamp;
+      },
+    };
+  },
+});

@@ -1,0 +1,106 @@
+// Level 2: Nestor, 9 am. Math against the clock in Mrs. L's class, like a quick math-puzzle site:
+// ten problems that get harder, a fuse on each one, and Bob turns his cube to clear a wrong answer.
+// © 2026 TM Hong. All rights reserved. Free to play for personal use.
+import { level, cast, box, textPlane, THREE, animateKid, mat } from '../kit/kit.js';
+import { makeProblem, ROUNDS } from './problems.js';
+
+const FUSE = 12;
+
+level({
+  n: 2,
+  intro: 'Mrs. L has ten problems on the board. Answer each one before its fuse burns down. They get harder as you go!',
+  how: ['Tap the right answer (or press 1, 2, 3).', 'Bob can clear a wrong answer: tap <b>Bob</b> (or B). He helps three times.', 'Get 8 or more right for a gold star.'],
+  stick: false, a: null, b: 'Bob<small>HINT</small>',
+  setup(k) {
+    const { scene, camera, input } = k;
+    k.light({ sky: '#f4ead8', sun: 2.2, dir: [-5, 9, 6], hemi: 1.2, ground: '#a08060' });
+    // the room
+    scene.add(box(12, 0.2, 12, '#b98a5a', [0, -0.1, 0], { rough: 0.6 }));
+    scene.add(box(12, 4, 0.2, '#e9dfc8', [0, 2, -4]));
+    scene.add(box(0.2, 4, 12, '#efe6d2', [-6, 2, 2]));
+    scene.add(box(0.2, 4, 12, '#efe6d2', [6, 2, 2]));
+    for (const z of [-1, 1.5, 4]) { const w = box(0.1, 1.6, 1.8, '#cfe8ff', [5.9, 2, z], { emissive: '#dff0ff', glow: 0.6 }); scene.add(w); }
+    const board = textPlane('', { w: 5.6, h: 2.2, bg: '#24412f', fg: '#f4f4ee', font: 'bold 150px Trebuchet MS, sans-serif', px: 512 });
+    board.position.set(0, 2.2, -3.88);
+    scene.add(board, box(5.9, 2.5, 0.08, '#7a5534', [0, 2.2, -3.93]));
+    scene.add(textPlane('MRS. L · CLASS 4', { w: 2.2, h: 0.35, bg: '#ffd23f', font: 'bold 60px Trebuchet MS, sans-serif' }).translateX(0).translateY(3.65).translateZ(-3.85));
+    // desks in rows
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+      const x = -3.3 + c * 2.2, z = 0.3 + r * 1.8;
+      scene.add(box(1.2, 0.08, 0.7, '#d9b07a', [x, 0.75, z]), box(0.08, 0.75, 0.6, '#6a6f90', [x, 0.37, z]));
+      if (!(r === 1 && c === 1)) { const kid = cast.kid(['#e07a5f', '#81b29a', '#f2cc8f', '#9a8fd0'][(r + c) % 4]); kid.position.set(x, 0, z + 0.55); kid.rotation.y = Math.PI; kid.scale.setScalar(0.85); scene.add(kid); }
+    }
+    const minu = cast.minu();
+    minu.position.set(-1.1, 0, 2.65); minu.rotation.y = Math.PI; minu.scale.setScalar(0.85);
+    scene.add(minu);
+    const bob = cast.bob();
+    bob.position.set(-0.75, 0.8, 2.05); bob.scale.setScalar(0.7); bob.rotation.y = 0.4;
+    scene.add(bob);
+    const teacher = cast.kid('#b5446e', { pants: '#2f2f3a', hair: '#6b3e26', scale: 1.3 });
+    teacher.position.set(3.4, 0, -3); teacher.rotation.y = -0.4;
+    scene.add(teacher);
+    // the fuse under the board
+    const fuse = box(5.4, 0.08, 0.05, mat('#ff7b39', { emissive: '#ff7b39', glow: 1.5 }), [0, 0.98, -3.85], { shadow: false });
+    scene.add(fuse);
+    camera.position.set(-1.1, 2.55, 5.4);
+    camera.lookAt(0, 1.9, -3.9);
+
+    const box3 = document.createElement('div');
+    box3.className = 'kchoices';
+    box3.style.bottom = 'calc(118px + var(--safe-b))';
+    document.getElementById('khud').append(box3);
+    let p, i, right, wrongs, fuseT, hints, wait, answered;
+    function next() {
+      if (i >= ROUNDS) {
+        const star = right >= 8;
+        k.remember({ level2: { right } });
+        k.win(`${right} of ${ROUNDS} right${star ? '. Mrs. L gives Minu a <b>gold star</b> ⭐' : '. Mrs. L says: "Great effort!"'}`, star ? 'Gold star!' : 'Class dismissed!');
+        box3.innerHTML = '';
+        return;
+      }
+      p = makeProblem(i, Math.random);
+      board.userData.setText(p.text);
+      fuseT = FUSE; answered = false;
+      box3.innerHTML = '';
+      p.choices.forEach((c, j) => {
+        const b = document.createElement('button');
+        b.textContent = c;
+        b.onclick = () => choose(j);
+        box3.append(b);
+      });
+      k.goal(`Problem ${i + 1} of ${ROUNDS}`);
+    }
+    function choose(j) {
+      if (answered || k.mode() !== 'play') return;
+      const b = box3.children[j];
+      if (!b || b.classList.contains('wrong')) return;
+      if (p.choices[j] === p.answer) {
+        answered = true; right++; b.classList.add('right'); k.play('deliver'); k.big('Yes!'); wait = 0.9; i++;
+      } else {
+        b.classList.add('wrong'); k.play('wrong'); fuseT -= 3; k.say('Not that one. Try again!', 1.4);
+      }
+      k.score(`✔ ${right}`);
+    }
+    window.addEventListener('keydown', (e) => { if (/^[1-4]$/.test(e.key)) choose(+e.key - 1); });
+
+    return {
+      reset() { i = 0; right = 0; hints = 3; wait = 0; k.score('✔ 0'); input.setB(`Bob<small>HINT ×${hints}</small>`); next(); },
+      update(dt, t, mode) {
+        animateKid(teacher, dt, false, null, t);
+        animateKid(minu, dt, false, null, t);
+        bob.rotation.y = 0.4 + Math.sin(t * 2) * 0.15;
+        if (mode !== 'play') return;
+        if (input.pressB() && hints > 0 && !answered) {
+          const bad = [...box3.children].findIndex((b, j) => p.choices[j] !== p.answer && !b.classList.contains('wrong'));
+          if (bad >= 0) { box3.children[bad].classList.add('wrong'); hints--; k.play('pop'); k.say('Bob turns his cube: <b>not that one!</b>', 1.6); input.setB(`Bob<small>HINT ×${hints}</small>`); bob.rotation.z = 0.5; }
+        }
+        bob.rotation.z *= 0.92;
+        if (answered) { if ((wait -= dt) <= 0) next(); return; }
+        fuseT -= dt;
+        fuse.scale.x = Math.max(0.001, fuseT / FUSE);
+        fuse.position.x = -2.7 * (1 - fuse.scale.x);
+        if (fuseT <= 0) { answered = true; k.say(`Time! It was <b>${p.answer}</b>.`, 1.6); k.play('wrong'); wait = 1.6; i++; }
+      },
+    };
+  },
+});
