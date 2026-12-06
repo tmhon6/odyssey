@@ -105,3 +105,26 @@ test('knocking Sy down twice is a knockout', () => {
   assert.equal(st.phase, 'win');
   assert.equal(st.result, 'ko');
 });
+
+test('Minu and Jinu box as a tag team', () => {
+  const st = fight(fixed(0.5));
+  assert.deepEqual(st.f.map((f) => f.kind), ['minu', 'jinu']);
+  step(st, press('swap'), 1 / 30);
+  assert.equal(st.act, 1, 'Jinu is in');
+  step(st, press('swap'), 1 / 30);
+  assert.equal(st.act, 1, 'a short wait before tagging back');
+  run(st, 1.3);
+  st.sy.mode = 'open'; st.sy.t = 1;
+  const before = st.sy.stam;
+  step(st, press('a'), 1 / 30);
+  assert.equal(before - st.sy.stam, 5, "Jinu's punch");
+});
+
+test('when one brother goes down, the other jumps in', () => {
+  const st = fight(fixed(0.1));
+  for (let i = 0; i < 20000 && st.downs < 1; i++) step(st, idle(), 1 / 30);
+  assert.equal(st.act, 0);
+  run(st, 3.2);
+  assert.equal(st.act, 1);
+  assert.equal(st.phase, 'fight');
+});

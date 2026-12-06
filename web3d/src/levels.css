@@ -56,6 +56,8 @@ a.go { text-decoration: none; box-sizing: border-box; }
 #dodgepad .l { left: 0; top: 40px; width: 72px; height: 72px; background: #4d63a8; }
 #dodgepad .r { left: 156px; top: 40px; width: 72px; height: 72px; background: #4d63a8; }
 #dodgepad .d { left: 80px; top: 78px; width: 70px; height: 70px; background: #6a6f90; }
+#dodgepad .tg { left: 84px; top: 2px; width: 62px; height: 62px; background: #3f9a4a; }
+#dodgepad .tg[disabled] { opacity: 0.35; }
 #punchpad { position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); width: 250px; height: 170px; }
 #punchpad .pl { right: 104px; top: 70px; width: 86px; height: 86px; background: #d0453c; font-size: 30px; }
 #punchpad .pr { right: 0; top: 40px; width: 92px; height: 92px; background: #d0453c; font-size: 30px; }
