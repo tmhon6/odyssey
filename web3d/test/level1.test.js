@@ -377,3 +377,14 @@ test('more silly stuff: the washer dances and an empty toaster pops', () => {
   lv.useSpot('toaster');
   assert.equal(lv.jinuSay, MISCHIEF.toaster[2]);
 });
+
+test("Mom is in Mom and Dad's room and tells Minu to help his brother", () => {
+  const lv = new Level1();
+  lv.place(SPOTS.mom.x + 0.9, SPOTS.mom.z, 1);
+  assert.equal(lv.actionWord(), 'Talk to Mom');
+  lv.useSpot('mom');
+  assert.match(lv.msg, /help him/);
+  lv.useSpot('mom');
+  assert.match(lv.msg, /Help your brother/);
+  assert.ok(lv.msg.length > 40);                 // plus what Jinu needs next
+});

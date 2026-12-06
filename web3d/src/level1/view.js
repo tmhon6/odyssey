@@ -49,6 +49,18 @@ export class Level1View {
     this.root.add(this.minu);
     this.jinu = makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', style: 'jinu', scale: 0.86 });
     this.root.add(this.jinu);
+    // Mom, in Mom and Dad's room: a grown-up in a raspberry cardigan with her hair up in a bun
+    // (the same look as in Level 18).
+    this.mom = makeKid({ shirt: '#b0476b', pants: '#3c3550', hair: '#2a1a14', skin: '#e9bd98', shoes: '#5a2a3a', eyes: '#3b2a1c', scale: 1.3 });
+    this.mom.userData.head.children[0].scale.setScalar(0.86);
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshStandardMaterial({ color: '#2a1a14', roughness: 0.7 }));
+    bun.position.set(0, 0.17, -0.07);
+    this.mom.userData.head.add(bun);
+    this.mom.position.set(SPOTS.mom.x, FLOOR_H, SPOTS.mom.z);
+    this.mom.rotation.y = Math.PI / 2;
+    this.mom.userData.target = { kind: 'spot', name: 'mom' };     // tap her to walk over and talk
+    this.spots.mom = this.mom;
+    this.root.add(this.mom);
 
     this.guideStar = makeGuideStar();
     this.guideStar.scale.setScalar(0.9);
@@ -327,6 +339,16 @@ export class Level1View {
     this.parts.basement.visible = vf === -1;
     this.outdoors.group.visible = vf >= 0;
     this.jinu.visible = vf === 1;
+    this.mom.visible = vf === 1;
+    // Mom turns to Minu when they talk, and folds her arms if Minu's been making mischief.
+    {
+      const mo = this.mom;
+      const want = lv.momT > 0 ? Math.atan2(m.x - SPOTS.mom.x, m.z - SPOTS.mom.z) : Math.PI / 2;
+      let d = want - mo.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+      mo.rotation.y += d * Math.min(1, dt * 6);
+      animateKid(mo, dt, false, false, t);
+      if (lv.momT > 0) mo.userData.arms[1].rotation.x = -0.9 + Math.sin(t * 6) * 0.25;
+    }
     for (const g of this.itemGroups.values()) g.visible = g.userData.floor === vf || (g.userData.floor === 0 && vf === 1);
     for (const g of this.marbleMeshes) {
       const u = g.userData;
