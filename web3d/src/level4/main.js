@@ -1,21 +1,21 @@
 // Level 4: Calypso, 7:30 am, Jinu's morning. First a top-down adventure: find his clothes (which go
-// on backwards until he flips them) and his toast, then out to the neighbour's car. Then a kart race to
-// school round a looping track.
+// on backwards until he flips them) and his toast, then out to the neighbour's car. Then a kart race
+// through made-up neighbourhood streets to the school gate: drift, pick up gift boxes, beat two rivals.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo, clamp } from '../kit/kit.js';
 
-const TRACK = { x: 120, z: 0, rx: 20, rz: 11, w: 6 };   // the race loop, an oval away from the house
-const LAPS = 3;
 
 level({
   n: 4,
   intro: 'Jinu is up! Get dressed (careful, clothes go on backwards), eat some toast, then hop in the neighbour\'s car and race to school.',
-  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'In the race, hold <b>A</b> for a boost when the bar is full.'],
+  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'Then race to Lantern Hill School! Hold <b>DRIFT</b> (Shift) while turning, let go for a spark boost. Drive through gift boxes 🎁 and tap <b>A</b> (Space) to use what you got. The finish line is the school gate!'],
   a: 'A',
+  b: 'DRIFT',
   setup(k) {
     const { scene, camera, input } = k;
     k.light({ sky: '#bfdcf5', sun: 2.6, dir: [4, 14, 8], size: 40 });
     k.ground(400, 200, '#86b65a');
+    scene.add(box(260, 0.2, 360, '#86b65a', [125, -0.115, -150], { rough: 0.95, shadow: false }));     // the neighbourhood around the road
     // -- the bedroom, seen from above --
     scene.add(box(12, 0.1, 9, '#c79a6b', [0, 0.05, 0], { rough: 0.6 }));
     const wallM = '#efe1c8';
@@ -41,44 +41,102 @@ level({
     jinu.scale.setScalar(1.25);
     scene.add(jinu);
 
-    // -- the race track --
-    const ring = new THREE.Mesh(new THREE.RingGeometry(TRACK.rx - TRACK.w / 2, TRACK.rx + TRACK.w / 2, 120, 1), mat('#55575c', { rough: 0.9 }));
-    // squash a circular ring into the oval
-    const rp = ring.geometry.attributes.position;
-    for (let i = 0; i < rp.count; i++) {
-      const x = rp.getX(i), y = rp.getY(i), r = Math.hypot(x, y), a = Math.atan2(y, x), off = r - TRACK.rx;
-      rp.setXY(i, Math.cos(a) * (TRACK.rx + off), -Math.sin(a) * (TRACK.rz + off));
+    // -- the road to school: a winding street from the neighbour's driveway to the school gate --
+    const ROAD_W = 7;
+    const curve = new THREE.CatmullRomCurve3([
+      [100, 0], [100, -40], [112, -70], [135, -82], [150, -110], [140, -140], [118, -158], [110, -190], [124, -222], [146, -236], [150, -265],
+    ].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const ROAD_LEN = curve.getLength();
+    const NS = 600;
+    const samples = curve.getSpacedPoints(NS);
+    const roadAt = (u, off = 0) => { const pt = curve.getPointAt(u), tan = curve.getTangentAt(u); return pt.add(new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(off)); };
+    const roadGeo = new THREE.BufferGeometry();
+    const verts = [], idx = [];
+    const side = new THREE.Vector3();
+    samples.forEach((pt, i) => {
+      const tan = curve.getTangentAt(i / NS);
+      side.set(-tan.z, 0, tan.x).normalize();
+      verts.push(pt.x - side.x * ROAD_W / 2, 0.03, pt.z - side.z * ROAD_W / 2, pt.x + side.x * ROAD_W / 2, 0.03, pt.z + side.z * ROAD_W / 2);
+      if (i < NS) { const v = i * 2; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+    });
+    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    roadGeo.setIndex(idx);
+    roadGeo.computeVertexNormals();
+    if (roadGeo.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; roadGeo.setIndex(idx); roadGeo.computeVertexNormals(); }
+    const road = new THREE.Mesh(roadGeo, mat('#55575c', { rough: 0.9 }));
+    road.receiveShadow = true;
+    scene.add(road);
+    // cones along both sides, one instanced mesh
+    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 10), mat('#ff7b39'), 2 * 70);
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < 70; i++) {
+      const u = (i + 0.5) / 70, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
+      side.set(-tan.z, 0, tan.x).normalize();
+      for (const sgn of [-1, 1]) cones.setMatrixAt(i * 2 + (sgn > 0 ? 1 : 0), m4.makeTranslation(pt.x + side.x * sgn * (ROAD_W / 2 + 0.5), 0.25, pt.z + side.z * sgn * (ROAD_W / 2 + 0.5)));
     }
-    const ix = ring.geometry.index.array;                      // mirrored, so turn the triangles back up
-    for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(TRACK.x, 0.03, TRACK.z);
-    ring.receiveShadow = true;
-    scene.add(ring);
-    for (let i = 0; i < 40; i++) {
-      const a = i / 40 * Math.PI * 2;
-      for (const side of [-1, 1]) {
-        const c = cyl(0.04, 0.22, 0.5, i % 2 ? '#ff7b39' : '#ffffff', [TRACK.x + Math.cos(a) * (TRACK.rx + side * (TRACK.w / 2 + 0.4)), 0.25, TRACK.z + Math.sin(a) * (TRACK.rz + side * (TRACK.w / 2 + 0.4))], { shadow: false });
-        scene.add(c);
-      }
+    scene.add(cones);
+    // trees and little houses along the way
+    for (let i = 0; i < 26; i++) {
+      const u = i / 26, pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
+      side.set(-tan.z, 0, tan.x).normalize();
+      const sgn = i % 2 ? 1 : -1, d = ROAD_W / 2 + 4 + (i % 3) * 2;
+      const x = pt.x + side.x * sgn * d, z = pt.z + side.z * sgn * d;
+      if (samples.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (ROAD_W / 2 + 3.2) ** 2)) continue;
+      if (i % 3 === 0) scene.add(box(4, 3, 4, ['#e8d8b8', '#c9a46a', '#d9c0a8'][i % 3 === 0 ? (i / 3) % 3 : 0], [x, 1.5, z]), box(4.4, 0.4, 4.4, '#7a3b2a', [x, 3.2, z]));
+      else scene.add(cyl(0.2, 0.25, 2, '#5a4636', [x, 1, z]), ball(1.3, '#4f7f3a', [x, 2.8, z]));
     }
-    const finish = box(TRACK.w, 0.02, 0.8, '#ffffff', [TRACK.x + TRACK.rx, 0.05, TRACK.z], { shadow: false });
-    scene.add(finish);
+    // the school at the end of the road, with the finish line at its gate
+    const end = curve.getPointAt(1), endTan = curve.getTangentAt(1);
     const school = new THREE.Group();
-    school.add(box(10, 5, 6, '#c9714f', [0, 2.5, 0]), box(10.4, 0.6, 6.4, '#7a3b2a', [0, 5.2, 0]));
-    const sign = textPlane('SCHOOL', { w: 4, h: 1, bg: '#ffd23f' }); sign.position.set(0, 4, 3.05); school.add(sign);
-    school.position.set(TRACK.x, 0, TRACK.z - 3); scene.add(school);
+    school.add(box(16, 6, 7, '#c9714f', [0, 3, -6]), box(16.6, 0.6, 7.6, '#7a3b2a', [0, 6.2, -6]));
+    const sign = textPlane('LANTERN HILL SCHOOL', { w: 9, h: 1.2, bg: '#ffd23f', px: 512, font: 'bold 84px Trebuchet MS, sans-serif' }); sign.position.set(0, 4.8, -2.45); school.add(sign);
+    school.add(box(0.3, 2.4, 0.3, '#3a3a3a', [-ROAD_W / 2 - 0.5, 1.2, 0]), box(0.3, 2.4, 0.3, '#3a3a3a', [ROAD_W / 2 + 0.5, 1.2, 0]));
+    const banner = textPlane('FINISH', { w: ROAD_W + 1, h: 0.8, bg: '#ffffff', fg: '#d94f3d' }); banner.position.set(0, 2.2, 0); school.add(banner);
+    school.add(box(ROAD_W, 0.03, 0.8, '#ffffff', [0, 0.05, 0], { shadow: false }));
+    school.position.copy(end);
+    school.rotation.y = Math.atan2(endTan.x, endTan.z) + Math.PI;
+    scene.add(school);
+    // a made-up street sign at the start of the road
+    const st = textPlane('KITE ST', { w: 2.4, h: 0.6, bg: '#2f7d4f', fg: '#ffffff' });
+    const s0 = curve.getPointAt(0.01), sn = curve.getTangentAt(0.01);
+    st.position.set(s0.x - sn.z * (ROAD_W / 2 + 1), 2.6, s0.z + sn.x * (ROAD_W / 2 + 1)); st.rotation.y = Math.atan2(sn.x, sn.z) + Math.PI / 2;
+    scene.add(st, box(0.12, 2.6, 0.12, '#666', [st.position.x, 1.3, st.position.z]));
+    if (k.sun) { k.sun.shadow.camera.left = k.sun.shadow.camera.bottom = -60; k.sun.shadow.camera.right = k.sun.shadow.camera.top = 60; }
+    // made-up street signs along the way
+    [['MAPLE AVE', 0.3], ['PUDDLE LN', 0.55], ['ACORN WAY', 0.8]].forEach(([name, u]) => {
+      const pt = curve.getPointAt(u), tan = curve.getTangentAt(u);
+      const sg = textPlane(name, { w: 2.6, h: 0.6, bg: '#2f7d4f', fg: '#ffffff' });
+      sg.position.set(pt.x + tan.z * (ROAD_W / 2 + 1), 2.6, pt.z - tan.x * (ROAD_W / 2 + 1)); sg.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI / 2;
+      scene.add(sg, box(0.12, 2.6, 0.12, '#666', [sg.position.x, 1.3, sg.position.z]));
+    });
+    // gift boxes in rows across the road; drive through one to get a random item
+    const GIFT_ROWS = [0.12, 0.3, 0.48, 0.66, 0.84];
+    const gifts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, emissive: '#552266', emissiveIntensity: 0.25 }), GIFT_ROWS.length * 3);
+    const giftList = [];
+    const gcols = ['#ff6fae', '#5fd0ff', '#ffd23f'];
+    GIFT_ROWS.forEach((u, r) => [-2.2, 0, 2.2].forEach((off, j) => {
+      giftList.push({ pos: roadAt(u, off), back: 0 });
+      gifts.setColorAt(r * 3 + j, new THREE.Color(gcols[j]));
+    }));
+    scene.add(gifts);
+    const giftM = new THREE.Matrix4(), giftQ = new THREE.Quaternion(), giftS = new THREE.Vector3(), giftE = new THREE.Euler(), giftP = new THREE.Vector3();
+    // drift sparks behind the back wheels
+    const sparkM = new THREE.MeshBasicMaterial({ color: '#5fd0ff' });
+    const sparks = [-0.6, 0.6].map((x) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), sparkM); b.position.set(x, 0.2, 0.95); b.visible = false; return b; });
+    // a thrown bouncy ball
+    const shot = ball(0.4, '#ff5a5a', [0, -10, 0]); shot.visible = false; scene.add(shot);
+    const ITEMS = { juice: '🧃 Juice box', ball: '🔴 Bouncy ball', star: '⭐ Yellowy dash' };
     const kart = makeKart('#d94f3d', 1);
+    sparks.forEach((b) => kart.add(b));
     const rivals = ['#3d7fd9', '#ffd23f'].map((c) => { const g = makeKart(c, 1); scene.add(g); return g; });
     scene.add(kart);
 
-    let phase, got, flipping, jv, kv, kyaw, lapA, laps, boost, boostT, riv, raceT;
-    const ovalAt = (a, off = 0) => new THREE.Vector3(TRACK.x + Math.cos(a) * (TRACK.rx + off), 0, TRACK.z + Math.sin(a) * (TRACK.rz + off));
-    const angleOf = (p) => Math.atan2((p.z - TRACK.z) / TRACK.rz, (p.x - TRACK.x) / TRACK.rx);
-    const offOf = (p) => {
-      const a = angleOf(p);
-      const c = ovalAt(a);
-      return Math.hypot(p.x - TRACK.x, p.z - TRACK.z) - Math.hypot(c.x - TRACK.x, c.z - TRACK.z);
+    let phase, got, flipping, kv, kyaw, prog, boostT, riv, raceT, drift, driftT, item, shotS, starT;
+    // where along the road a point is (0 at the start, NS at the school gate), searching near the last answer
+    const nearest = (p, from) => {
+      let best = from, bd = 1e9;
+      for (let i = Math.max(0, from - 30); i <= Math.min(NS, from + 30); i++) { const d = (samples[i].x - p.x) ** 2 + (samples[i].z - p.z) ** 2; if (d < bd) { bd = d; best = i; } }
+      return { i: best, off: Math.sqrt(bd) };
     };
 
     function reset() {
@@ -87,23 +145,27 @@ level({
       for (const th of things) th.obj.visible = true;
       door.visible = true;
       kart.visible = false; rivals.forEach((r) => { r.visible = false; });
+      if (input.bBtn) input.bBtn.style.visibility = 'hidden';
       k.goal('Get dressed: shirt, pants, socks. Then toast!');
       k.score('0 / 4');
     }
     function startRace() {
       phase = 'race'; jinu.visible = false;
-      kart.visible = true; kv = 0; kyaw = -Math.PI; boost = 0; boostT = 0; laps = 0; raceT = 0;
-      const p = ovalAt(0.05); kart.position.copy(p); kart.rotation.y = 0;
-      lapA = angleOf(p);
-      riv = rivals.map((r, i) => { r.visible = true; return { obj: r, a: 0.12 + i * 0.07, off: i ? -1.5 : 1.5, speed: 0.5 + i * 0.04, laps: 0 }; });
-      k.goal(`Race to school! Lap 1 of ${LAPS}`);
+      kart.visible = true; kv = 0; boostT = 0; prog = 0; raceT = 0; drift = 0; driftT = 0; item = null; shotS = null; starT = 0;
+      if (input.bBtn) input.bBtn.style.visibility = '';
+      for (const g of giftList) g.back = 0;
+      shot.visible = false;
+      kart.position.copy(roadAt(0.004));
+      const t0 = curve.getTangentAt(0); kyaw = Math.atan2(t0.x, t0.z) - Math.PI;
+      riv = rivals.map((r, i) => { r.visible = true; return { obj: r, d: 8 + i * 5, off: i ? -1.8 : 1.8, speed: 11 + i * 0.5, done: false, spin: 0, wob: i * 2 }; });
+      k.goal('Race to Lantern Hill School! 🏫');
       k.score(null);
       k.big('3, 2, 1… GO!');
       k.play('honk');
     }
 
     return {
-      reset, startRace,
+      reset, startRace, dbg: () => ({ prog, kv: Math.round(kv * 10) / 10, d: riv?.map((r) => Math.round(r.d)), my: Math.round(prog / NS * ROAD_LEN) }),
       update(dt, t, mode) {
         const run = mode === 'play';
         if (phase === 'room') {
@@ -143,45 +205,110 @@ level({
         } else {
           if (run) {
             raceT += dt;
-            const off = Math.abs(offOf(kart.position)) > TRACK.w / 2;
-            boost = Math.min(1, boost + dt * 0.12);
-            if (input.aHeld && boost >= 1) { boostT = 1.6; boost = 0; k.play('whoosh'); k.big('Boost!', 0.8); }
-            boostT -= dt;
-            const top = (off ? 4 : 11.5) + (boostT > 0 ? 6 : 0);
-            kv += (top - kv) * Math.min(1, dt * 1.6);
-            kyaw -= input.x * dt * 2.2;
+            const near = nearest(kart.position, prog);
+            prog = near.i;
+            const off = near.off > ROAD_W / 2;
+            const go = raceT > 1.2;                                         // 3, 2, 1… GO!
+            // drifting: hold DRIFT while turning; the longer the drift, the bigger the spark boost on release
+            const steer = input.x;
+            if (input.bHeld && go && kv > 6 && (drift || Math.abs(steer) > 0.3)) {
+              if (!drift) { drift = Math.sign(steer) || 1; driftT = 0; k.play('whoosh'); }
+              driftT += dt;
+            } else if (drift) {
+              if (driftT > 0.7) { boostT = Math.max(boostT, driftT > 1.6 ? 1.2 : 0.7); k.play('whoosh'); k.big(driftT > 1.6 ? 'Super spark boost!' : 'Spark boost!', 0.7); }
+              drift = 0; driftT = 0;
+            }
+            const sparkCol = driftT > 1.6 ? '#ff8a2a' : driftT > 0.7 ? '#5fd0ff' : null;
+            if (sparkCol) sparkM.color.set(sparkCol);
+            sparks.forEach((sp) => { sp.visible = !!(drift && sparkCol); sp.scale.setScalar(0.8 + Math.random() * 0.6); });
+            boostT -= dt; starT -= dt;
+            const top = !go ? 0 : (off && starT <= 0 ? 4.5 : 12) + (boostT > 0 ? 7 : 0) + (starT > 0 ? 6 : 0);
+            kv += (top - kv) * Math.min(1, dt * (boostT > 0 ? 3 : 1.6));
+            if (drift) kyaw -= (drift * 1.6 + steer * 1.1) * dt;
+            else kyaw -= steer * dt * 2.2;
             // a gentle hand on the wheel: when Jinu isn't steering, the kart follows the road
-            if (Math.abs(input.x) < 0.1) {
-              const a0 = angleOf(kart.position) + 0.25, aim = ovalAt(a0);
+            if ((Math.abs(steer) < 0.1 && !drift) || starT > 0) {
+              const aim = samples[Math.min(NS, prog + 12)];
               let want = Math.atan2(aim.x - kart.position.x, aim.z - kart.position.z) - Math.PI - kyaw;
               want = Math.atan2(Math.sin(want), Math.cos(want));
-              kyaw += want * Math.min(1, dt * 0.6);
+              kyaw += want * Math.min(1, dt * (starT > 0 ? 4 : 1.5));
             }
-            kart.rotation.y = kyaw + Math.PI;
+            kart.rotation.y = kyaw + Math.PI - drift * 0.35;
+            kart.rotation.z = drift * 0.06;
             kart.position.x += Math.sin(kyaw + Math.PI) * kv * dt;
             kart.position.z += Math.cos(kyaw + Math.PI) * kv * dt;
-            // laps: count when the angle passes the finish line going round
-            const a = angleOf(kart.position);
-            if (lapA < 0 && a >= 0 && lapA > -1) {
-              laps++;
-              if (laps >= LAPS) {
-                const place = 1 + riv.filter((r) => r.laps >= LAPS).length;
-                k.remember({ level4: { place } });
-                k.win(place === 1 ? 'Jinu wins the race to school! First place 🏆' : `Jinu makes it to school, place ${place}. Vroom!`, 'Made it to school!');
-              } else { k.big(`Lap ${laps + 1}!`); k.play('star'); k.goal(`Race to school! Lap ${laps + 1} of ${LAPS}`); }
+            // gift boxes
+            const myD = prog / NS * ROAD_LEN;
+            for (const g of giftList) {
+              if (g.back > 0) { g.back -= dt; continue; }
+              if ((g.pos.x - kart.position.x) ** 2 + (g.pos.z - kart.position.z) ** 2 < 1.6) {
+                g.back = 3;
+                if (!item) {
+                  const ahead = riv.filter((r) => r.d > myD).length;
+                  const pool = ahead === 2 ? ['star', 'star', 'juice', 'ball'] : ahead === 1 ? ['juice', 'ball', 'star'] : ['juice', 'ball', 'ball'];
+                  item = pool[Math.floor(Math.random() * pool.length)];
+                  k.play('pick'); k.say(`Got: ${ITEMS[item]}! Tap <b>A</b> to use it.`, 2);
+                }
+              }
             }
-            if (lapA > 0 && a < 0 && lapA < 1) laps--;      // backwards over the line
-            lapA = a;
+            if (input.pressA() && item && go) {
+              if (item === 'juice') { boostT = 1.6; k.big('Juice box boost! 🧃', 0.8); k.play('whoosh'); }
+              if (item === 'star') { starT = 2.2; k.big('Yellowy dash! ⭐', 0.8); k.play('star'); }
+              if (item === 'ball') {
+                const tgt = riv.filter((r) => r.d > myD && r.d - myD < 70 && !r.done).sort((x, y) => x.d - y.d)[0];
+                shotS = { tgt, t: 0, from: kart.position.clone() };
+                shot.visible = true; k.play('punch');
+              }
+              item = null;
+            }
+            if (shotS) {
+              shotS.t += dt;
+              if (shotS.tgt) {
+                const f = Math.min(1, shotS.t / 0.8);
+                shot.position.lerpVectors(shotS.from, shotS.tgt.obj.position, f); shot.position.y = 0.5 + Math.abs(Math.sin(f * Math.PI * 3)) * 1.2;
+                if (f >= 1) { shotS.tgt.spin = 1.5; k.play('hit'); k.say('Boing! A rival spins out.', 1.4); shotS = null; shot.visible = false; }
+              } else {
+                shot.position.set(shotS.from.x + Math.sin(kyaw + Math.PI) * shotS.t * 25, 0.5 + Math.abs(Math.sin(shotS.t * 9)) * 1.2, shotS.from.z + Math.cos(kyaw + Math.PI) * shotS.t * 25);
+                if (shotS.t > 1.2) { shotS = null; shot.visible = false; }
+              }
+            }
             for (const r of riv) {
-              const before = r.a;
-              r.a += r.speed * dt * (raceT < 1 ? 0 : 1);
-              if (Math.floor(before / (Math.PI * 2)) < Math.floor(r.a / (Math.PI * 2))) r.laps++;
-              const p = ovalAt(r.a, r.off), q = ovalAt(r.a + 0.02, r.off);
-              r.obj.position.copy(p);
-              r.obj.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+              // rivals keep it close: faster when behind Jinu, a bit slower when far ahead
+              const sp = r.speed + clamp(-(r.d - myD) * 0.05, -2.5, 1.5);
+              if (r.spin > 0) { r.spin -= dt; r.obj.rotation.y += dt * 12; }
+              if (go && !r.done) r.d += (r.spin > 0 ? 2 : sp) * dt;
+              if (r.d >= ROAD_LEN) { r.d = ROAD_LEN; r.done = true; }
+              r.wob += dt * 0.7;
+              const u = r.d / ROAD_LEN, o = r.off + Math.sin(r.wob) * 1.2;
+              const pt = roadAt(Math.min(1, u), o), q = roadAt(Math.min(1, u + 0.002), o);
+              r.obj.position.copy(pt);
+              if (!r.done && r.spin <= 0) r.obj.rotation.y = Math.atan2(q.x - pt.x, q.z - pt.z);
+              // bumping: karts push apart, and a Yellowy dash knocks rivals spinning
+              const dx = kart.position.x - pt.x, dz = kart.position.z - pt.z, dd = Math.hypot(dx, dz);
+              if (dd < 1.5 && dd > 0.01) {
+                if (starT > 0 && r.spin <= 0) { r.spin = 1.2; k.play('hit'); }
+                kart.position.x += dx / dd * (1.5 - dd); kart.position.z += dz / dd * (1.5 - dd);
+                if (starT <= 0) kv *= 0.85;
+              }
             }
-            k.score(`Boost ${'▮'.repeat(Math.floor(boost * 5))}${'▯'.repeat(5 - Math.floor(boost * 5))}`);
+            const place = 1 + riv.filter((r) => r.d > myD).length;
+            k.goal(`Race to Lantern Hill School! 🏫 ${Math.round(prog / NS * 100)}% · ${['1st', '2nd', '3rd'][place - 1]}`);
+            // the finish line is at the school gate
+            if (prog >= NS - 2) {
+              const finalPlace = 1 + riv.filter((r) => r.done).length;
+              k.remember({ level4: { place: finalPlace } });
+              k.win(finalPlace === 1 ? 'Jinu races through the Lantern Hill gate first! 🏆' : `Jinu makes it to the school gate, place ${finalPlace}. Vroom!`, 'Made it to school!');
+            }
+            k.score(item ? `${ITEMS[item]} · tap A` : '🎁 —');
           }
+          // spinning gift boxes
+          giftList.forEach((g, i) => {
+            giftE.set(0.4, t * 1.5 + i, 0); giftQ.setFromEuler(giftE);
+            giftS.setScalar(g.back > 0 ? 0.001 : 1);
+            giftP.set(g.pos.x, 0.8 + Math.sin(t * 2 + i) * 0.15, g.pos.z);
+            gifts.setMatrixAt(i, giftM.compose(giftP, giftQ, giftS));
+          });
+          gifts.instanceMatrix.needsUpdate = true;
           const back = new THREE.Vector3(-Math.sin(kyaw + Math.PI) * 7, 4.5, -Math.cos(kyaw + Math.PI) * 7);
           camera.position.lerp(kart.position.clone().add(back), Math.min(1, dt * 4));
           camera.lookAt(kart.position.x, 0.8, kart.position.z);
