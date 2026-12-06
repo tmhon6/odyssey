@@ -58,7 +58,7 @@ level({
     for (let i = 0; i < 40; i++) {
       const a = i / 40 * Math.PI * 2;
       for (const side of [-1, 1]) {
-        const c = cyl(0.04, 0.22, 0.5, i % 2 ? '#ff7b39' : '#ffffff', [TRACK.x + Math.cos(a) * (TRACK.rx + side * (TRACK.w / 2 + 0.4)), 0.25, TRACK.z + Math.sin(a) * (TRACK.rz + side * (TRACK.w / 2 + 0.4))]);
+        const c = cyl(0.04, 0.22, 0.5, i % 2 ? '#ff7b39' : '#ffffff', [TRACK.x + Math.cos(a) * (TRACK.rx + side * (TRACK.w / 2 + 0.4)), 0.25, TRACK.z + Math.sin(a) * (TRACK.rz + side * (TRACK.w / 2 + 0.4))], { shadow: false });
         scene.add(c);
       }
     }

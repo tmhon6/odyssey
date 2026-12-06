@@ -31,7 +31,7 @@ level({
     const shoe = new THREE.Group();
     shoe.add(box(0.5, 0.18, 0.22, '#d9b44a', [0, 0.09, 0]), box(0.22, 0.2, 0.22, '#d9b44a', [-0.14, 0.24, 0]), box(0.52, 0.04, 0.24, '#ffffff', [0, 0.02, 0]));
     scene.add(shoe);
-    const minu = cast.minu(), jinu = cast.jinu(), ruby = cast.kid('#c77dff', { hair: '#3a2210', scale: 0.98 });
+    const minu = cast.minu(), jinu = cast.jinu(), ruby = cast.hero('#c77dff', { hair: '#3a2210', scale: 0.98 });
     scene.add(minu, jinu, ruby);
     const yellowy = cast.yellowy(); yellowy.scale.setScalar(1.6); scene.add(yellowy);
     const ylight = new THREE.PointLight('#ffd23f', 0, 5, 2); yellowy.add(ylight);
@@ -41,6 +41,7 @@ level({
     // fireworks
     const rockets = [], bursts = [];
     const spark = new THREE.SphereGeometry(0.09, 6, 4);
+    const pool = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffffff', 0, 16, 1.6); scene.add(l); return l; });
     let tries, found, aimP, hintOn, walkT;
     function launch(p) {
       if (rockets.length > 2) return;
@@ -51,9 +52,10 @@ level({
     }
     function burst(at) {
       const color = ['#ff6a5a', '#5ab0ff', '#8fe07a', '#ffd23f', '#c77dff'][tries % 5];
-      const light = new THREE.PointLight(color, 120, 16, 1.6);
+      // lights are made once up front: adding one mid-game makes every material rebuild (a stutter)
+      const light = pool.find((l) => !l.userData.busy) || pool[0];
+      light.userData.busy = true; light.color.set(color);
       light.position.copy(at).setY(6);
-      scene.add(light);
       const sparks = Array.from({ length: 40 }, () => {
         const s = new THREE.Mesh(spark, mat(color, { emissive: color, glow: 3 }));
         s.position.copy(at);
@@ -75,7 +77,7 @@ level({
       }
     }
     function reset() {
-      for (const b of bursts) { scene.remove(b.light); b.sparks.forEach((s) => scene.remove(s.s)); }
+      for (const b of bursts) { b.light.intensity = 0; b.light.userData.busy = false; b.sparks.forEach((s) => scene.remove(s.s)); }
       bursts.length = 0;
       for (const rk of rockets) scene.remove(rk.m);
       rockets.length = 0;
@@ -111,7 +113,7 @@ level({
           b.t += dt;
           b.light.intensity = 120 * Math.max(0, 1 - b.t / 2.6);
           for (const s of b.sparks) { s.v.y -= dt * 2; s.s.position.addScaledVector(s.v, dt); s.s.scale.setScalar(Math.max(0.01, 1 - b.t / 2)); }
-          if (b.t > 2.6) { scene.remove(b.light); b.sparks.forEach((s) => scene.remove(s.s)); bursts.splice(i, 1); }
+          if (b.t > 2.6) { b.light.intensity = 0; b.light.userData.busy = false; b.sparks.forEach((s) => scene.remove(s.s)); bursts.splice(i, 1); }
         }
         // Yellowy floats by Minu; once hinting, she drifts toward the shoe and glows
         const home = minu.position.clone().add(new THREE.Vector3(0.6, 2.4, 0));

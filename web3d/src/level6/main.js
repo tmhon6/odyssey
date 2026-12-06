@@ -35,7 +35,7 @@ level({
     const table = box(7, 0.2, 4.6, '#c8a27a', [0, 0.8, 0]);
     scene.add(table);
     const jinu = cast.jinu(); jinu.position.set(-1.2, 0, 3); jinu.rotation.y = Math.PI; scene.add(jinu);
-    const leo = cast.kid('#e0a35f', { scale: 0.86, style: 'jinu', hair: '#5a3a1a' }); leo.position.set(1.2, 0, 3); leo.rotation.y = Math.PI; scene.add(leo);
+    const leo = cast.hero('#e0a35f', { scale: 0.86, style: 'jinu', hair: '#5a3a1a' }); leo.position.set(1.2, 0, 3); leo.rotation.y = Math.PI; scene.add(leo);
     // the friendly ghost bear and his twin brothers
     const ghost = new THREE.Group();
     const gm = mat('#f4efe6', { opacity: 0.55, emissive: '#ffffff', glow: 0.25 });

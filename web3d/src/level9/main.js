@@ -26,15 +26,22 @@ level({
     scene.add(box(W, 0.06, L, '#3f6b4f', [0, 0.03, 0], { rough: 1 }));
     // bookshelves as the side walls
     const books = ['#c94f4f', '#4f6fc9', '#e0b040', '#5fa86a', '#9a6fc9', '#e08a4f'];
+    const bookMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.5, 1), mat('#ffffff'), 2 * 26 * 3);
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    let bi = 0;
     for (const s of [-1, 1]) {
       scene.add(box(0.6, 2.2, L + 1, '#6b4128', [s * (W / 2 + 0.3), 1.1, 0]));
-      for (let i = 0; i < 26; i++) for (let row = 0; row < 3; row++) scene.add(box(0.4, 0.5, 0.18 + (i * 7 % 5) * 0.03, books[(i + row * 2) % books.length], [s * (W / 2 + 0.05), 0.35 + row * 0.65, -L / 2 + 0.3 + i * 0.46], { shadow: false }));
+      for (let i = 0; i < 26; i++) for (let row = 0; row < 3; row++) {
+        m4.makeScale(1, 1, 0.18 + (i * 7 % 5) * 0.03).setPosition(s * (W / 2 + 0.05), 0.35 + row * 0.65, -L / 2 + 0.3 + i * 0.46);
+        bookMesh.setMatrixAt(bi, m4); bookMesh.setColorAt(bi++, col.set(books[(i + row * 2) % books.length]));
+      }
     }
+    scene.add(bookMesh);
     const pad = (color) => box(PW, 0.35, 0.3, color, [0, 0.4, 0], { rough: 0.5 });
     const mine = pad('#3d7fd9'), theirs = pad('#c94f4f');
     scene.add(mine, theirs);
     const minu = cast.minu(); scene.add(minu);
-    const bigKid = cast.kid('#c94f4f', { scale: 1.25 }); scene.add(bigKid);
+    const bigKid = cast.hero('#c94f4f', { scale: 1.25 }); scene.add(bigKid);
     const librarian = cast.kid('#6a5a8a', { scale: 1.3, hair: '#b0b0b0' }); scene.add(librarian);
     const gigglers = [0, 1].map((i) => { const g = cast.kid(['#e0a35f', '#5fb3c9'][i], { scale: 1.15 }); g.position.set(W / 2 + 1.6, 0, -2 + i * 1.4); g.rotation.y = -Math.PI / 2; scene.add(g); return g; });
     const idea = ball(0.28, mat('#ffe066', { emissive: '#ffd23f', glow: 1.6 }), [0, 0.5, 0]);

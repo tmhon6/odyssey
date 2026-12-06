@@ -5,7 +5,7 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
 import { createStage, fullScreen, saveMemory, loadMemory, screenOf, params, coarse } from '../stage.js';
-import { makeKid, animateKid, makeBob, makeYellowy, makeRhino } from '../characters.js';
+import { makeKid, animateKid as animateFullKid, makeBob, makeYellowy, makeRhino } from '../characters.js';
 import { makeDad } from '../cast.js';
 import * as audio from '../audio.js';
 import { mountMute } from '../switch.js';
@@ -13,7 +13,7 @@ import '../sfx.js';
 import { DAY, levelInfo, nextLevel } from './chain.js';
 import './kit.css';
 
-export { THREE, audio, animateKid, screenOf };
+export { THREE, audio, screenOf };
 
 const COPY = '© 2026 TM Hong. All rights reserved. Free to play for personal use.';
 const el = (tag, attrs = {}, html = '') => {
@@ -23,13 +23,53 @@ const el = (tag, attrs = {}, html = '') => {
   return e;
 };
 
-/** The cast, dressed the same way as in the other levels. */
+/** The cast, dressed the same way as in the other levels. The main characters are the full, detailed
+ * models (about 25k triangles each); everyone in the background (classmates, crowds, riders) is a light
+ * figure (`kid`) so that a busy scene still runs smoothly on a phone or tablet. */
 export const cast = {
   minu: () => makeKid({ shirt: '#3d7fd9', pants: '#2f3e66', shoes: '#e23b3b', style: 'minu' }),
   jinu: () => makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', style: 'jinu', scale: 0.86 }),
-  kid: (shirt, opts = {}) => makeKid({ shirt, pants: opts.pants || '#3a3f55', hair: opts.hair || '#2a1d16', skin: opts.skin || '#eabf9b', shoes: opts.shoes || '#e0e0e0', style: opts.style || 'minu', scale: opts.scale || 1 }),
+  hero: (shirt, opts = {}) => makeKid({ shirt, pants: opts.pants || '#3a3f55', hair: opts.hair || '#2a1d16', skin: opts.skin || '#eabf9b', shoes: opts.shoes || '#e0e0e0', style: opts.style || 'minu', scale: opts.scale || 1 }),
+  kid: (shirt, opts = {}) => lightKid({ shirt, pants: opts.pants || '#3a3f55', hair: opts.hair || '#2a1d16', skin: opts.skin || '#eabf9b', shoes: opts.shoes || '#e0e0e0', scale: opts.scale || 1, small: opts.style === 'jinu' }),
   dad: makeDad, bob: makeBob, yellowy: makeYellowy, rhino: makeRhino,
 };
+
+// A light figure for background kids: a few hundred triangles instead of tens of thousands.
+const LG = {};
+function lightKid({ shirt, pants, hair, skin, shoes, scale, small }) {
+  LG.cap ??= new THREE.CapsuleGeometry(0.1, 0.42, 3, 8);
+  LG.limb ??= new THREE.CapsuleGeometry(0.06, 0.34, 3, 6);
+  LG.head ??= new THREE.SphereGeometry(0.17, 14, 10);
+  LG.hair ??= new THREE.SphereGeometry(0.18, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  LG.eye ??= new THREE.SphereGeometry(0.022, 6, 4);
+  LG.foot ??= new THREE.BoxGeometry(0.11, 0.07, 0.2);
+  const add = (parent, geo, color, pos, sc) => { const m = new THREE.Mesh(geo, mat(color, { rough: 0.8 })); m.position.set(...pos); if (sc) m.scale.set(...sc); m.castShadow = true; parent.add(m); return m; };
+  const kid = new THREE.Group();
+  const body = new THREE.Group(); kid.add(body);
+  const legs = [-1, 1].map((s) => { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.62, 0); body.add(hip); add(hip, LG.limb, pants, [0, -0.3, 0]); add(hip, LG.foot, shoes, [0, -0.6, 0.04]); return hip; });
+  add(body, LG.cap, shirt, [0, 0.9, 0], [1.6, 1, 1.15]);
+  const arms = [-1, 1].map((s) => { const sh = new THREE.Group(); sh.position.set(s * 0.21, 1.1, 0); body.add(sh); add(sh, LG.limb, shirt, [0, -0.2, 0], [0.9, 0.85, 0.9]); add(sh, LG.eye, skin, [0, -0.43, 0], [2.6, 2.6, 2.6]); return sh; });
+  const head = new THREE.Group(); head.position.set(0, 1.36, 0); body.add(head);
+  add(head, LG.head, skin, [0, 0, 0]);
+  add(head, LG.hair, hair, [0, 0.03, -0.01]);
+  for (const s of [-1, 1]) add(head, LG.eye, '#2a1d16', [s * 0.06, 0.01, 0.155]);
+  kid.scale.setScalar(scale * (small ? 0.86 : 1));
+  kid.userData = { simple: true, body, legs, arms, head, phase: Math.random() * 6 };
+  return kid;
+}
+/** Animate a kid: the full model's own animation, or a simple walk / cheer for a light figure. */
+export function animateKid(kid, dt, moving, carrying, t, how = null) {
+  const u = kid.userData;
+  if (!u.simple) return animateFullKid(kid, dt, moving, carrying, t, how);
+  const speed = how?.speed ?? (moving ? 3 : 0);
+  if (moving) u.phase += dt * (speed * 2.2 + 3);
+  const sw = moving ? Math.sin(u.phase) * 0.6 : 0;
+  u.legs[0].rotation.x = sw; u.legs[1].rotation.x = -sw;
+  const cheer = carrying === 'cheer';
+  u.arms[0].rotation.x = cheer ? 0 : -sw; u.arms[1].rotation.x = cheer ? 0 : sw;
+  u.arms[0].rotation.z = cheer ? Math.PI * 0.9 : 0.08; u.arms[1].rotation.z = cheer ? -Math.PI * 0.9 : -0.08;
+  u.body.position.y = moving ? Math.abs(Math.sin(u.phase)) * 0.05 : Math.sin(t * 2 + u.phase) * 0.01;
+}
 
 // -- simple materials and shapes ---------------------------------------------------------------------
 const mats = new Map();
@@ -235,6 +275,11 @@ export async function level(def) {
       onQuality: (q) => { $('kquality').textContent = `Picture: ${q.label}`; },
     });
     const { scene, camera } = stage;
+    // These levels are made to run light: on a touch screen they start without the post effects
+    // (unless a picture setting was chosen in the pause menu).
+    let picked = null;
+    try { picked = localStorage.getItem('odyssey-quality'); } catch { /* fine */ }
+    if (coarse && !params.has('q') && !picked) stage.applyQuality('low');
     const input = makeInput(hud, def);
     let mode = 'title', sayT = 0, bigT = 0, t = 0;
 
@@ -267,7 +312,7 @@ export async function level(def) {
         const s = new THREE.DirectionalLight(sunColor, sun);
         s.position.set(...dir);
         s.castShadow = true;
-        s.shadow.mapSize.set(2048, 2048);
+        s.shadow.mapSize.setScalar(Math.min(2048, (stage.quality?.shadow || 2048) / 2));
         Object.assign(s.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 0.5, far: 80 });
         s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02;
         scene.add(h, s, s.target);
