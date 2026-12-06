@@ -1,20 +1,20 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { readdirSync } from 'node:fs';
 
 // base './' so the build works from any folder, e.g. tmhon6.github.io/odyssey/3d/
-// Each level is its own page: index.html is Level 1, then level12.html, level17.html, level18.html.
+// Each level is its own page: index.html is Level 1, then level2.html ... level18.html.
 export default defineConfig({
   base: './',
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
-      input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        level12: resolve(import.meta.dirname, 'level12.html'),
-        level17: resolve(import.meta.dirname, 'level17.html'),
-        level18: resolve(import.meta.dirname, 'level18.html'),
-      },
+      // every levelN.html next to index.html is its own page
+      input: Object.fromEntries([
+        ['main', 'index.html'],
+        ...readdirSync(import.meta.dirname).filter((f) => /^level\d+\.html$/.test(f)).map((f) => [f.replace('.html', ''), f]),
+      ].map(([k, f]) => [k, resolve(import.meta.dirname, f)])),
     },
   },
 });
