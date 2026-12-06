@@ -50,7 +50,7 @@ const TOPICS = [
   [/\b(school|teacher|class|homework|math)\b/, ['School again tomorrow. You are going to do great.', 'I want to hear everything about school tomorrow.']],
   [/\b(bus)\b/, ['The bus! Tomorrow we will be early. Maybe.', 'You made the bus. That is a win.']],
   [/\b(waffle|waffles|pancake|pancakes|breakfast|food|hungry|pizza|ice cream|cookie|cookies)\b/, ['{w}? Hmm. Maybe for breakfast, if you sleep now.', 'I could go for some {w} too. Tomorrow!']],
-  [/\b(box|boxing|punch|fight|won|win)\b/, ['A boxing champion in my house! Rest those arms.', 'Champions need lots of sleep.']],
+  [/\b(box|boxing|punch|fight|won|win)\b/, ['A boxing champion in the family! Rest those arms.', 'Champions need lots of sleep.']],
   [/\b(bath|bubbles|teeth|brush)\b/, ['All clean and shiny. Good job.', 'You smell like bubbles. Nice.']],
   [/\b(happy|fun|great|awesome|best|cool|amazing)\b/, ['I am so glad it was a good day.', 'That makes me happy too.']],
   [/\b(tired|sleepy|yawn)\b/, ['Then close those eyes. Sleep tight.', 'Me too, buddy. Me too.']],
