@@ -55,7 +55,7 @@ level({
     const day = [];
     if (mem.level4) day.push(['the kart race', mem.level4.place === 1 ? 'Jinu: "I WON the race to school! Vroom vroom!"' : 'Jinu: "I drove a race car to school!"']);
     if (mem.level12) day.push(['the big kid at the park', 'Minu: "There was a big kid at the park. I stood up to him, and Rhino helped."']);
-    if (mem.level13) day.push(['the fireworks', 'Minu: "We found Jinu\'s shoe with fireworks! Ruby helped."']);
+    if (mem.level13) day.push(['the fireworks', 'Minu: "We found Jinu\'s shoe with fireworks! Kasper helped."']);
     if (mem.level14) day.push(['the new baby', 'Jinu: "The baby next door is SO small. She smiled at me."']);
     while (day.length < 3) day.push([['the math test', 'the library', 'show and tell'][day.length], ['Minu: "I got a gold star in math, I think."', 'Minu: "I won a debate in the library!"', 'Jinu: "Everybody got one of my drawings!"'][day.length]]);
     const SCRIPT = [

@@ -1,6 +1,6 @@
 // Level 13: Nausicaa, 6:30 pm, fun night on the school field. An aim-and-launch game in the dark:
 // Jinu lost a shoe, and every firework Minu sends up lights a patch of the field for a moment. A kind
-// classmate, Ruby, helps look, and Yellowy the star glows to point the way.
+// classmate, Kasper, helps look, and Yellowy the star glows to point the way.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
 
@@ -41,7 +41,8 @@ level({
     // fireworks
     const rockets = [], bursts = [];
     const spark = new THREE.SphereGeometry(0.09, 6, 4);
-    const pool = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffffff', 0, 16, 1.6); scene.add(l); return l; });
+    const m4 = new THREE.Matrix4();
+    const pool = [0, 1].map(() => { const l = new THREE.PointLight('#ffffff', 0, 16, 1.6); scene.add(l); return l; });
     let tries, found, aimP, hintOn, walkT;
     function launch(p) {
       if (rockets.length > 2) return;
@@ -56,28 +57,27 @@ level({
       const light = pool.find((l) => !l.userData.busy) || pool[0];
       light.userData.busy = true; light.color.set(color);
       light.position.copy(at).setY(6);
-      const sparks = Array.from({ length: 40 }, () => {
-        const s = new THREE.Mesh(spark, mat(color, { emissive: color, glow: 3 }));
-        s.position.copy(at);
-        scene.add(s);
-        return { s, v: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar(3 + Math.random() * 2) };
-      });
-      bursts.push({ light, sparks, t: 0 });
+      // all the sparks of one burst are a single instanced mesh: one draw instead of forty
+      const inst = new THREE.InstancedMesh(spark, mat(color, { emissive: color, glow: 3 }), 40);
+      inst.frustumCulled = false;
+      scene.add(inst);
+      const sparks = Array.from({ length: 40 }, () => ({ p: at.clone(), v: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar(3 + Math.random() * 2) }));
+      bursts.push({ light, inst, sparks, t: 0 });
       k.play('starpunch');
       tries++;
       const d = Math.hypot(at.x - shoe.position.x, at.z - shoe.position.z);
       if (d < 4.2 && !found) {
         found = true; walkT = 0;
         k.big('There it is!');
-        k.say('Ruby: "I see it! Over there, by the light!"', 2.6);
-        k.goal('Ruby runs to get the shoe');
+        k.say('Kasper: "I see it! Over there, by the light!"', 2.6);
+        k.goal('Kasper runs to get the shoe');
       } else if (!found) {
-        k.say(d < 8 ? 'Close! Something yellow glinted nearby…' : tries % 2 ? 'Nothing here. Try another spot!' : 'Ruby: "Not here. Let\'s try over there!"', 1.8);
+        k.say(d < 8 ? 'Close! Something yellow glinted nearby…' : tries % 2 ? 'Nothing here. Try another spot!' : 'Kasper: "Not here. Let\'s try over there!"', 1.8);
         if (tries >= 4 && !hintOn) { hintOn = true; k.say('Yellowy starts to glow… follow the star!', 2.4); k.play('chime'); }
       }
     }
     function reset() {
-      for (const b of bursts) { b.light.intensity = 0; b.light.userData.busy = false; b.sparks.forEach((s) => scene.remove(s.s)); }
+      for (const b of bursts) { b.light.intensity = 0; b.light.userData.busy = false; scene.remove(b.inst); b.inst.dispose(); }
       bursts.length = 0;
       for (const rk of rockets) scene.remove(rk.m);
       rockets.length = 0;
@@ -112,8 +112,10 @@ level({
           const b = bursts[i];
           b.t += dt;
           b.light.intensity = 120 * Math.max(0, 1 - b.t / 2.6);
-          for (const s of b.sparks) { s.v.y -= dt * 2; s.s.position.addScaledVector(s.v, dt); s.s.scale.setScalar(Math.max(0.01, 1 - b.t / 2)); }
-          if (b.t > 2.6) { b.light.intensity = 0; b.light.userData.busy = false; b.sparks.forEach((s) => scene.remove(s.s)); bursts.splice(i, 1); }
+          const size = Math.max(0.01, 1 - b.t / 2);
+          b.sparks.forEach((s, j) => { s.v.y -= dt * 2; s.p.addScaledVector(s.v, dt); m4.makeScale(size, size, size).setPosition(s.p); b.inst.setMatrixAt(j, m4); });
+          b.inst.instanceMatrix.needsUpdate = true;
+          if (b.t > 2.6) { b.light.intensity = 0; b.light.userData.busy = false; scene.remove(b.inst); b.inst.dispose(); bursts.splice(i, 1); }
         }
         // Yellowy floats by Minu; once hinting, she drifts toward the shoe and glows
         const home = minu.position.clone().add(new THREE.Vector3(0.6, 2.4, 0));
@@ -121,7 +123,7 @@ level({
         yellowy.position.lerp(hintOn && !found ? home.clone().lerp(target, 0.5 + Math.sin(t) * 0.15) : target, Math.min(1, dt * 1.5));
         yellowy.rotation.y = t;
         ylight.intensity = hintOn || found ? 6 + Math.sin(t * 5) * 3 : 1.5;
-        // Ruby runs to the shoe and brings it back
+        // Kasper runs to the shoe and brings it back
         if (found && walkT >= 0) {
           walkT += dt;
           const there = shoe.position.clone().add(new THREE.Vector3(0.5, 0, 0.5));
@@ -130,7 +132,7 @@ level({
           ruby.position.copy(k2 > 0 ? there.clone().lerp(back, k2) : ruby.position.clone().lerp(there, Math.min(1, dt * 2.2 / Math.max(0.1, 1 - k1 + 0.05))));
           ruby.lookAt(k2 > 0 ? back : there);
           if (walkT > 2.6) shoe.position.copy(ruby.position).setY(0.9);
-          if (walkT > 5) { walkT = -1; k.remember({ level13: { tries } }); k.win(`Ruby found the shoe with Minu's ${tries} firework${tries === 1 ? '' : 's'}. Jinu hops on one foot, then puts it on: "Thanks, Ruby!"`, 'Found it!'); }
+          if (walkT > 5) { walkT = -1; k.remember({ level13: { tries } }); k.win(`Kasper found the shoe with Minu's ${tries} firework${tries === 1 ? '' : 's'}. Jinu hops on one foot, then puts it on: "Thanks, Kasper!"`, 'Found it!'); }
         }
         animateKid(minu, dt, false, rockets.length ? 'cheer' : null, t);
         animateKid(jinu, dt, false, null, t);
