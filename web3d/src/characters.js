@@ -556,14 +556,15 @@ const stitch = (m, pts, r, color, dir = 'z') => {
   return mesh;
 };
 
-// Bob: a round grey tabby cat, as soft as a loaf of bread, holding his Rubik's cube.
+// Bob: a chubby grey tabby plush cat shaped like a loaf of bread: wider than tall, tiny bean eyes,
+// three dark stripes on his forehead and more down his back, and his puzzle cube.
 export function makeBob() {
   const g = new THREE.Group();
-  const fur = '#9c99a2', stripe = [0.62, 0.6, 0.64], belly = [1.12, 1.1, 1.08];
-  const geo = addColors(blob(0.21, 0.18, 0.17, { p: 2.5, flat: 0.6, seg: 48 }), (x, y, z) => {
+  const fur = '#9c99a2', stripe = [0.42, 0.4, 0.46], belly = [1.12, 1.1, 1.08];
+  const geo = addColors(blob(0.245, 0.16, 0.175, { p: 2.7, flat: 0.55, seg: 48 }), (x, y, z) => {
     const back = smooth(-0.02, 0.06, -z) * smooth(-0.02, 0.06, y + 0.02);
-    const band = Math.pow(Math.max(0, Math.sin(x * 38)), 6) * back;
-    const head = smooth(0.06, 0.14, z) * smooth(0.11, 0.15, y) * Math.pow(Math.max(0, Math.cos(x * 90)), 8) * (Math.abs(x) < 0.06 ? 1 : 0);
+    const band = Math.pow(Math.max(0, Math.sin(x * 34)), 5) * back;
+    const head = smooth(0.06, 0.14, z) * smooth(0.095, 0.13, y) * Math.pow(Math.max(0, Math.cos(x * 90)), 8) * (Math.abs(x) < 0.06 ? 1 : 0);
     const k = Math.min(1, band + head);
     const front = smooth(0.08, 0.16, z) * smooth(0.02, -0.1, y);
     return [1 + (stripe[0] - 1) * k + (belly[0] - 1) * front, 1 + (stripe[1] - 1) * k + (belly[1] - 1) * front, 1 + (stripe[2] - 1) * k + (belly[2] - 1) * front];
@@ -578,11 +579,22 @@ export function makeBob() {
       ep.setXYZ(i, ep.getX(i) * k, y, ep.getZ(i) * 0.5 * k);
     }
     smoothSeams(addColors(ear));
-    const e = fuzz(put(body, ear, plush(fur, 0.35), { pos: [s * 0.115, 0.18, 0.03], rot: [0, 0, -s * 0.38] }), fur, { layers: 2 });
+    const e = fuzz(put(body, ear, plush(fur, 0.35), { pos: [s * 0.13, 0.155, 0.03], rot: [0, 0, -s * 0.42] }), fur, { layers: 2 });
     put(e, blob(0.03, 0.03, 0.006), plain('#e9a6ad', 0.9), { pos: [0, -0.008, 0.026], cast: false });
   }
   // face
-  for (const s of [-1, 1]) toyEye(body, body, s * 0.07, 0.035, 0.022);
+  // tiny bean eyes, set wide apart, with one little shine each
+  for (const s of [-1, 1]) {
+    const at = surface(body, s * 0.072, 0.045);
+    const eye = new THREE.Group();
+    eye.position.copy(at.p);
+    eye.lookAt(at.p.clone().add(at.n));
+    put(eye, blob(0.013, 0.016, 0.005), plain('#1a1517', 0.5), { cast: false });
+    put(eye, new THREE.SphereGeometry(0.0035, 8, 6), plain('#ffffff', 0.4), { pos: [0.0035, 0.005, 0.004], cast: false });
+    body.add(eye);
+  }
+  // three dark stripes on his forehead
+  for (const x of [-0.028, 0, 0.028]) body.add(stitch(body, [[x, 0.128], [x * 1.05, 0.108], [x * 1.1, 0.088]], 0.0075, '#5d5a63'));
   put(body, blob(0.014, 0.01, 0.008), plain('#e58c98', 0.6), { pos: surface(body, 0, 0.004).p.add(new THREE.Vector3(0, 0, -0.002)).toArray(), cast: false });
   for (const s of [-1, 1]) {
     body.add(stitch(body, [[0, -0.004], [s * 0.008, -0.014], [s * 0.019, -0.008]], 0.0022, '#4b3f42'));
@@ -590,21 +602,21 @@ export function makeBob() {
     put(body, blob(0.024, 0.014, 0.004), plain('#f2b3b6', 0.9), { pos: surface(body, s * 0.105, -0.02).p.toArray(), cast: false });
   }
   // little front paws round the cube
-  for (const s of [-1, 1]) fuzz(put(g, addColors(blob(0.042, 0.03, 0.045, { flat: 0.5 }), () => [1.08, 1.07, 1.06]), plush(fur, 0.35), { pos: [s * 0.09, 0.02, 0.16] }), fur, { layers: 2 });
+  for (const s of [-1, 1]) fuzz(put(g, addColors(blob(0.042, 0.03, 0.045, { flat: 0.5 }), () => [1.08, 1.07, 1.06]), plush(fur, 0.35), { pos: [s * 0.11, 0.02, 0.16] }), fur, { layers: 2 });
   // tail curled round one side, striped
-  const tail = tube([[0.16, 0.04, -0.1], [0.23, 0.05, -0.02], [0.22, 0.05, 0.08], [0.17, 0.04, 0.15]], 0.027, 32);
+  const tail = tube([[0.21, 0.04, -0.1], [0.28, 0.05, -0.02], [0.27, 0.05, 0.08], [0.22, 0.04, 0.15]], 0.027, 32);
   addColors(tail, (x, y, z, i) => { const k = Math.floor(i / 9) / 33; return Math.sin(k * 30) > 0.4 ? stripe : [1, 1, 1]; });
   fuzz(put(g, tail, plush(fur, 0.35)), fur, { layers: 2 });
-  // the Rubik's cube
-  const cube = rubiksCube(0.11);
-  cube.position.set(0.12, 0.06, 0.2);
+  // the puzzle cube
+  const cube = puzzleCube(0.11);
+  cube.position.set(0.15, 0.06, 0.21);
   cube.rotation.set(0.3, 0.7, 0.15);
   g.add(cube);
   return g;
 }
 
 // A puzzle cube: black plastic with rounded edges and nine glossy stickers on each face.
-function rubiksCube(size) {
+function puzzleCube(size) {
   return once('rubik' + size, () => {
     const cols = ['#e2382f', '#2e9e48', '#1f6fd1', '#f6d02f', '#f08a1f', '#f8f8f4'].map((c) => new THREE.Color(c));
     const r = rng(11), parts = [], q = size / 3, s = q * 0.84, h = size / 2 + 0.0008;
@@ -688,38 +700,53 @@ export function makeGuideStar() {
   return g;
 }
 
-// Rhino: a chunky soft rhino with felt horns, cupped ears and stubby legs.
+// Rhino: a squishy round plush, shaped like a soft egg, with a stubby felt horn, little nub ears,
+// a cream tummy, embroidered eyes, rosy cheeks and four tiny feet peeking out underneath.
 export function makeRhino() {
   const g = new THREE.Group();
-  const grey = '#979eaa';
-  const tone = (x, y, z) => { const b = smooth(0.02, -0.08, y); return [1 + b * 0.1, 1 + b * 0.1, 1 + b * 0.08]; };
-  fuzz(put(g, addColors(blob(0.17, 0.145, 0.25, { p: 2.3, seg: 48 }), tone), plush(grey), { pos: [0, 0.2, -0.02] }), grey);
-  const head = fuzz(put(g, addColors(blob(0.115, 0.105, 0.15, { p: 2.2, seg: 40, shape: (v) => { v.y -= Math.max(0, v.z) * 0.25; } }), tone), plush(grey), { pos: [0, 0.255, 0.26], rot: [0.15, 0, 0] }), grey);
-  const snout = fuzz(put(head, addColors(blob(0.085, 0.07, 0.07, { p: 2.2 }), () => [1.05, 1.04, 1.02]), plush(grey), { pos: [0, -0.04, 0.12] }), grey, { layers: 2 });
-  // horns: cream felt, a big one on the nose and a little one behind
+  const grey = '#a9aec6';
+  // a cream oval on the tummy, a touch darker underneath
+  const tone = (x, y, z) => {
+    const tum = smooth(0.05, 0.12, z) * (1 - smooth(0.02, 0.1, Math.hypot(x * 1.1, (y + 0.05) * 0.8)));
+    const under = smooth(-0.1, -0.19, y) * 0.1;
+    return [1 + tum * 0.42 - under, 1 + tum * 0.38 - under, 1 + tum * 0.2 - under];
+  };
+  const egg = (v) => { const k = 1 - 0.1 * (v.y / 0.2); v.x *= k; v.z *= k; };
+  const body = fuzz(put(g, addColors(blob(0.2, 0.2, 0.19, { p: 2.15, flat: 0.8, seg: 56, shape: egg }), tone), plush(grey, 0.45), { pos: [0, 0.165, 0] }), grey, { layers: 1, len: 0.003 });
+  // the horn: one chubby cream felt horn on the front of the head, and a tiny one behind it
   const horn = (h, r) => {
-    const c = new THREE.ConeGeometry(r, h, 20, 8);
+    const c = new THREE.ConeGeometry(r, h, 24, 8);
     c.translate(0, h / 2, 0);
     const p = c.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) - (y / h) ** 2 * h * 0.35); }
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 + 0.35 * (1 - y / h); p.setXYZ(i, p.getX(i) * k, y, p.getZ(i) * k - (y / h) ** 2 * h * 0.25); }
     return smoothSeams(addColors(c));
   };
-  put(snout, horn(0.12, 0.034), plush('#efe4cc', 0.3), { pos: [0, 0.045, 0.02], rot: [0.35, 0, 0] });
-  put(head, horn(0.06, 0.024), plush('#efe4cc', 0.3), { pos: [0, 0.085, 0.06], rot: [0.2, 0, 0] });
+  const hornAt = surface(body, 0, 0.012).p;
+  put(body, horn(0.08, 0.036), plush('#f3e6cc', 0.3), { pos: [hornAt.x, hornAt.y, hornAt.z - 0.022], rot: [1.15, 0, 0] });
+  put(body, horn(0.04, 0.025), plush('#f3e6cc', 0.3), { pos: [0, 0.165, 0.09], rot: [0.35, 0, 0] });
+  // little nub ears with pink insides
   for (const s of [-1, 1]) {
-    toyEye(head, head, s * 0.075, 0.025, 0.016, { dir: 'z' });
-    const ear = blob(0.03, 0.045, 0.018, { shape: (v) => { v.z += Math.abs(v.x) * 0.5 - 0.01; } });
-    const e = fuzz(put(head, addColors(ear), plush(grey), { pos: [s * 0.085, 0.095, -0.04], rot: [-0.2, s * 0.5, s * -0.5] }), grey, { layers: 2 });
-    put(e, blob(0.018, 0.03, 0.005), plain('#e7b0b4', 0.9), { pos: [0, 0, 0.012], cast: false });
-    put(snout, blob(0.011, 0.007, 0.006), plain('#4a4448', 0.8), { pos: surface(snout, s * 0.03, -0.012).p.toArray(), cast: false });
-    // legs, with three cream toes each
-    for (const f of [-1, 1]) {
-      const leg = fuzz(put(g, addColors(blob(0.056, 0.075, 0.058, { p: 2.6, flat: 0.6 }), (x, y) => (y < -0.03 ? [0.86, 0.86, 0.9] : [1, 1, 1])), plush(grey), { pos: [s * 0.1, 0.045, f * 0.15 - 0.02] }), grey, { layers: 2 });
-      for (let k = -1; k <= 1; k++) put(leg, blob(0.014, 0.01, 0.01), plush('#efe4cc', 0.3), { pos: [k * 0.022, -0.035, 0.05], cast: false });
-    }
+    const e = fuzz(put(body, addColors(blob(0.03, 0.036, 0.02)), plush(grey, 0.45), { pos: [s * 0.105, 0.155, 0.02], rot: [-0.1, s * 0.3, -s * 0.35] }), grey, { layers: 1 });
+    put(e, blob(0.017, 0.022, 0.005), plain('#f0b4c0', 0.9), { pos: [0, 0, 0.016], cast: false });
   }
-  // a short tail with a tuft
-  put(g, tube([[0, 0.24, -0.26], [0, 0.2, -0.3], [0, 0.15, -0.3]], 0.012, 12), plush(grey));
-  fuzz(put(g, addColors(blob(0.02, 0.026, 0.02)), plush('#6f7682'), { pos: [0, 0.14, -0.3] }), '#6f7682', { layers: 2 });
+  // the face: small embroidered eyes, rosy cheeks and a little smile
+  for (const s of [-1, 1]) {
+    const at = surface(body, s * 0.07, 0.05);
+    const eye = new THREE.Group();
+    eye.position.copy(at.p);
+    eye.lookAt(at.p.clone().add(at.n));
+    put(eye, blob(0.013, 0.017, 0.006), plain('#1d1a22', 0.6), { cast: false });
+    put(eye, new THREE.SphereGeometry(0.004, 8, 6), plain('#ffffff', 0.4), { pos: [0.004, 0.006, 0.005], cast: false });
+    body.add(eye);
+    put(body, blob(0.026, 0.016, 0.004), plain('#f4a7b6', 0.9), { pos: surface(body, s * 0.105, 0.008).p.toArray(), cast: false });
+  }
+  body.add(stitch(body, [[-0.02, -0.04], [-0.01, -0.049], [0, -0.051], [0.01, -0.049], [0.02, -0.04]], 0.0026, '#4a4458'));
+  // four tiny feet peeking out underneath, with cream pads
+  for (const s of [-1, 1]) for (const f of [-1, 1]) {
+    const foot = fuzz(put(g, addColors(blob(0.045, 0.03, 0.05, { flat: 0.5 })), plush(grey, 0.45), { pos: [s * 0.1, 0.022, f * 0.085 + 0.01] }), grey, { layers: 1 });
+    put(foot, blob(0.028, 0.004, 0.03), plain('#f3e6cc', 0.9), { pos: [0, -0.014, 0.012], cast: false });
+  }
+  // a tiny tail with a tuft
+  fuzz(put(g, addColors(blob(0.022, 0.026, 0.02)), plush('#8e94ad'), { pos: [0, 0.12, -0.19] }), '#8e94ad', { layers: 2 });
   return g;
 }

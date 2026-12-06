@@ -117,7 +117,7 @@ async function start() {
   }
   const KEYMAP = {
     arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowdown: 'down', s: 'down',
-    j: 'a', z: 'a', k: 'b', x: 'b', l: 'star', w: 'star', arrowup: 'star', t: 'treat', r: 'tag', c: 'tag', f: 'swap', e: 'swap', q: 'swap',
+    j: 'a', z: 'a', k: 'b', x: 'b', l: 'star', w: 'star', arrowup: 'star', t: 'treat', r: 'tag', c: 'tag', g: 'bob', o: 'bob', f: 'swap', e: 'swap', q: 'swap',
   };
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
@@ -210,6 +210,8 @@ async function start() {
     $('dodgepad').hidden = !fighting;
     $('punchpad').hidden = !fighting;
     $('rhinobtn').disabled = st.rhino === 0 || st.rx >= 0;
+    $('bobbtn').disabled = st.bob === 0 || st.phase !== 'fight';
+    $('bobleft').textContent = st.bob ? `BOB ×${st.bob}` : 'BOB';
     const other = st.f[(st.act + 1) % st.f.length];
     $('tagbtn').hidden = st.f.length < 2;
     $('tagbtn').disabled = st.tagcool > 0 || ['hit', 'down'].includes(f.state);
