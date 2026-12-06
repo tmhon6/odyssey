@@ -8,7 +8,7 @@
     // Which build this is (filled in when the site is published). If a newer build is out, load
     // this page again from a fresh address, so no device keeps showing an old version.
     (function () {
-      var B = '__BUILD__', A = '__BUILT_AT__';
+      var B = '__BUILD__', A = '__BUILT_AT__', V = '__VERSION__';
       if (B.indexOf('__') === 0) return;
       function check() {
         fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
@@ -22,7 +22,7 @@
       document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
       document.addEventListener('DOMContentLoaded', function () {
         var d = new Date(A), f = document.querySelector('footer');
-        if (f) f.insertAdjacentHTML('beforeend', '<br /><small style="opacity:.6">Version ' + B + ' · ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '</small>');
+        if (f) f.insertAdjacentHTML('beforeend', '<br /><small style="opacity:.6">Version ' + V + ' (' + B + ') · ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '</small>');
       });
     })();
   </script>
