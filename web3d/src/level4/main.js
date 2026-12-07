@@ -8,6 +8,7 @@ import { addPoints } from '../points.js';
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, turnTo, clamp } from '../kit/kit.js';
 import { buildTown, makeSchool, makeBedroom } from './town.js';
 import { makeKart } from './kart.js';
+import { WEAR, dress, teeShirt, jeans, shorts, socks, sneakers, toast } from './clothes.js';
 import { coarse } from '../stage.js';
 
 
@@ -26,13 +27,20 @@ level({
     // the neighbour's kart in the driveway
     const car = makeKart('#d94f3d'); car.scale.setScalar(1.6); car.position.set(17, 0, 0); car.rotation.y = Math.PI / 2;
     scene.add(car);
+    // Jinu's clothes, laid out round the room: two tees and two bottoms to choose from, socks,
+    // sneakers, and toast. He starts in his pyjamas and wears what he picks up.
     const things = [
-      { id: 'shirt', label: 'shirt 👕', obj: box(0.7, 0.08, 0.6, '#5f8a56', [2.5, 0.84, -4], { rough: 0.9 }), flip: true },
-      { id: 'pants', label: 'pants 👖', obj: box(0.5, 0.08, 0.8, '#4f4a62', [-4.4, 0.62, -1.4], { rough: 0.9 }), flip: true },
-      { id: 'socks', label: 'socks 🧦', obj: box(0.4, 0.1, 0.3, '#ff9ec7', [-3.5, 0.15, 2.8], { rough: 0.9 }), flip: true },
-      { id: 'toast', label: 'toast 🍞', obj: box(0.45, 0.08, 0.45, '#d9a54a', [-1, 0.76, 3], { rough: 0.8 }), flip: false },
+      { id: 'shirt', label: 'dino tee 🦖', obj: teeShirt('#3f8a55', 'dino', '#f2e8c8'), at: [2.5, 0.83, -4, 0.15], wear: { top: WEAR.tee('#3f8a55') }, flip: true },
+      { id: 'shirt', label: 'rocket tee 🚀', obj: teeShirt('#2f4a7a', 'rocket', '#ffd23f'), at: [-4.4, 0.62, -2.1, -0.2], wear: { top: WEAR.tee('#2f4a7a') }, flip: true },
+      { id: 'pants', label: 'jeans 👖', obj: jeans(), at: [-2.2, 0.13, 1.2, 0.5], wear: { bottom: WEAR.jeans() }, flip: true },
+      { id: 'pants', label: 'red shorts 🩳', obj: shorts('#c94a4a'), at: [2.4, 0.13, 1.3, -0.4], wear: { bottom: WEAR.shorts('#c94a4a'), shorts: true }, flip: true },
+      { id: 'socks', label: 'socks 🧦', obj: socks(), at: [-3.5, 0.13, 3.0, 0.3], wear: { feet: 'socks' }, flip: true },
+      { id: 'shoes', label: 'sneakers 👟', obj: sneakers('#f2b632'), at: [4.9, 0.1, 2.2, -1.2], wear: { feet: 'sneakers', shoe: WEAR.sneaker('#f2b632') }, flip: false },
+      { id: 'toast', label: 'toast 🍞', obj: toast(), at: [-1, 0.73, 3, 0], flip: false },
     ];
-    for (const th of things) scene.add(th.obj);
+    const NEED = new Set(things.map((th) => th.id)).size;
+    const KINDS = { shirt: 'a tee 👕', pants: 'jeans or shorts 👖', socks: 'socks 🧦', shoes: 'sneakers 👟', toast: 'toast 🍞' };
+    for (const th of things) { const [x, y, z, ry] = th.at; th.obj.position.set(x, y, z); th.obj.rotation.y = ry; th.obj.scale.multiplyScalar(1.5); scene.add(th.obj); }
     const jinu = cast.jinu();
     jinu.scale.setScalar(1.25);
     scene.add(jinu);
@@ -128,6 +136,14 @@ level({
     const rich = !coarse && k.stage.qName !== 'low';
     const driver = rich ? cast.jinu() : cast.kid('#5f8a56', { pants: '#4f4a62', shoes: '#d9b44a', style: 'jinu' });
     const kart = makeKart(golden ? '#f2c230' : '#d94f3d', driver, { gold: golden });
+    // put on a piece of clothing (on Jinu in the room and on Jinu in the kart)
+    const PYJAMAS = { top: WEAR.pyjamas(), bottom: WEAR.pyjamas(), feet: 'bare' };
+    function wear(th) {
+      if (!th.wear) return;
+      const look = { ...th.wear };
+      if (look.feet === 'socks' && got.has('shoes')) delete look.feet;       // socks go under the sneakers
+      dress(jinu, look); dress(driver, look);
+    }
     sparks.forEach((b) => kart.add(b));
     kart.add(bubble);
     const head = driver.userData.head.children[0];
@@ -165,14 +181,15 @@ level({
     let camD = 1;                        // how far back the race camera sits (1 = normal; ?shots can change it)
     function reset() {
       phase = 'room'; got = new Set(); flipping = null;
-      jinu.position.set(-3.5, 0, -1); jinu.visible = true; jinu.rotation.y = 0;
+      jinu.position.set(-2.4, 0, -0.3); jinu.visible = true; jinu.rotation.y = 0;
       for (const th of things) th.obj.visible = true;
+      dress(jinu, PYJAMAS); dress(driver, PYJAMAS);
       door.visible = true;
       kart.visible = false; rivals.forEach((r) => { r.visible = false; });
       if (input.bBtn) input.bBtn.style.visibility = 'hidden';
       endBoom();
-      k.goal('Get dressed: shirt, pants, socks. Then toast!');
-      k.score('0 / 4');
+      k.goal('Get dressed: pick a tee, jeans or shorts, socks and sneakers. Then toast!');
+      k.score(`0 / ${NEED}`);
     }
     function boom() {
       if (shield) {
@@ -221,6 +238,8 @@ level({
     return {
       reset, startRace,
       camDist: (d) => { camD = d; },
+      // ?shots: pick things up by label, as if Jinu walked into them and flipped them
+      dressUp: (...labels) => { for (const th of things) if (labels.some((l) => th.label.startsWith(l))) { th.obj.visible = false; got.add(th.id); wear(th); } k.score(`${got.size} / ${NEED}`); },
       crashTest: () => { const o = obstacles.find((q) => q.r > 2); kart.position.set(o.x + 4, 0, o.z); kyaw = -1.5 * Math.PI; kv = 12; },
       dbg: () => ({ prog, kv: Math.round(kv * 10) / 10, d: riv?.map((r) => Math.round(r.d)), my: Math.round(prog / NS * ROAD_LEN), want: (() => { const aim = samples[Math.min(NS, prog + 20)]; const w = Math.atan2(aim.x - kart.position.x, aim.z - kart.position.z) - Math.PI - kyaw; return Math.atan2(Math.sin(w), Math.cos(w)); })(), boomT }),
       update(dt, t, mode) {
@@ -237,27 +256,30 @@ level({
             const vx = input.x, vz = input.y, sp = Math.hypot(vx, vz);
             if (sp > 0.1) {
               moving = true;
-              const nx = clamp(jinu.position.x + vx * 3 * dt, -5.6, got.size === 4 ? 20 : 5.6), nz = clamp(jinu.position.z + vz * 3 * dt, -4.1, 4.1);
+              const nx = clamp(jinu.position.x + vx * 3 * dt, -5.6, got.size === NEED ? 20 : 5.6), nz = clamp(jinu.position.z + vz * 3 * dt, -4.1, 4.1);
               jinu.position.set(nx, 0, nz);
               turnTo(jinu, Math.atan2(vx, vz), dt);
             }
             for (const th of things) {
-              if (th.obj.visible && Math.hypot(th.obj.position.x - jinu.position.x, th.obj.position.z - jinu.position.z) < 0.9) {
+              if (!flipping && th.obj.visible && Math.hypot(th.obj.position.x - jinu.position.x, th.obj.position.z - jinu.position.z) < 0.9) {
                 th.obj.visible = false; k.play('pick');
-                if (th.flip) { flipping = th; k.say(`Oops! The ${th.label} went on backwards. Tap <b>A</b> to flip it!`, 4); input.clear(); }
-                else { got.add(th.id); k.say('Crunch crunch. Yum!', 1.6); k.play('deliver'); }
-                k.score(`${got.size} / 4`);
+                // the other choice of the same kind goes back in the drawer
+                for (const o of things) if (o !== th && o.id === th.id) o.obj.visible = false;
+                if (th.flip) { flipping = th; k.say(`The ${th.label}! Oops, it went on backwards. Tap <b>A</b> to flip it!`, 4); input.clear(); }
+                else if (th.id === 'toast') { got.add(th.id); k.say('Crunch crunch. Yum!', 1.6); k.play('deliver'); }
+                else { got.add(th.id); wear(th); k.say(`The ${th.label} go on. Looking good!`, 1.8); k.play('pack'); }
+                k.score(`${got.size} / ${NEED}`);
               }
             }
-            if (got.size === 4 && door.visible) { door.visible = false; k.goal('Out the door to the neighbour\'s car!'); k.say('All dressed! Now to the car.', 2); }
-            if (got.size === 4 && jinu.position.x > 15.5) startRace();
+            if (got.size === NEED && door.visible) { door.visible = false; k.goal('Out the door to the neighbour\'s car!'); k.say('All dressed! Now to the car.', 2); }
+            if (got.size === NEED && jinu.position.x > 15.5) startRace();
           }
           if (run && flipping) {
             jinu.rotation.y += dt * 8;
-            if (input.pressA()) { got.add(flipping.id); k.play('pack'); k.say(`The ${flipping.label} is on the right way. ✔`, 1.4); flipping = null; k.score(`${got.size} / 4`); }
+            if (input.pressA()) { got.add(flipping.id); wear(flipping); k.play('pack'); k.say(`The ${flipping.label} is on the right way. ✔`, 1.4); flipping = null; jinu.rotation.y = 0; k.score(`${got.size} / ${NEED}`); }
           }
-          if (got.size < 4) {
-            const left = things.filter((th) => !got.has(th.id) && th.obj.visible).map((th) => th.label);
+          if (got.size < NEED) {
+            const left = [...new Set(things.filter((th) => !got.has(th.id) && th.obj.visible).map((th) => th.id))].map((id) => KINDS[id]);
             if (run && left.length) k.goal(`Find: ${left.join(', ')}`);
           }
           animateKid(jinu, dt, moving, null, t);
