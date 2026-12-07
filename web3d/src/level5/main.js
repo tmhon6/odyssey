@@ -2,7 +2,10 @@
 // hills: Jinu must stay awake and reach his drawing at the far end. Cozy pillows and the floating
 // notes of a sleepy song make him drowsy (slower, and the screen dims); juice boxes wake him up.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
-import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
+import { level, cast, box, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
+import { buildNapRoom, pillowMesh, softFabric, fabricLite, juiceBox, drawingTexture } from './naproom.js';
+import { dress, outfitLook } from '../level4/clothes.js';
+import { coarse } from '../stage.js';
 
 const END = 120;
 const LULLABY = { beat: 0.5, lead: 'sine', volume: 0.16, bass: [48, 43, 45, 41], melody: [[72, 2], [69, 2], [67, 2], [69, 2], [72, 1], [74, 1], [72, 2], [67, 4]] };
@@ -14,27 +17,29 @@ level({
   a: 'JUMP', tune: LULLABY,
   setup(k) {
     const { scene, camera, input } = k;
-    k.light({ sky: '#f7d9e8', fog: [18, 50, '#f7d9e8'], sun: 2.2, dir: [-4, 10, 10], hemi: 1.3, ground: '#d7b8d0', size: 30 });
-    scene.add(box(400, 0.4, 8, '#b9e0c8', [150, -0.2, 0], { rough: 1 }));
+    const rich = !coarse && k.stage.qName !== 'low';
+    fabricLite(!rich);
+    // the nap room: wood floor, play mats, papered walls, windows with the sun slanting in
+    const room = buildNapRoom(scene, k.stage.renderer, END);
+    const sun = k.light({ sky: '#f6e6d8', sun: 2.4, sunColor: '#ffd9a8', dir: [-6, 6, 10], hemi: 0.55, ground: '#c9a27a', size: 12 }).sun;
+    scene.environmentIntensity = 0.4;
     const r = rng(5);
-    // the far wall of the nap room, with pastel stripes
-    for (let i = 0; i < 30; i++) scene.add(box(5, 10, 0.2, ['#fde2e4', '#e2ece9', '#fff1e6', '#dfe7fd'][i % 4], [i * 5 - 10, 5, -4.5], { shadow: false }));
-    // platforms (big pillows you can stand on) and cozy pillows (on the floor, make you sleepy)
+    // platforms (big cotton pillows you can stand on) and cozy pillows (purple velvet, on the floor, make you sleepy)
     const plats = [], cozies = [], notes = [], juices = [];
-    const pillow = (w, h, color) => { const m = box(w, h, 2.4, color, [0, 0, 0], { rough: 0.95 }); m.geometry = new THREE.BoxGeometry(w, h, 2.4, 12, 6, 6); squish(m.geometry, h); return m; };
+    const cotton = ['#ffd6a5', '#cdeccb', '#bfe6f2', '#f6cde6'];
     let x = 8;
     while (x < END - 8) {
       const kind = r();
       if (kind < 0.45) {
         const w = 2.4 + r() * 2, h = 0.7 + r() * 0.85;
-        const m = pillow(w, h, ['#ffd6a5', '#caffbf', '#9bf6ff', '#ffc6ff'][Math.floor(r() * 4)]);
+        const m = pillowMesh(w, h, 2.4, softFabric(cotton[Math.floor(r() * 4)]), { seed: x });
         m.position.set(x + w / 2, h / 2, 0); scene.add(m);
         plats.push({ x0: x, x1: x + w, top: h });
         if (r() < 0.6) juices.push(x + w / 2);
         x += w + 2 + r() * 2;
       } else if (kind < 0.85) {
-        const m = pillow(1.2, 0.8, '#b79ced');
-        m.position.set(x + 0.6, 0.4, 0); scene.add(m);
+        const m = pillowMesh(1.2, 0.8, 1.6, softFabric('#9b7ad8', { velvet: true }), { seam: '#e8d8ff', seed: x });
+        m.position.set(x + 0.6, 0.4, 0); m.rotation.y = (r() - 0.5) * 0.3; scene.add(m);
         cozies.push({ x: x + 0.6, obj: m });
         x += 4 + r() * 2;
       } else {
@@ -43,31 +48,53 @@ level({
       }
     }
     const juiceObjs = juices.map((jx) => {
-      const g = new THREE.Group();
-      g.add(box(0.35, 0.5, 0.25, '#ff9f1c', [0, 0, 0]), cyl(0.02, 0.02, 0.3, '#ffffff', [0.08, 0.35, 0]));
+      const g = juiceBox();
       const top = plats.find((p) => jx >= p.x0 && jx <= p.x1)?.top || 0;
       g.position.set(jx, top + 1.1, 0); scene.add(g);
       return g;
     });
+    // the sleepy song's notes: glossy, softly glowing eighth notes
+    const noteMat = mat('#8a6ae0', { emissive: '#7b5cd6', glow: 0.8, rough: 0.25 });
+    const noteHead = new THREE.SphereGeometry(0.18, 16, 12), noteStem = new THREE.CylinderGeometry(0.03, 0.03, 0.62, 8);
+    const noteFlag = new THREE.TorusGeometry(0.18, 0.035, 6, 16, Math.PI * 0.7);
     const noteObjs = notes.map((n) => {
       const g = new THREE.Group();
-      g.add(ball(0.2, mat('#7b5cd6', { emissive: '#7b5cd6', glow: 0.6 }), [0, 0, 0]), box(0.05, 0.6, 0.05, '#7b5cd6', [0.18, 0.3, 0]));
+      const head = new THREE.Mesh(noteHead, noteMat); head.scale.set(1.25, 0.9, 0.8); head.rotation.z = 0.35;
+      const stem = new THREE.Mesh(noteStem, noteMat); stem.position.set(0.19, 0.3, 0);
+      const flag = new THREE.Mesh(noteFlag, noteMat); flag.position.set(0.36, 0.5, 0); flag.rotation.z = Math.PI * 0.55;
+      g.add(head, stem, flag);
       scene.add(g);
       return { ...n, obj: g, hit: false };
     });
-    // the drawing on an easel at the end
+    // Jinu's drawing on a wooden easel at the end
     const easel = new THREE.Group();
-    easel.add(box(0.1, 2.4, 0.1, '#8a5a3a', [-0.6, 1.2, 0]), box(0.1, 2.4, 0.1, '#8a5a3a', [0.6, 1.2, 0]));
-    const pic = textPlane('🌞🏠🐶', { w: 1.6, h: 1.2, bg: '#ffffff', font: '120px sans-serif' });
-    pic.position.set(0, 1.8, 0.08); easel.add(pic);
+    const wood = mat('#9a6a42', { rough: 0.6 });
+    for (const s of [-1, 1]) { const leg = box(0.08, 2.5, 0.08, wood, [s * 0.6, 1.2, 0]); leg.rotation.z = -s * 0.08; easel.add(leg); }
+    const back = box(0.08, 2.4, 0.08, wood, [0, 1.15, -0.5]); back.rotation.x = 0.25; easel.add(back);
+    easel.add(box(1.7, 0.08, 0.16, wood, [0, 1.12, 0.04]));
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshStandardMaterial({ map: drawingTexture(), roughness: 0.95 }));
+    pic.position.set(0, 1.78, 0.07); pic.rotation.x = -0.06; easel.add(pic);
+    easel.add(box(0.3, 0.06, 0.1, '#3f8fd9', [0.4, 1.19, 0.08]), box(0.24, 0.06, 0.1, '#e85d5d', [-0.3, 1.19, 0.08]));   // crayons on the ledge
     easel.position.set(END, 0, -0.4); scene.add(easel);
-    // sleeping classmates on mats along the way
+    // sleeping classmates on their mats along the back, each with a pillow and a blanket
+    const blanketGeo = new THREE.BoxGeometry(1.3, 0.16, 0.9, 10, 1, 6);
+    { const p = blanketGeo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = p.getX(i), bz = p.getZ(i); p.setY(i, p.getY(i) + 0.08 * Math.cos(bz * 2.6) - 0.05 * bx * bx); } blanketGeo.computeVertexNormals(); }
+    const onBack = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0));
+    const blankCols = ['#e9a1a1', '#9ec9e8', '#f2d48f', '#b6d7a8'];
     for (let i = 0; i < 10; i++) {
+      const bx = 10 + i * 11;
       const kid = cast.kid(['#e07a5f', '#81b29a', '#f2cc8f', '#9a8fd0'][i % 4], { scale: 0.8 });
-      kid.rotation.z = Math.PI / 2; kid.position.set(10 + i * 11, 0.25, -2.6);
-      scene.add(kid, box(1.8, 0.1, 0.9, '#9ad1d4', [10 + i * 11 - 0.7, 0.05, -2.6]));
+      kid.quaternion.setFromRotationMatrix(onBack); kid.position.set(bx - 0.45, 0.24, -2.6);   // on his back, head on the pillow
+      const mattress = pillowMesh(2.2, 0.12, 1.0, softFabric('#a8d8c8'), { seed: i + 40 });
+      mattress.position.set(bx - 0.2, 0.08, -2.6);
+      const pil = pillowMesh(0.55, 0.16, 0.8, softFabric('#ffffff'), { seed: i + 60 });
+      pil.position.set(bx + 0.75, 0.22, -2.6);
+      const blanket = new THREE.Mesh(blanketGeo, softFabric(blankCols[i % 4]));
+      blanket.position.set(bx - 0.25, 0.36, -2.6); blanket.castShadow = true;
+      scene.add(mattress, pil, kid, blanket);
     }
-    const jinu = cast.jinu();
+    const jinu = rich ? cast.jinu() : cast.kid('#3f8a55', { pants: '#3f5a86', shoes: '#f2b632', style: 'jinu' });
+    dress(jinu, outfitLook(k.memory.jinu_outfit));
     scene.add(jinu);
     const dim = document.createElement('div');
     dim.style.cssText = 'position:fixed;inset:0;background:#20103a;opacity:0;pointer-events:none';
@@ -77,7 +104,7 @@ level({
     bar.innerHTML = '<i style="background:linear-gradient(90deg,#9bf6ff,#7b5cd6)"></i>';
     document.getElementById('khud').append(bar);
 
-    let px, py, vy, ground, sleepy, doze, best;
+    let px, py, vy, ground, sleepy, doze, best, camOver = null;
     const floorAt = (x0, y0) => {
       let f = 0;
       for (const p of plats) if (x0 > p.x0 - 0.2 && x0 < p.x1 + 0.2 && y0 >= p.top - 0.25) f = Math.max(f, p.top);
@@ -91,6 +118,9 @@ level({
     }
     return {
       reset,
+      goTo(x) { px = x; py = floorAt(x, 99); vy = 0; },
+      look(p) { camOver = p; },     // ?shots: jump Jinu along the room for pictures
+      setSleepy(v) { sleepy = v; },
       update(dt, t, mode) {
         const run = mode === 'play';
         let moving = false;
@@ -128,6 +158,8 @@ level({
           }
         }
         jinu.position.set(px, py, 0);
+        room.update(px, t);
+        sun.position.set(px - 6, 6, 10); sun.target.position.set(px, 0, 0);
         jinu.rotation.y = input.x < -0.1 ? -Math.PI / 2 : Math.PI / 2;
         if (doze > 0) jinu.rotation.z = Math.min(1.2, jinu.rotation.z + dt * 2); else jinu.rotation.z *= 0.8;
         animateKid(jinu, dt, moving, null, t, { speed: moving ? 3.5 : 0, air: py > ground + 0.05, vy });
@@ -139,22 +171,8 @@ level({
         const ahead = camera.aspect < 1 ? 0.8 : 2, back = camera.aspect < 1 ? 11 : 7.5;
         camera.position.set(px + ahead, 2.8, back);
         camera.lookAt(px + ahead, 1.4, 0);
+        if (camOver) { camera.position.set(px + camOver[0], camOver[1], camOver[2]); camera.lookAt(px + camOver[3], camOver[4], camOver[5]); }
       },
     };
   },
 });
-
-// round the corners of a box so it reads as a soft pillow
-function squish(geo, h) {
-  const p = geo.attributes.position, v = new THREE.Vector3();
-  geo.computeBoundingBox();
-  const s = new THREE.Vector3(); geo.boundingBox.getSize(s);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const nx = v.x / (s.x / 2), ny = v.y / (s.y / 2), nz = v.z / (s.z / 2);
-    const puff = 1 - 0.18 * (nx * nx * ny * ny + nz * nz * ny * ny + nx * nx * nz * nz);
-    p.setXYZ(i, v.x * puff, v.y * (1 - 0.15 * nx * nx * nz * nz), v.z * puff);
-  }
-  geo.computeVertexNormals();
-  void h;
-}

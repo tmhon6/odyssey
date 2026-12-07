@@ -248,3 +248,10 @@ export function toast() {
   g.add(slice);
   return g;
 }
+
+/** Jinu's outfit from Level 4 (kept in the day's memory), ready for dress(). */
+export function outfitLook(saved = {}) {
+  const tee = { dino: '#3f8a55', rocket: '#2f4a7a' }[saved.shirt] || '#3f8a55';
+  const shortsOn = saved.pants === 'shorts';
+  return { top: WEAR.tee(tee), bottom: shortsOn ? WEAR.shorts('#c94a4a') : WEAR.jeans(), shorts: shortsOn, feet: 'sneakers', shoe: WEAR.sneaker('#f2b632') };
+}
