@@ -67,9 +67,11 @@ export function mountLevelPicker({ into, current, before = null }) {
       .lp-n.here { background: #3b6fd8; color: #fff; }
       .lp-n.soon { opacity: 0.4; pointer-events: none; }
       .lp-name { min-height: 1.3em; font-size: 13px; color: #6a6f90; margin-top: 6px; }
-      /* Phones held sideways: a wider pause card, the level grid right under "Keep playing", the other buttons two by two. */
-      @media (max-height: 500px) {
-        .lp-grid { grid-template-columns: repeat(9, 1fr); } .lp-n { min-height: 34px; }
+      /* Phones held sideways and short computer windows: a wider pause card, the level grid right
+         under "Keep playing", the other buttons two by two, so the levels always show. */
+      @media (max-height: 500px) { .lp-n { min-height: 34px; } }
+      @media (max-height: 860px) {
+        .lp-grid { grid-template-columns: repeat(9, 1fr); }
         .card:has(> .levelpick) { max-width: 640px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; align-items: start; }
         .card:has(> .levelpick) > * { grid-column: 1 / -1; order: 3; }
         .card:has(> .levelpick) > h2 { order: 0; margin: 0 0 4px; }
