@@ -30,10 +30,10 @@ level({
     // Jinu's clothes, laid out round the room: two tees and two bottoms to choose from, socks,
     // sneakers, and toast. He starts in his pyjamas and wears what he picks up.
     const things = [
-      { id: 'shirt', label: 'dino tee 🦖', obj: teeShirt('#3f8a55', 'dino', '#f2e8c8'), at: [2.5, 0.83, -4, 0.15], wear: { top: WEAR.tee('#3f8a55') }, flip: true },
-      { id: 'shirt', label: 'rocket tee 🚀', obj: teeShirt('#2f4a7a', 'rocket', '#ffd23f'), at: [-4.4, 0.62, -2.1, -0.2], wear: { top: WEAR.tee('#2f4a7a') }, flip: true },
-      { id: 'pants', label: 'jeans 👖', obj: jeans(), at: [-2.2, 0.13, 1.2, 0.5], wear: { bottom: WEAR.jeans() }, flip: true },
-      { id: 'pants', label: 'red shorts 🩳', obj: shorts('#c94a4a'), at: [2.4, 0.13, 1.3, -0.4], wear: { bottom: WEAR.shorts('#c94a4a'), shorts: true }, flip: true },
+      { id: 'shirt', label: 'dino tee 🦖', key: 'dino', obj: teeShirt('#3f8a55', 'dino', '#f2e8c8'), at: [2.5, 0.83, -4, 0.15], wear: { top: WEAR.tee('#3f8a55') }, flip: true },
+      { id: 'shirt', label: 'rocket tee 🚀', key: 'rocket', obj: teeShirt('#2f4a7a', 'rocket', '#ffd23f'), at: [-4.4, 0.62, -2.1, -0.2], wear: { top: WEAR.tee('#2f4a7a') }, flip: true },
+      { id: 'pants', label: 'jeans 👖', key: 'jeans', obj: jeans(), at: [-2.2, 0.13, 1.2, 0.5], wear: { bottom: WEAR.jeans() }, flip: true },
+      { id: 'pants', label: 'red shorts 🩳', key: 'shorts', obj: shorts('#c94a4a'), at: [2.4, 0.13, 1.3, -0.4], wear: { bottom: WEAR.shorts('#c94a4a'), shorts: true }, flip: true },
       { id: 'socks', label: 'socks 🧦', obj: socks(), at: [-3.5, 0.13, 3.0, 0.3], wear: { feet: 'socks' }, flip: true },
       { id: 'shoes', label: 'sneakers 👟', obj: sneakers('#f2b632'), at: [4.9, 0.1, 2.2, -1.2], wear: { feet: 'sneakers', shoe: WEAR.sneaker('#f2b632') }, flip: false },
       { id: 'toast', label: 'toast 🍞', obj: toast(), at: [-1, 0.73, 3, 0], flip: false },
@@ -143,6 +143,11 @@ level({
       const look = { ...th.wear };
       if (look.feet === 'socks' && got.has('shoes')) delete look.feet;       // socks go under the sneakers
       dress(jinu, look); dress(driver, look);
+      // later levels dress Jinu the same way
+      const outfit = { ...(k.memory.jinu_outfit || {}) };
+      if (th.key) outfit[th.id] = th.key;
+      k.memory.jinu_outfit = outfit;
+      k.remember({ jinu_outfit: outfit });
     }
     sparks.forEach((b) => kart.add(b));
     kart.add(bubble);
