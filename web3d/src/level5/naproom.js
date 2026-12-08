@@ -153,32 +153,49 @@ export function juiceBox() {
   return g;
 }
 
-/** Jinu's drawing on the easel: a crayon sun, a house and a dog. */
-export function drawingTexture() {
+/** Jinu's drawing on the easel: a crayon sun, a house and a dog. It starts as a pencil sketch; each
+ *  part is colored in once Jinu has found that crayon (has(name) says so). texture.userData.redraw(has)
+ *  draws it again. */
+export function drawingTexture(has = () => true) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 384;
   const x = c.getContext('2d');
-  x.fillStyle = '#fffdf6'; x.fillRect(0, 0, 512, 384);
-  x.lineCap = 'round'; x.lineJoin = 'round';
-  const crayon = (col, w, pts, fill = false) => { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); if (fill) { x.globalAlpha = 0.55; x.fill(); x.globalAlpha = 1; } x.stroke(); };
-  // the sun with rays
-  x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(420, 70, 40, 0, 7); x.fill();
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; crayon('#f2a20a', 6, [[420 + Math.cos(a) * 50, 70 + Math.sin(a) * 50], [420 + Math.cos(a) * 72, 70 + Math.sin(a) * 72]]); }
-  // grass
-  crayon('#5fb36a', 10, [[10, 330], [120, 322], [260, 334], [400, 324], [502, 332]]);
-  // the house
-  crayon('#e85d5d', 8, [[90, 320], [90, 190], [230, 190], [230, 320], [90, 320]], true);
-  crayon('#7a3b2a', 8, [[70, 195], [160, 110], [250, 195], [70, 195]], true);
-  crayon('#3f8fd9', 6, [[110, 215], [150, 215], [150, 255], [110, 255], [110, 215]], true);
-  crayon('#8a5a3a', 6, [[175, 320], [175, 250], [210, 250], [210, 320]], true);
-  // the dog
-  crayon('#3a2a1a', 7, [[300, 300], [300, 270], [380, 270], [380, 300]]);
-  crayon('#3a2a1a', 7, [[310, 300], [310, 322]]); crayon('#3a2a1a', 7, [[370, 300], [370, 322]]);
-  x.fillStyle = '#3a2a1a'; x.beginPath(); x.arc(392, 258, 22, 0, 7); x.fill();
-  crayon('#3a2a1a', 7, [[296, 272], [278, 250]]);
-  x.fillStyle = '#ffffff'; x.beginPath(); x.arc(398, 252, 5, 0, 7); x.fill();
-  // his name, in wobbly letters
-  x.fillStyle = '#3f8fd9'; x.font = 'bold 40px Comic Sans MS, Trebuchet MS, sans-serif'; x.fillText('JINU', 24, 60);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const draw = (got) => {
+    x.fillStyle = '#fffdf6'; x.fillRect(0, 0, 512, 384);
+    x.lineCap = 'round'; x.lineJoin = 'round';
+    // a found crayon draws thick and fills in; a missing one leaves a thin grey pencil line
+    const crayon = (name, col, w, pts, fill = false) => {
+      const on = got(name);
+      x.strokeStyle = on ? col : '#a8a49c'; x.fillStyle = col; x.lineWidth = on ? w : 2.5;
+      x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
+      if (fill && on) { x.globalAlpha = 0.55; x.fill(); x.globalAlpha = 1; }
+      x.stroke();
+    };
+    // the sun with rays
+    const ring = Array.from({ length: 25 }, (_, i) => [420 + Math.cos(i / 24 * Math.PI * 2) * 40, 70 + Math.sin(i / 24 * Math.PI * 2) * 40]);
+    crayon('yellow', '#ffd23f', 8, ring, true);
+    if (got('yellow')) { x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(420, 70, 40, 0, 7); x.fill(); }
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; crayon('orange', '#f2a20a', 6, [[420 + Math.cos(a) * 50, 70 + Math.sin(a) * 50], [420 + Math.cos(a) * 72, 70 + Math.sin(a) * 72]]); }
+    // grass
+    crayon('green', '#5fb36a', 10, [[10, 330], [120, 322], [260, 334], [400, 324], [502, 332]]);
+    // the house
+    crayon('red', '#e85d5d', 8, [[90, 320], [90, 190], [230, 190], [230, 320], [90, 320]], true);
+    crayon('brown', '#7a3b2a', 8, [[70, 195], [160, 110], [250, 195], [70, 195]], true);
+    crayon('blue', '#3f8fd9', 6, [[110, 215], [150, 215], [150, 255], [110, 255], [110, 215]], true);
+    crayon('purple', '#8a4fd0', 6, [[175, 320], [175, 250], [210, 250], [210, 320]], true);
+    // the dog (in his black crayon, which he always has)
+    const dog = (pts) => crayon('black', '#3a2a1a', 7, pts);
+    dog([[300, 300], [300, 270], [380, 270], [380, 300]]);
+    dog([[310, 300], [310, 322]]); dog([[370, 300], [370, 322]]);
+    x.fillStyle = '#3a2a1a'; x.beginPath(); x.arc(392, 258, 22, 0, 7); x.fill();
+    dog([[296, 272], [278, 250]]);
+    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(398, 252, 5, 0, 7); x.fill();
+    // his name, in wobbly letters
+    x.fillStyle = '#3f8fd9'; x.font = 'bold 40px Comic Sans MS, Trebuchet MS, sans-serif'; x.fillText('JINU', 24, 60);
+    t.needsUpdate = true;
+  };
+  draw((n) => n === 'black' || has(n));
+  t.userData.redraw = (got) => draw((n) => n === 'black' || got(n));
   return t;
 }

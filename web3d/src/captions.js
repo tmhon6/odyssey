@@ -35,9 +35,13 @@ export const SOUND_CAPTIONS = {
   pack: '🎒 Into the backpack',
   pour: '🥣 Pouring',
   deliver: '✅ Ta-da!',
+  flutter: '📄 A drawing blows away',
   wrong: '❌ Bzzt, not that one',
   pop: '🎈 Pop',
   honk: '🚗 HONK!',
+  whistle: '📣 Tweet tweet! (the crossing guard)',
+  drum: '🥁 Boom, boom (the school band)',
+  rock: '✨ A shiny rock!',
   rhino: '🦏 Rhino snorts',
   win: '🎉 Hooray tune',
   knock: '🚪 Knock knock',
@@ -49,6 +53,7 @@ export const SOUND_CAPTIONS = {
   stairs: '👣 Footsteps on the stairs',
   boing: '🌀 Boing!',
   marble: '🔮 Clink',
+  yawn: '🥱 Yaaawn',
 };
 
 const KEY = 'odyssey-captions';

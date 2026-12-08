@@ -74,6 +74,7 @@ const SOUNDS = {
   click: (t) => { tone(1800, t, 0.02, { type: 'square', vol: 0.15 }); noise(t, 0.02, 0.1); },
   clang: (t) => { [523, 740, 988].forEach((f, i) => tone(f, t + i * 0.05, 0.25, { type: 'square', vol: 0.12, slide: -60 })); noise(t, 0.12, 0.15); },
   whoosh: (t) => noise(t, 0.18, 0.12),
+  flutter: (t) => { noise(t, 0.5, 0.07); tone(700, t, 0.45, { type: 'sine', slide: -450, vol: 0.12 }); },
   pack: (t) => { tone(660, t, 0.08, { type: 'triangle' }); tone(990, t + 0.07, 0.12, { type: 'triangle' }); noise(t, 0.08, 0.08); },
   pour: (t) => { for (let i = 0; i < 4; i++) tone(400 + i * 90, t + i * 0.07, 0.09, { type: 'sine', vol: 0.3 }); },
   deliver: (t) => [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.14, { type: 'triangle', vol: 0.3 })),

@@ -1,221 +1,436 @@
-// Level 10: Wandering Rocks, 3 pm. School is out, and it's costume day: Minu (in a chicken suit) and
-// Jinu (a little chick) cross six busy streets home, hop by hop, in the road-crossing arcade style.
-// Buses, bikes and crowds of kids all move at once. Minu has 3 lives: a car, bus or bike flattens him
-// like a pancake (cartoon style, with stars) and he starts again from the last sidewalk; with no lives
-// left, it's Try again. A crowd only bumps him back. Power-ups on the road: a bubble shield, a slow-mo
-// clock, an extra heart, and corn to collect.
+// Level 10: Wandering Rocks, 3 pm. The bell rings and the whole town moves at once: kids running for
+// their rides, scooters, the school band's parade, dogs on long leashes, balls from the park, cars at
+// the crossings. Minu has to walk Jinu home holding his hand. Jinu is five, and he collects shiny
+// rocks, so he keeps pulling toward every sparkly pebble he sees.
+// The hand is the game: hold it tight (A) and nothing can come between them, but Minu walks slower
+// and Jinu can't reach any rocks. Let go a little and Jinu wanders off to grab them, but then a
+// runner, a scooter or a swinging leash can pass right between their hands and split them up. Bumping
+// into something, or being split up, costs a heart (a cartoon bonk with stars); with 3 hearts gone
+// it's Try again. Crossing guards at the two road crossings say when it's safe to walk.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
-import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, clamp } from '../kit/kit.js';
-import { makeBus } from '../cast.js';
+import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, clamp, audio } from '../kit/kit.js';
+import { makeDog, animateDog } from '../cast.js';
+import { buildTown, makeSchool } from '../level4/town.js';
+import { END, HALF_W, LINK, HELD, LIVES, MOVERS, CROSSINGS, ROCKS, HEART, moverAt, parts, tether, hitTest, leashTest, crossingAt } from './walk.js';
 
-const ROW = 1.6, HALF = 9;
-// bottom to top: s = sidewalk, r = road lane (speed, kind), c = crowd of kids
-const ROWS = [
-  ['s', 'SCHOOL'], ['r', 2.2, 'bus'], ['r', -3.2, 'car'], ['s'], ['c', 1.4], ['r', -4.2, 'bike'], ['r', 2.8, 'car'], ['s', 'GUARD'],
-  ['r', 3.4, 'car'], ['r', -2.4, 'bus'], ['r', 4.6, 'bike'], ['s'], ['c', -1.8], ['r', -3.6, 'car'], ['s'],
-  ['r', 4.8, 'car'], ['r', -3.0, 'bus'], ['r', 5.2, 'bike'], ['r', -4.4, 'car'], ['s'], ['c', 2.0], ['r', 3.8, 'bus'], ['r', -5.4, 'bike'], ['r', 4.2, 'car'], ['s', 'HOME'],
-];
-const STREETS = ROWS.filter((r, i) => i > 0 && r[0] === 's').length;
+const Z0 = 76;                         // the walk is centred on the world's middle (the sky dome)
+const Z = (d) => Z0 - d;               // d along the walk -> world z
+const ROAD_W = 10;
+
+audio.addSounds(({ tone, noise }) => ({
+  whistle: (t) => { for (const k of [0, 0.22]) { tone(2900, t + k, 0.16, { type: 'sine', vol: 0.18 }); tone(3100, t + k + 0.02, 0.12, { type: 'sine', vol: 0.08 }); } },
+  drum: (t) => { tone(90, t, 0.12, { type: 'sine', slide: -30, vol: 0.28 }); noise(t, 0.05, 0.08); },
+  rock: (t) => { tone(1760, t, 0.05, { type: 'triangle', vol: 0.18 }); tone(2637, t + 0.05, 0.12, { type: 'triangle', vol: 0.16 }); },
+}));
 
 level({
   n: 10,
-  intro: 'The bell rings! It\'s costume day, so Minu is a chicken 🐔 and Jinu is a little chick 🐤. Now they have to cross six busy streets to get home. Why did the chicken cross the road? To get home for snack!',
-  how: ['Flick on the left, or tap the arrow keys, to hop one step. <b>A</b> hops forward.', 'Buses, cars, bikes and crowds all move at once. Watch the gaps.', 'Hop onto power-ups: 🫧 a bubble shield takes one hit, ⏱️ slows the traffic, ❤️ gives an extra life, and 🌽 is corn to collect.', 'You have 3 lives ❤️. A car, bus or bike bonks you flat and you lose one, then start again from the last sidewalk. Lose all 3 and you try the level again!'],
-  a: 'HOP',
+  intro: 'The bell rings, and the whole town is on the move at once! Minu has to walk Jinu home, holding his hand. But Jinu collects shiny rocks 🪨, and he keeps pulling toward every sparkly one he sees.',
+  how: [
+    'Drag on the left (or WASD / arrows) to walk. Jinu holds your hand and follows.',
+    'Let him wander a little and he grabs the shiny rocks 🪨 for his collection.',
+    'Hold <b>HOLD</b> (Space) to keep him tight at your side. Nothing can get between you, but you walk slower and he can\'t reach the rocks.',
+    'Runners, scooters, the band, balls and dog leashes are everywhere. If one bumps you, or comes between your hands, you lose a heart ❤️. Lose all 3 and you try again. At the roads, wait for the crossing guard to say WALK.',
+  ],
+  a: 'HOLD',
   setup(k) {
     const { scene, camera, input } = k;
-    k.light({ sky: '#bcdcf5', fog: [22, 60, '#cfe4f5'], sun: 2.7, dir: [5, 14, 7], size: 26 });
-    k.ground(80, 130, '#7fae5a');
-    const z = (i) => -i * ROW;
-    const movers = [];
-    ROWS.forEach((r, i) => {
-      const isRoad = r[0] === 'r';
-      scene.add(box(HALF * 2 + 14, 0.1, ROW, isRoad ? '#4a4c52' : r[0] === 'c' ? '#d8cbb0' : '#c9c4b8', [0, 0.05, z(i)], { rough: 0.95, shadow: false }));
-      if (isRoad && ROWS[i + 1]?.[0] === 'r') for (let x = -HALF - 6; x < HALF + 6; x += 2) scene.add(box(1, 0.02, 0.1, '#f2f2f2', [x, 0.11, z(i) - ROW / 2], { shadow: false }));
-      if (r[0] === 'r') {
-        const n = r[2] === 'bus' ? 2 : r[2] === 'car' ? 4 : 4;
-        for (let j = 0; j < n; j++) {
-          const obj = makeMover(r[2]);
-          obj.rotation.y = r[1] > 0 ? 0 : Math.PI;
-          scene.add(obj);
-          movers.push({ obj, row: i, speed: r[1], x: -HALF + j * (HALF * 2 / n) + i, len: r[2] === 'bus' ? 3.4 : r[2] === 'car' ? 2 : 1.1 });
-        }
-      }
-      if (r[0] === 'c') {
-        for (let j = 0; j < 2; j++) {
-          const g = new THREE.Group();
-          for (let q = 0; q < 3; q++) { const kid = cast.kid(['#e07a5f', '#81b29a', '#f2cc8f', '#9a8fd0'][(q + j) % 4], { scale: 0.75 }); kid.position.set(q * 0.6 - 0.6, 0, (q % 2) * 0.3 - 0.15); kid.rotation.y = r[1] > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(kid); }
-          scene.add(g);
-          movers.push({ obj: g, row: i, speed: r[1], x: j * HALF, len: 2.2, crowd: true });
-        }
-      }
-      if (r[1] === 'GUARD') {
-        const guard = cast.kid('#ff7b39', { scale: 1.3, hair: '#3a2a1a' }); guard.position.set(-2.5, 0, z(i)); scene.add(guard);
-        const sign = cyl(0.35, 0.35, 0.05, '#d94040', [0.6, 1.9, 0]); sign.rotation.x = Math.PI / 2; guard.add(sign);
-      }
-    });
-    // school at the start, home at the end (a made-up little house)
-    const ss = textPlane('SCHOOL ▸ HOME', { w: 2.4, h: 0.6, bg: '#ffd23f', font: 'bold 64px Trebuchet MS, sans-serif' }); ss.position.set(-4, 1.8, 0.2); scene.add(ss, cyl(0.05, 0.05, 1.6, '#8a8f9a', [-4, 0.8, 0.15]));
-    const home = new THREE.Group();
-    home.add(box(6, 3, 4, '#e8d8b8', [0, 1.5, 0]), box(6.4, 0.3, 4.4, '#7a3b2a', [0, 3.1, 0]), box(1, 2, 0.1, '#5a7a9a', [0, 1, 2.01]));
-    home.position.set(0, 0, z(ROWS.length) - 1); scene.add(home);
-    // trees along the sides
-    for (let i = 0; i < ROWS.length; i += 2) for (const s of [-1, 1]) {
-      scene.add(cyl(0.15, 0.2, 1.6, '#5a4636', [s * (HALF + 3), 0.8, z(i)]), ball(1, '#4f7f3a', [s * (HALF + 3), 2.2, z(i)]));
-    }
-    // Minu in a chicken suit, Jinu as a little chick (our own simple designs)
-    const minu = makeChicken(false), jinu = makeChicken(true);
-    scene.add(minu, jinu);
-    const flap = (c, moving, t) => { c.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (moving ? 0.6 + Math.sin(t * 30) * 0.5 : 0.1); }); };
-    // power-ups: [emoji, kind], placed on road lanes; picked up by hopping onto them
-    const PU = { shield: '🫧', slow: '⏱️', life: '❤️', corn: '🌽' };
-    const pups = [];
-    const laneRows = ROWS.map((r, i) => (r[0] === 'r' ? i : -1)).filter((i) => i > 0);
-    const kinds = ['corn', 'corn', 'shield', 'corn', 'slow', 'corn', 'life', 'corn', 'shield', 'corn', 'slow', 'corn'];
-    kinds.forEach((kind, j) => {
-      const m = textPlane(PU[kind], { w: 0.9, h: 0.9, bg: 'transparent', font: 'bold 360px sans-serif' });
-      scene.add(m);
-      pups.push({ m, kind, row: laneRows[(j * 5 + 2) % laneRows.length], x: 0, got: false });
-    });
-    const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshStandardMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.35, roughness: 0.1, emissive: '#3aa0d0', emissiveIntensity: 0.3 }));
-    bubble.visible = false; scene.add(bubble);
 
-    // dizzy stars that spin over Minu's head after a bonk
+    // -- the street home: closed to cars at going-home time, houses and trees on both sides --
+    const curve = new THREE.CatmullRomCurve3([[0, Z(-30)], [0, Z(END + 2)]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const samples = curve.getSpacedPoints(240);
+    const spots = [];
+    for (let i = 0; i < 30; i++) {
+      const d = -4 + i * 6.2;
+      for (const s of [-1, 1]) {
+        if (CROSSINGS.some((c) => d > c.d0 - 5 && d < c.d1 + 5)) continue;
+        if (d > END - 6 && d < END + 10) continue;
+        const house = (i + (s > 0 ? 1 : 0)) % 2 === 0 && d > 6;
+        spots.push({ kind: house ? 'house' : 'tree', x: s * (house ? 14 : 9.6 + (i % 3) * 0.6), z: Z(d), i: i * 2 + (s > 0 ? 1 : 0), face: s > 0 ? -Math.PI / 2 : Math.PI / 2 });
+      }
+    }
+    const town = buildTown({ scene, renderer: k.stage.renderer, curve, samples, ROAD_W, spots });
+    town.setQuality(k.stage.quality);
+
+    // the school behind, where the walk starts
+    const sign = textPlane('LANTERN HILL SCHOOL', { w: 9, h: 1.2, bg: '#1f3a5a', fg: '#ffe7a8', px: 512, font: 'bold 84px Georgia, serif' });
+    const school = makeSchool(ROAD_W, sign);
+    school.position.set(0, 0, Z(-6)); school.rotation.y = Math.PI;
+    scene.add(school);
+    const shut = textPlane('SCHOOL STREET\nno cars 3 to 4 pm', { w: 2.6, h: 1.1, bg: '#ffffff', fg: '#c0392b', font: 'bold 64px Trebuchet MS, sans-serif' });
+    shut.position.set(-6.2, 2.3, Z(4)); scene.add(shut, cyl(0.05, 0.05, 2.4, '#7a8088', [-6.2, 1.2, Z(4) - 0.05], { metal: 0.7, rough: 0.35 }));
+
+    // the two road crossings: a strip of street across the walk, zebra stripes, cars and a guard
+    const cars = [], guards = [];
+    const CAR_COLS = ['#3d6fb0', '#b8352f', '#e9e6df', '#4d7a52', '#2d2f36', '#c9a040'];
+    CROSSINGS.forEach((c, ci) => {
+      const mid = (c.d0 + c.d1) / 2, wid = c.d1 - c.d0;
+      scene.add(box(90, 0.04, wid, '#3c3e43', [0, 0.06, Z(mid)], { rough: 0.92, shadow: false }));
+      for (let x = -6; x <= 6.01; x += 1.1) scene.add(box(0.55, 0.012, wid - 1, '#efede6', [x, 0.085, Z(mid)], { rough: 0.8, shadow: false }));
+      for (const s of [-1, 1]) scene.add(box(90, 0.02, 0.12, '#efede6', [0, 0.08, Z(mid) + s * (wid / 2 - 0.15)], { shadow: false }));
+      const st = textPlane(c.name, { w: 2.4, h: 0.55, bg: '#2f7d4f', fg: '#ffffff' });
+      st.position.set(7.4, 2.8, Z(c.d0 - 0.6)); scene.add(st, cyl(0.06, 0.06, 2.8, '#7a8088', [7.4, 1.4, Z(c.d0 - 0.6) - 0.05], { metal: 0.7, rough: 0.35 }));
+      c.lanes.forEach((ld, li) => {
+        const dir = li === 0 ? 1 : -1;
+        for (let j = 0; j < 2; j++) {
+          const car = makeCar(CAR_COLS[(ci * 4 + li * 2 + j) % CAR_COLS.length]);
+          car.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+          scene.add(car);
+          cars.push({ obj: car, c, d: ld, dir, x: -dir * (10 + j * 22), speed: 7 + j });
+        }
+      });
+      // the crossing guard (a grown-up in a bright vest) with her stop sign, and a little WALK / WAIT board
+      const guard = cast.kid('#ff8a2a', { scale: 1.35, hair: '#5a3a24', pants: '#2c3140' });
+      guard.position.set(-7.4, 0, Z(c.d0 - 0.4)); guard.rotation.y = Math.PI / 2; scene.add(guard);
+      const pole = new THREE.Group();
+      pole.add(cyl(0.025, 0.025, 1.3, '#d0d0d0', [0, 0.65, 0]));
+      const plate = cyl(0.33, 0.33, 0.04, '#d33a32', [0, 1.4, 0], { seg: 8 }); plate.rotation.x = Math.PI / 2; pole.add(plate);
+      const stopTxt = textPlane('STOP', { w: 0.5, h: 0.2, bg: '#d33a32', fg: '#ffffff', font: 'bold 120px Trebuchet MS, sans-serif' }); stopTxt.position.set(0, 1.4, 0.03); pole.add(stopTxt);
+      pole.position.set(0.32, 0.5, 0.1); guard.add(pole);
+      const board = textPlane('WAIT ✋', { w: 1.5, h: 0.6, bg: '#1f2340', fg: '#ff9d6b', font: 'bold 96px Trebuchet MS, sans-serif' });
+      board.position.set(-6.4, 2.5, Z(c.d0 - 0.7)); scene.add(board, cyl(0.04, 0.04, 2.2, '#5a5f68', [-6.4, 1.1, Z(c.d0 - 0.7) - 0.05]));
+      guards.push({ c, guard, pole, board, phase: 'cars', t: 2 + ci, said: 0 });
+    });
+
+    // -- everything that moves on its own --
+    const KID_SHIRTS = ['#e07a5f', '#81b29a', '#f2cc8f', '#9a8fd0', '#5fa8d3', '#e5989b', '#c9ada7', '#7bc47f'];
+    const things = [];
+    MOVERS.forEach((m, mi) => {
+      for (let i = 0; i < parts(m); i++) {
+        let obj, extra = null;
+        if (m.look === 'kid') {
+          obj = cast.kid(KID_SHIRTS[(mi * 3 + i) % KID_SHIRTS.length], { scale: 0.78 + ((mi + i) % 3) * 0.06, hair: ['#2a1d16', '#6b4a2a', '#c98e4a'][(mi + i) % 3] });
+          obj.add(box(0.3, 0.36, 0.16, ['#3d5a80', '#d94f3d', '#5f8a56', '#e0a43a'][(mi + i) % 4], [0, 0.98, -0.2], { rough: 0.6 }));   // backpack
+          obj.rotation.y = m.v > 0 ? Math.PI / 2 : -Math.PI / 2;
+        } else if (m.look === 'band') {
+          obj = cast.kid('#7a1f2a', { scale: 0.9, pants: '#f1ede4', hair: '#2a1d16' });
+          obj.add(cyl(0.15, 0.17, 0.2, '#f1ede4', [0, 1.62, 0], { seg: 16 }), ball(0.05, '#e0b84a', [0, 1.75, 0.05]));   // tall band hat
+          if (i % 3 === 0) { const dr = cyl(0.2, 0.2, 0.2, '#f4f1ea', [0, 0.75, 0.22], { seg: 18 }); dr.rotation.x = Math.PI / 2; obj.add(dr, cyl(0.205, 0.205, 0.04, '#3a5a8a', [0, 0.75, 0.22])); }
+          else { const horn = cyl(0.03, 0.09, 0.5, mat('#e0b84a', { rough: 0.25, metal: 0.9 }), [0.08, 1.22, 0.3]); horn.rotation.x = Math.PI / 2 - 0.2; obj.add(horn); }
+          obj.rotation.y = m.v > 0 ? Math.PI / 2 : -Math.PI / 2;
+        } else if (m.look === 'scooter' || m.look === 'bike') {
+          obj = new THREE.Group();
+          const rider = cast.kid(KID_SHIRTS[(mi * 2 + 3) % KID_SHIRTS.length], { scale: 0.82 });
+          if (m.look === 'scooter') {
+            obj.add(box(0.16, 0.04, 0.7, '#2b2d33', [0, 0.1, 0]), cyl(0.02, 0.02, 0.82, '#c0c4cc', [0, 0.5, 0.3], { metal: 0.8, rough: 0.3 }), box(0.42, 0.03, 0.03, '#2b2d33', [0, 0.9, 0.3]));
+            for (const z of [-0.32, 0.32]) { const w = cyl(0.07, 0.07, 0.05, '#5fd0ff', [0, 0.07, z]); w.rotation.z = Math.PI / 2; obj.add(w); }
+            rider.position.set(0, 0.12, -0.08);
+          } else {
+            for (const z of [-0.45, 0.45]) { const w = cyl(0.33, 0.33, 0.05, '#1d1d1f', [0, 0.34, z]); w.rotation.z = Math.PI / 2; obj.add(w); }
+            obj.add(box(0.06, 0.06, 0.9, '#d94f3d', [0, 0.6, 0]));
+            rider.position.set(0, 0.18, -0.05);
+          }
+          obj.add(rider); extra = rider;
+          obj.add(ball(0.13, '#e8e8e8', [0, 1.55 + rider.position.y, -0.08]));   // helmet
+        } else if (m.look === 'ball') {
+          obj = new THREE.Group();
+          obj.add(ball(0.3, mat('#f4f4f0', { rough: 0.5 }), [0, 0, 0]));
+          for (const [a, b] of [[0, 0], [1.2, 0.6], [2.4, -0.4], [3.6, 0.9], [4.8, -0.9]]) { const p = ball(0.1, '#1d1d1f', [Math.cos(a) * Math.cos(b) * 0.25, Math.sin(b) * 0.25, Math.sin(a) * Math.cos(b) * 0.25], { shadow: false }); obj.add(p); }
+          obj.userData.spinner = true;
+        } else {
+          obj = makeDog(); obj.scale.setScalar(0.85);
+          const walker = cast.kid('#6c7a89', { scale: 1.35, hair: '#8a8a8a', pants: '#3a3f55' });
+          scene.add(walker);
+          const leash = cyl(0.012, 0.012, 1, '#c8262b', [0, 0, 0], { shadow: false });
+          scene.add(leash);
+          extra = { walker, leash };
+        }
+        scene.add(obj);
+        things.push({ m, i, obj, extra, last: null });
+      }
+    });
+
+    // -- Jinu's shiny rocks, and a heart --
+    const rockGeo = new THREE.IcosahedronGeometry(0.2, 1);
+    const rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.18, metalness: 0.25, emissive: '#ffffff', emissiveIntensity: 0.12 }), ROCKS.length);
+    const ROCK_COLS = ['#9fd7ff', '#ffb3c7', '#c7b3ff', '#ffe08a', '#a8f0c8', '#f2f2f2'];
+    ROCKS.forEach((_, i) => rocks.setColorAt(i, new THREE.Color(ROCK_COLS[i % ROCK_COLS.length])));
+    rocks.castShadow = true;
+    scene.add(rocks);
+    const glints = ROCKS.map((r) => { const g = textPlane('✨', { w: 0.7, h: 0.7, bg: 'transparent', font: 'bold 360px sans-serif' }); scene.add(g); return g; });
+    const heart = textPlane('❤️', { w: 0.8, h: 0.8, bg: 'transparent', font: 'bold 360px sans-serif' });
+    scene.add(heart);
+
+    // -- home, at the end of the walk: a little house with a gate and a mat --
+    const home = makeHome(); home.position.set(0, 0, Z(END + 7)); scene.add(home);
+
+    // -- the brothers, and the hand between them --
+    const minu = cast.minu(), jinu = cast.jinu();
+    scene.add(minu, jinu);
+    const armMat = new THREE.MeshStandardMaterial({ color: '#ffd36b', emissive: '#ffb22e', emissiveIntensity: 0.6, transparent: true, opacity: 0.0, roughness: 0.6 });
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 8), armMat);
+    arm.castShadow = false; scene.add(arm);
     const stars = new THREE.Group();
-    for (let q = 0; q < 4; q++) { const st = ball(0.11, mat('#ffd23f', { emissive: '#ffd23f', glow: 1.2 }), [Math.cos(q * Math.PI / 2) * 0.45, 0, Math.sin(q * Math.PI / 2) * 0.45], { shadow: false }); stars.add(st); }
+    for (let q = 0; q < 5; q++) stars.add(ball(0.08, mat('#ffd23f', { emissive: '#ffd23f', glow: 1.3 }), [Math.cos(q * Math.PI * 0.4) * 0.38, 0, Math.sin(q * Math.PI * 0.4) * 0.38], { shadow: false }));
     stars.visible = false; scene.add(stars);
-    const LIVES = 3;
-    let cx, row, safeRow, hopT, from, bumps, best, lives, ouch, shield, slowT, corn;
-    const pos = new THREE.Vector3();
-    function reset() { cx = 0; row = 0; safeRow = 0; hopT = 1; bumps = 0; best = 0; lives = LIVES; ouch = 0; shield = false; slowT = 0; corn = 0; minu.scale.set(1, 1, 1); stars.visible = false;
-      pups.forEach((p, j) => { p.got = false; p.m.visible = true; p.x = Math.round(((j * 7.3) % (HALF * 2 - 2)) - HALF + 1); }); from = new THREE.Vector3(0, 0, 0); minu.position.set(0, 0, 0); jinu.position.set(-0.7, 0, 0.6); k.goal('Cross to home 🏠'); }
-    const street = () => Math.min(STREETS, 1 + ROWS.slice(0, row + 1).filter((r, i) => i > 0 && r[0] === 's').length);
+
+    // state
+    const M = { x: 0, d: 0 }, J = { x: -0.8, d: -0.4 };
+    let lives, got, together, held, stunT, safeT, bonked, wantRock, sayT, slips, bumps, heartGot, done, best, speedNow;
+    const gotRock = new Array(ROCKS.length).fill(false);
+    const v3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dummy = new THREE.Object3D();
+
+    function reset() {
+      M.x = 0; M.d = 0; J.x = -0.8; J.d = -0.4;
+      lives = LIVES; got = 0; together = true; held = false; stunT = 0; safeT = 0; bonked = null; wantRock = -1; sayT = 0; slips = 0; bumps = 0; heartGot = false; done = false; best = 0; speedNow = 0;
+      gotRock.fill(false);
+      for (const g of guards) { g.phase = 'cars'; g.t = 2 + CROSSINGS.indexOf(g.c); }
+      ROCKS.forEach((r, i) => { dummy.position.set(r.x, 0.2, Z(r.d)); dummy.rotation.set(i, i * 2, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix); glints[i].visible = true; });
+      rocks.instanceMatrix.needsUpdate = true;
+      heart.visible = true;
+      minu.position.set(M.x, 0, Z(M.d)); jinu.position.set(J.x, 0, Z(J.d)); minu.rotation.y = jinu.rotation.y = Math.PI;
+      stars.visible = false;
+      k.goal('Walk Jinu home 🏠');
+      hud();
+    }
+    function hud() {
+      k.score(`${'❤️'.repeat(Math.max(0, lives))}${'🖤'.repeat(Math.max(0, LIVES - lives))} · 🪨 ${got} / ${ROCKS.length} · 🏠 ${Math.round(clamp(M.d / END, 0, 1) * 100)}%`);
+    }
+    function ouch(who, why) {
+      lives--; safeT = 2.2; bonked = who === 'jinu' ? jinu : minu; stunT = 0.9;
+      k.play('hit');
+      if (why === 'split') {
+        slips++; together = false;
+        // the runner pushes them apart; Jinu ends up standing where he was, waving
+        k.big(`Hands apart! 👐<small>${lives > 0 ? `${lives} ${lives === 1 ? 'heart' : 'hearts'} left. Go get Jinu!` : 'No hearts left'}</small>`, 1.6);
+        k.say('Jinu: "Minu! Wait for me!"', 2.2);
+      } else {
+        bumps++;
+        k.big(`BONK! 💫<small>${lives > 0 ? `${lives} ${lives === 1 ? 'heart' : 'hearts'} left` : 'No hearts left'}</small>`, 1.4);
+        // knocked back a step, toward school
+        const b = who === 'jinu' ? J : M;
+        b.d = Math.max(0, b.d - 1.1);
+      }
+      if (lives <= 0) {
+        k.lose(`Out of hearts ${Math.round(M.d / END * 100)}% of the way home, with ${got} shiny ${got === 1 ? 'rock' : 'rocks'}. Hold Jinu's hand tight when things rush by, and try again!`, 'Oh no!');
+      }
+      hud();
+    }
+
     return {
       reset,
       update(dt, t, mode) {
         const run = mode === 'play';
-        for (const m of movers) {
-          m.x += m.speed * dt * 1.45 * (slowT > 0 ? 0.4 : 1);
-          if (m.x > HALF + 4) m.x -= HALF * 2 + 8;
-          if (m.x < -HALF - 4) m.x += HALF * 2 + 8;
-          m.obj.position.set(m.x, 0, z(m.row));
-          if (m.crowd) m.obj.children.forEach((kid, q) => animateKid(kid, dt, true, null, t + q, { speed: 2 }));
+        town.setQuality(k.stage.quality);
+        town.animate(t);
+        const fl = school.userData.flag; fl.rotation.y = Math.sin(t * 2.3) * 0.25;
+
+        // the movers (they keep going on the title card too, so the town looks busy)
+        for (const th of things) {
+          const p = moverAt(th.m, t, th.i);
+          th.obj.position.set(p.x, 0, Z(p.d));
+          th.p = p;
+          if (th.m.look === 'kid' || th.m.look === 'band') animateKid(th.obj, dt, true, null, t + th.i, { speed: th.m.look === 'band' ? 1.6 : 3.2 });
+          else if (th.m.look === 'ball') { th.obj.position.y = 0.3; th.obj.rotation.z -= th.m.v * dt / 0.3; }
+          else if (th.m.look === 'dog') {
+            const a = th.m.phase + th.m.w * t;
+            th.obj.rotation.y = Math.atan2(-Math.sin(a) * Math.sign(th.m.w), Math.cos(a) * Math.sign(th.m.w)) ;
+            animateDog(th.obj, 'run', dt, t);
+            const w = th.extra.walker;
+            w.position.set(p.hx, 0, Z(p.hd)); w.lookAt(p.x, 0, Z(p.d));
+            animateKid(w, dt, false, null, t);
+            // the leash from the walker's hand to the collar
+            const a0 = new THREE.Vector3(p.hx, 1.05, Z(p.hd)), a1 = new THREE.Vector3(p.x, 0.62, Z(p.d));
+            const L = th.extra.leash; L.position.copy(a0).add(a1).multiplyScalar(0.5); L.scale.set(1, a0.distanceTo(a1), 1); L.quaternion.setFromUnitVectors(up, v3.copy(a1).sub(a0).normalize());
+          } else if (th.extra) animateKid(th.extra, dt, false, null, t);
+          if (th.m.kind === 'along') { const e = Math.min(1, (p.d - th.m.d0) / 1.2, (th.m.d1 - p.d) / 1.2); th.obj.scale.setScalar(Math.max(0.01, e)); }
         }
-        if (run) {
-          let d = input.dir();
-          if (input.pressA()) d = 'up';
-          if (ouch > 0) {
-            // flat as a pancake, seeing stars
-            ouch -= dt;
-            const f = clamp(ouch / 0.3, 0, 1);
-            minu.scale.set(1 + 0.6 * Math.min(1, ouch), Math.max(0.1, 1 - Math.min(1, ouch * 2) * 0.9), 1 + 0.6 * Math.min(1, ouch));
-            stars.visible = true; stars.position.set(minu.position.x, 0.75 + (1 - f) * 0.6, minu.position.z); stars.rotation.y += dt * 7;
-            if (ouch <= 0) {
-              stars.visible = false; minu.scale.set(1, 1, 1);
-              if (lives <= 0) { k.lose(`Flattened! Out of lives on street ${street()} of ${STREETS}. Look both ways and try again!`, 'Oh no!'); }
-              else { row = safeRow; from = minu.position.clone(); hopT = 0; input.clear(); }
+        bandBeat(t);
+
+        // the crossings: cars drive until the guard stops them, then the guard says WALK
+        for (const g of guards) {
+          g.t -= dt;
+          const inside = crossingAt(M.d) === g.c || crossingAt(J.d) === g.c;
+          const near = Math.abs((g.c.d0 + g.c.d1) / 2 - M.d) < 12;
+          if (g.phase === 'cars' && g.t <= 0) { g.phase = 'stopping'; g.t = 0.5; }
+          else if (g.phase === 'stopping') {
+            const clear = !cars.some((c) => c.c === g.c && Math.abs(c.x) < 7.6);
+            if (clear && g.t <= 0) { g.phase = 'walk'; g.t = 6.5; g.board.userData.setText('WALK 🚶'); if (near && run) { k.play('whistle'); k.say('Crossing guard: "Okay, walk now!"', 1.8); } }
+          } else if (g.phase === 'walk' && g.t <= 0 && !inside) { g.phase = 'cars'; g.t = 4.5; g.board.userData.setText('WAIT ✋'); }
+          g.pole.rotation.z += ((g.phase === 'walk' ? -1.3 : 0) - g.pole.rotation.z) * Math.min(1, dt * 6);
+          animateKid(g.guard, dt, false, null, t);
+          g.said -= dt;
+        }
+        for (const c of cars) {
+          const g = guards.find((q) => q.c === c.c);
+          let nx = c.x + c.dir * c.speed * dt;
+          const before = c.dir * c.x < -7.6;       // still coming up to the crossing
+          if (g.phase !== 'cars' && before && c.dir * nx > -7.6 - 2.2) nx = c.x;          // stop at the line
+          const ahead = cars.find((o) => o !== c && o.c === c.c && o.d === c.d && c.dir * (o.x - c.x) > 0 && c.dir * (o.x - c.x) < 4.6);
+          if (ahead) nx = c.x;
+          c.x = nx;
+          if (c.dir * c.x > 40) c.x -= c.dir * 80;
+          c.obj.position.set(c.x, 0, Z(c.d));
+        }
+
+        if (run && !done) {
+          // -- Minu walks (slower while holding Jinu tight, and not at all for a moment after a bonk) --
+          held = together && input.aHeld;
+          stunT -= dt; safeT -= dt;
+          let vx = input.x, vy = input.y;
+          const len = Math.hypot(vx, vy);
+          if (len > 1) { vx /= len; vy /= len; }
+          const speed = stunT > 0 ? 0 : held ? 2.5 : 3.4;
+          M.x = clamp(M.x + vx * speed * dt, -HALF_W, HALF_W);
+          M.d = clamp(M.d - vy * speed * dt, -1, END + 1);
+          speedNow = Math.hypot(vx, vy) * speed;
+          if (speedNow > 0.2) minu.rotation.y = Math.atan2(vx, vy);
+
+          // -- Jinu: right at Minu's side, or off after the nearest shiny rock --
+          if (together) {
+            wantRock = -1;
+            if (!held) {
+              let bd = 4.2;
+              ROCKS.forEach((r, i) => { if (!gotRock[i] && !crossingAt(r.d)) { const dd = Math.hypot(r.x - J.x, r.d - J.d); if (dd < bd) { bd = dd; wantRock = i; } } });
             }
-            d = null;
+            const side = { x: M.x - 0.75, d: M.d - 0.15 };
+            const tgt = wantRock >= 0 ? ROCKS[wantRock] : side;
+            const dx = tgt.x - J.x, dd = tgt.d - J.d, dl = Math.hypot(dx, dd);
+            const js = held ? 5 : wantRock >= 0 ? 2.6 : 3.6;
+            if (dl > 0.05) { const s = Math.min(dl, js * dt) / dl; J.x += dx * s; J.d += dd * s; jinu.rotation.y = Math.atan2(dx, -dd); }
+            J.x = clamp(J.x, -HALF_W, HALF_W);
+            tether(M, J, held ? HELD : LINK);
+            if (wantRock >= 0 && sayT <= 0) { k.say(['Jinu: "Ooh, a shiny one!"', 'Jinu: "Minu, look! A sparkly rock!"', 'Jinu: "That one\'s for my collection!"'][got % 3], 1.6); sayT = 5; }
+            // picked up?
+            ROCKS.forEach((r, i) => {
+              if (!gotRock[i] && Math.hypot(r.x - J.x, r.d - J.d) < 0.45) {
+                gotRock[i] = true; got++; k.play('rock'); k.big(`✨ ${got} ✨<small>shiny ${got === 1 ? 'rock' : 'rocks'}</small>`, 0.9);
+                dummy.position.set(0, -10, 0); dummy.scale.setScalar(0); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix); rocks.instanceMatrix.needsUpdate = true; glints[i].visible = false;
+                hud();
+              }
+            });
+          } else if (Math.hypot(M.x - J.x, M.d - J.d) < 1.0) {
+            together = true; k.play('star'); k.say('Minu: "Got you! Hold on tight."', 1.6);
           }
-          if (d && hopT >= 1) {
-            from = minu.position.clone();
-            if (d === 'up' && row < ROWS.length - 1) row++;
-            if (d === 'down' && row > 0) row--;
-            if (d === 'left') cx = clamp(cx - 1.2, -HALF + 1, HALF - 1);
-            if (d === 'right') cx = clamp(cx + 1.2, -HALF + 1, HALF - 1);
-            hopT = 0; k.play('jump');
-            minu.rotation.y = d === 'up' ? Math.PI : d === 'down' ? 0 : d === 'left' ? -Math.PI / 2 : Math.PI / 2;
-          }
-          hopT = Math.min(1, hopT + dt * 6);
-          if (hopT >= 1 && ROWS[row][0] === 's') {
-            if (row > safeRow) { safeRow = row; if (row < ROWS.length - 1) { k.play('star'); k.say(row === 7 ? 'Crossing guard: "Nice and careful, chickens!"' : 'Safe on the sidewalk!', 1.6); } }
-          }
-          k.score(`Street ${street()} of ${STREETS} · ${'❤️'.repeat(Math.max(0, lives))}${'🖤'.repeat(Math.max(0, LIVES - lives))}${shield ? ' 🫧' : ''}${corn ? ` · 🌽${corn}` : ''}`);
-          slowT -= dt;
-          // power-ups
-          if (hopT >= 1 && ouch <= 0) for (const p of pups) {
-            if (!p.got && p.row === row && Math.abs(p.x - cx) < 0.7) {
-              p.got = true; p.m.visible = false; k.play('deliver');
-              if (p.kind === 'corn') { corn++; k.say(`Corn! 🌽 ${corn}`, 1); }
-              if (p.kind === 'shield') { shield = true; k.big('Bubble shield! 🫧<small>It takes one hit</small>', 1.2); }
-              if (p.kind === 'slow') { slowT = 5; k.big('Slow-mo! ⏱️<small>Traffic slows down</small>', 1.2); }
-              if (p.kind === 'life') { lives = Math.min(5, lives + 1); k.big('Extra life! ❤️', 1.2); }
-            }
-          }
-          best = Math.max(best, row);
-          // bumps
-          if (hopT >= 1 && ouch <= 0) {
-            for (const m of movers) {
-              if (m.row === row && Math.abs(m.x - cx) < m.len / 2 + 0.3) {
-                bumps++;
-                if (m.crowd) {
-                  k.play('boing'); k.say('Oof, a crowd of kids! Back to the sidewalk.', 1.8);
-                  row = safeRow; from = minu.position.clone(); hopT = 0;
-                } else if (shield) {
-                  shield = false; k.play('boing'); k.big('POP! 🫧<small>The bubble saved you</small>', 1.2);
-                  row = safeRow; from = minu.position.clone(); hopT = 0;
-                } else {
-                  lives--; ouch = 1.3; k.play('hit'); k.play('honk');
-                  k.big(lives > 0 ? `SPLAT! 🥞<small>${lives} ${lives === 1 ? 'life' : 'lives'} left</small>` : 'SPLAT! 🥞<small>No lives left</small>', 1.3);
-                }
-                break;
+          sayT -= dt;
+
+          // -- the crossings: the guard won't let them step out until it's WALK --
+          for (const g of guards) {
+            if (g.phase === 'walk') continue;
+            for (const b of [M, J]) {
+              if (b.d > g.c.d0 - 0.3 && b.d < g.c.d0 + 1.5) {
+                b.d = g.c.d0 - 0.3;
+                if (g.said <= 0) { g.said = 3; k.play('whistle'); k.say('Crossing guard: "Wait for my sign, please!"', 2); }
               }
             }
           }
-          if (row === ROWS.length - 1 && hopT >= 1 && ouch <= 0) { k.remember({ level10: { bumps, corn } }); k.win(`The chicken and the chick made it home across ${STREETS} streets${bumps ? '' : ' without a single bump'}${corn ? `, with ${corn} corn 🌽` : ''}. Jinu: "Bawk! Again! Again!"`, 'Home safe!'); }
+          // the heart
+          if (!heartGot && (Math.hypot(HEART.x - M.x, HEART.d - M.d) < 0.7 || Math.hypot(HEART.x - J.x, HEART.d - J.d) < 0.6)) {
+            heartGot = true; heart.visible = false; k.play('deliver');
+            if (lives < LIVES) { lives++; k.big('Extra heart! ❤️', 1.2); } else k.big('Full of hearts! ❤️', 1.2);
+            hud();
+          }
+
+          // -- bumps, and things coming between their hands --
+          if (safeT <= 0 && lives > 0) {
+            for (const th of things) {
+              const p = th.p;
+              if (Math.abs(p.d - M.d) > 5 && Math.abs(p.d - J.d) > 5) continue;
+              if (th.m.kind === 'along' && th.obj.scale.x < 0.5) continue;
+              let hit = hitTest(p, th.m.r, M, J, together);
+              if (!hit && th.m.kind === 'leash') hit = leashTest(p, M, J, together);
+              if (!hit && !together && hitTest(p, th.m.r, M, { x: 99, d: 99 }, false)) hit = 'minu';
+              if (hit === 'jinu' && !together) hit = null;   // while apart, Jinu stands still by the side and waits
+              if (hit) { ouch(hit, hit); break; }
+            }
+            for (const c of cars) {
+              if (lives <= 0) break;
+              for (const [who, b] of [['minu', M], ['jinu', J]]) {
+                if (Math.abs(c.d - b.d) < 0.9 && Math.abs(c.x - b.x) < 1.3) { ouch(who, 'car'); break; }
+              }
+            }
+          }
+          if (M.d > best + 1) { best = M.d; hud(); }
+
+          // -- home! --
+          if (M.d >= END && together && lives > 0) {
+            done = true;
+            const all = got === ROCKS.length;
+            k.remember({ level10: { rocks: got, slips, bumps } });
+            k.win(`Minu walked Jinu all the way home${slips ? '' : ' without letting go once'}. Jinu found ${got} of ${ROCKS.length} shiny rocks${all ? ', every single one' : ''} 🪨 and lines them up on the step. Jinu: "This one's for you, Minu."`, 'Home safe!');
+          } else if (M.d >= END && !together && sayT <= 0) { k.say('Wait, where\'s Jinu? Go back and get him!', 2); sayT = 3; }
         }
-        pos.set(cx, 0, z(row));
-        if (ouch <= 0) {
-          minu.position.lerpVectors(from, pos, hopT);
-          minu.position.y = Math.sin(hopT * Math.PI) * 0.4;
+
+        // -- the picture --
+        minu.position.x += (M.x - minu.position.x) * Math.min(1, dt * 14);
+        minu.position.z += (Z(M.d) - minu.position.z) * Math.min(1, dt * 14);
+        const jv = Math.hypot(J.x - jinu.position.x, Z(J.d) - jinu.position.z) / Math.max(dt, 1e-3);
+        jinu.position.x += (J.x - jinu.position.x) * Math.min(1, dt * 14);
+        jinu.position.z += (Z(J.d) - jinu.position.z) * Math.min(1, dt * 14);
+        animateKid(minu, dt, speedNow > 0.2, null, t, { speed: speedNow });
+        animateKid(jinu, dt, jv > 0.3 && together, together ? null : 'cheer', t, { speed: Math.min(4, jv) });
+        if (!together) jinu.rotation.y = Math.atan2(M.x - J.x, -(M.d - J.d));
+        // the hand: a warm line between them that shows how far it's stretched
+        const ha = new THREE.Vector3(minu.position.x, 0.78, minu.position.z), hb = new THREE.Vector3(jinu.position.x, 0.66, jinu.position.z);
+        const span = Math.hypot(M.x - J.x, M.d - J.d);
+        arm.visible = together;
+        if (together) {
+          arm.position.copy(ha).add(hb).multiplyScalar(0.5); arm.scale.set(held ? 1.6 : 1, Math.max(0.01, ha.distanceTo(hb)), held ? 1.6 : 1);
+          arm.quaternion.setFromUnitVectors(up, v3.copy(hb).sub(ha).normalize());
+          const s = clamp((span - 0.9) / (LINK - 0.9), 0, 1);
+          armMat.opacity = 0.35 + 0.6 * s;
+          armMat.color.set(s > 0.8 ? '#ff7a4a' : held ? '#8fe0ff' : '#ffd36b');
+          armMat.emissive.set(s > 0.8 ? '#ff5a2a' : held ? '#4ac0ff' : '#ffb22e');
         }
-        // Jinu follows a step behind, holding on
-        const behind = minu.position.clone().add(new THREE.Vector3(-0.6, 0, 0.7));
-        jinu.position.lerp(behind, Math.min(1, dt * 5)); jinu.position.y = Math.max(0, minu.position.y - 0.1);
-        jinu.rotation.y = minu.rotation.y;
-        flap(minu, hopT < 1, t); flap(jinu, hopT < 1, t + 0.3);
-        bubble.visible = !!shield; if (shield) { bubble.position.set(minu.position.x, minu.position.y + 0.55, minu.position.z); bubble.scale.setScalar(1 + Math.sin(t * 4) * 0.04); }
-        pups.forEach((p, j) => { if (!p.got) { p.m.position.set(p.x, 0.75 + Math.sin(t * 3 + j) * 0.12, z(p.row)); p.m.quaternion.copy(camera.quaternion); } });
+        // a bonk: flattened for a moment, with stars going round
+        if (bonked && safeT > 1.2) {
+          const f = (safeT - 1.2);
+          bonked.scale.y = bonked === jinu ? 0.86 * (1 - 0.5 * f) : 1 - 0.5 * f;
+          stars.visible = true; stars.position.set(bonked.position.x, bonked === jinu ? 1.3 : 1.55, bonked.position.z); stars.rotation.y += dt * 7;
+        } else if (bonked) { minu.scale.y = 1; jinu.scale.y = 0.86; stars.visible = false; bonked = null; }
+        // rocks twinkle; the heart bobs
+        ROCKS.forEach((r, i) => { if (!gotRock[i]) { glints[i].position.set(r.x, 0.45 + Math.sin(t * 3 + i) * 0.08, Z(r.d)); glints[i].quaternion.copy(camera.quaternion); const s = 0.6 + 0.4 * Math.max(0, Math.sin(t * 2.4 + i * 1.7)); glints[i].scale.setScalar(s); } });
+        if (heart.visible) { heart.position.set(HEART.x, 0.8 + Math.sin(t * 2.5) * 0.1, Z(HEART.d)); heart.quaternion.copy(camera.quaternion); }
+
+        // the camera: behind and above, looking up the street toward home
         const portrait = camera.aspect < 1;
-        camera.position.lerp(new THREE.Vector3(minu.position.x * 0.5, portrait ? 13 : 9, minu.position.z + (portrait ? 9 : 7.5)), Math.min(1, dt * 4));
-        camera.lookAt(minu.position.x * 0.5, 0, minu.position.z - 2.5);
+        const cx = minu.position.x * 0.55;
+        const want = new THREE.Vector3(cx, portrait ? 10.5 : 7.2, minu.position.z + (portrait ? 9.5 : 8.6));
+        camera.position.lerp(want, Math.min(1, dt * 3));
+        camera.lookAt(cx, 0.4, minu.position.z - (portrait ? 5.5 : 4.5));
+        town.follow(minu.position.x, minu.position.z - 3);
       },
+      // ?shots helpers
+      put: (x, d) => { M.x = x; M.d = d; J.x = x - 0.8; J.d = d - 0.2; minu.position.set(M.x, 0, Z(M.d)); jinu.position.set(J.x, 0, Z(J.d)); camera.position.set(x * 0.55, 8, Z(d) + 9); },
+      state: () => ({ M: { ...M }, J: { ...J }, lives, got, together, held }),
     };
+
+    function bandBeat(t) {
+      // a drum beat from the band when Minu is near the parade
+      const near = MOVERS.some((m) => m.look === 'band' && Math.abs(m.d - M.d) < 9);
+      const beat = Math.floor(t * 2.2);
+      if (near && beat !== bandBeat.last && k.mode() === 'play') { bandBeat.last = beat; k.play('drum'); }
+    }
   },
 });
 
-// a round, friendly chicken (big = Minu in a chicken suit, small = Jinu the chick)
-function makeChicken(chick) {
+// a small family car, side on (front toward +x)
+function makeCar(color) {
   const g = new THREE.Group();
-  const body = chick ? '#ffd84a' : '#fbfaf5';
-  g.add(ball(0.38, body, [0, 0.5, 0]));                                             // body
-  g.add(ball(0.24, body, [0, 0.98, 0.12]));                                         // head
-  g.add(box(0.12, 0.08, 0.16, '#f29a2e', [0, 0.95, 0.38]));                         // beak
-  g.add(ball(0.04, '#1d1d1f', [0.11, 1.04, 0.3]), ball(0.04, '#1d1d1f', [-0.11, 1.04, 0.3]));   // eyes
-  if (!chick) {
-    g.add(ball(0.08, '#e23d3d', [0, 1.24, 0.1]), ball(0.07, '#e23d3d', [0, 1.22, -0.03]), ball(0.06, '#e23d3d', [0, 1.2, 0.2]));  // comb
-    g.add(ball(0.05, '#e23d3d', [0, 0.84, 0.36]));                                   // wattle
-    g.add(box(0.14, 0.18, 0.1, '#fbfaf5', [0, 0.62, -0.38]));                        // tail
-  }
-  const wings = [-1, 1].map((sx) => { const w = new THREE.Group(); w.position.set(sx * 0.36, 0.62, 0); const f = ball(0.2, body, [sx * 0.05, -0.12, 0]); f.scale.set(0.45, 1, 0.8); w.add(f); g.add(w); return w; });
-  for (const sx of [-0.13, 0.13]) g.add(cyl(0.03, 0.03, 0.18, '#f29a2e', [sx, 0.09, 0]), box(0.12, 0.03, 0.16, '#f29a2e', [sx, 0.015, 0.04]));
-  g.userData.wings = wings;
-  if (chick) g.scale.setScalar(0.7);
-  else g.scale.setScalar(1.25);
+  const paint = mat(color, { rough: 0.28, metal: 0.35 });
+  g.add(box(2.6, 0.62, 1.35, paint, [0, 0.52, 0]));
+  g.add(box(1.4, 0.5, 1.22, paint, [-0.15, 1.05, 0]));
+  g.add(box(1.32, 0.4, 1.24, mat('#26303a', { rough: 0.08, metal: 0.3 }), [-0.15, 1.06, 0], { shadow: false }));
+  g.add(box(0.06, 0.16, 0.3, mat('#fff6d0', { emissive: '#fff2c0', glow: 0.8 }), [1.3, 0.62, 0.42], { shadow: false }), box(0.06, 0.16, 0.3, mat('#fff6d0', { emissive: '#fff2c0', glow: 0.8 }), [1.3, 0.62, -0.42], { shadow: false }));
+  g.add(box(0.06, 0.14, 0.26, mat('#c0281f', { emissive: '#a01810', glow: 0.6 }), [-1.3, 0.62, 0.45], { shadow: false }), box(0.06, 0.14, 0.26, mat('#c0281f', { emissive: '#a01810', glow: 0.6 }), [-1.3, 0.62, -0.45], { shadow: false }));
+  for (const [x, z] of [[-0.85, 0.66], [0.85, 0.66], [-0.85, -0.66], [0.85, -0.66]]) { const w = cyl(0.3, 0.3, 0.2, '#1d1d1f', [x, 0.3, z]); w.rotation.x = Math.PI / 2; g.add(w); }
   return g;
 }
 
-function makeMover(kind) {
-  if (kind === 'bus') { const b = makeBus(); b.scale.setScalar(3.6); return b; }
+// home: a little made-up house with a gable roof, a red door, a low gate and a welcome mat (faces +z)
+function makeHome() {
   const g = new THREE.Group();
-  if (kind === 'car') {
-    const c = ['#3d7fd9', '#e85d5d', '#f2f2f2', '#5fa86a'][Math.floor(Math.random() * 4)];
-    g.add(box(2, 0.6, 1.1, c, [0, 0.45, 0], { rough: 0.3 }), box(1.1, 0.45, 1, '#2a2d38', [-0.1, 0.95, 0]));
-    for (const [x, zz] of [[-0.65, 0.5], [0.65, 0.5], [-0.65, -0.5], [0.65, -0.5]]) { const w = cyl(0.22, 0.22, 0.15, '#1d1d1f', [x, 0.22, zz]); w.rotation.x = Math.PI / 2; g.add(w); }
-  } else {
-    for (const x of [-0.45, 0.45]) { const w = cyl(0.35, 0.35, 0.06, '#1d1d1f', [x, 0.35, 0]); w.rotation.x = Math.PI / 2; g.add(w); }
-    g.add(box(0.9, 0.06, 0.06, '#e85d5d', [0, 0.6, 0]));
-    const rider = cast.kid('#ffd23f', { scale: 0.85 }); rider.position.set(0, 0.2, 0); rider.rotation.y = Math.PI / 2; g.add(rider);
+  g.add(box(7, 3.2, 5, '#efe2c8', [0, 1.6, -1], { rough: 0.85 }));
+  const shape = new THREE.Shape([new THREE.Vector2(-3.1, 0), new THREE.Vector2(3.1, 0), new THREE.Vector2(0, 2.1)]);
+  const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 7.6, bevelEnabled: false }), mat('#6a3a30', { rough: 0.85 }));
+  roof.rotation.y = Math.PI / 2; roof.position.set(-3.8, 3.2, -1); roof.castShadow = true; g.add(roof);
+  g.add(box(1.1, 2.1, 0.08, '#b8352f', [0, 1.05, 1.53], { rough: 0.5 }), box(1.4, 0.16, 0.9, '#bdb6aa', [0, 0.08, 1.95]));
+  g.add(box(1.0, 0.02, 0.6, '#7a5a3a', [0, 0.17, 2.0], { shadow: false }), box(1.6, 0.04, 6, '#c9c4ba', [0, 0.03, 5.4], { rough: 0.9, shadow: false }));
+  for (const sx of [-1, 1]) {
+    g.add(box(1.3, 1.2, 0.06, '#2c3238', [sx * 2.1, 1.7, 1.52], { rough: 0.08 }), box(1.45, 0.1, 0.16, '#f4f1ea', [sx * 2.1, 1.05, 1.58]));
+    for (let i = 0; i < 6; i++) g.add(box(0.08, 0.9, 0.08, '#f4f1ea', [sx * (1.1 + i * 0.55), 0.45, 5.2]));
+    g.add(box(2.9, 0.07, 0.06, '#f4f1ea', [sx * 2.45, 0.75, 5.2]));
   }
+  const mat2 = textPlane('HOME', { w: 1.6, h: 0.5, bg: '#ffd23f', fg: '#1f2340' }); mat2.position.set(0, 2.9, 1.6); g.add(mat2);
   return g;
 }
