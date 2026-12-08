@@ -32,22 +32,41 @@ test('Level 3 maze: every path tile can reach every other one', () => {
   for (const t of open.slice(1, 30)) assert.ok(nextStep(g, open[0], t), `reach ${t}`);
 });
 
-test('Level 8: the lunch pile leans, settles, and a tall pile tips more easily', async () => {
-  const { still, stepLean, shake, lean, tip, stompAt } = await import('../src/level8/tray.js');
-  // walking at a steady speed: the pile settles upright
-  let s = still();
-  for (let i = 0; i < 300; i++) stepLean(s, 0, 0, 1 / 60, 3);
-  assert.ok(lean(s) < 0.01);
-  // a hard start leans a short pile without tipping it, but tips a tall one
-  const run = (n, steady) => { const r = still(); let worst = 0; for (let i = 0; i < 120; i++) { stepLean(r, 0, i < 36 ? -5.2 : 0, 1 / 60, n, steady); worst = Math.max(worst, lean(r)); } return worst; };
-  assert.ok(run(2) < 1, 'short pile holds');
-  assert.ok(run(8) >= 1, 'tall pile tips on a hard start');
-  assert.ok(run(8, true) < run(8) * 0.7, 'STEADY calms it');
-  // a stomp nearby shakes it, one far away does nothing
-  assert.ok(stompAt(1) > stompAt(4) && stompAt(9) === 0);
-  s = shake(still(), 1, 0, 8);
-  let fell = null;
-  for (let i = 0; i < 60 && !fell; i++) { stepLean(s, 0, 0, 1 / 60, 6); fell = tip(s); }
-  assert.ok(fell && fell.x > 0.9, 'the top falls the way it was shoved');
-  assert.ok(lean(s) < 1);
+test('Level 8: lunch-line orders, scoops, serving the right kid, and hungry kids giving up', async () => {
+  const L = await import('../src/level8/lunchline.js');
+  let r = 0.3;
+  const lunch = L.newLunch({ random: () => (r = (r * 7.31 + 0.17) % 1) });
+  let ev = L.tick(lunch, 2);
+  assert.equal(ev.added.length, 1);
+  const o = lunch.orders[0];
+  assert.ok(o.items.length >= 2 && new Set(o.items).size === o.items.length);
+  // the button words
+  assert.equal(L.prompt(lunch, 'trays', null), 'TAKE TRAY');
+  assert.equal(L.prompt(lunch, 'mac', null), null);
+  const tray = { items: new Set() };
+  assert.equal(L.prompt(lunch, 'mac', tray), 'SCOOP');
+  assert.equal(L.prompt(lunch, 'milk', tray), 'ADD');
+  assert.equal(L.prompt(lunch, { seat: o.seat }, tray), 'SERVE');
+  // scoops: let go in the green
+  assert.equal(L.scoopResult(0.3), 'little');
+  assert.equal(L.scoopResult(0.7), 'just');
+  assert.equal(L.scoopResult(1), 'spill');
+  // a wrong tray is turned away, the right one is eaten
+  L.addFood(tray, o.items[0]);
+  assert.equal(L.serve(lunch, o.seat, tray).ok, false);
+  for (const f of o.items.slice(1)) assert.ok(L.addFood(tray, f).ok);
+  assert.ok(!L.addFood(tray, o.items[0]).ok, 'no doubles');
+  assert.ok(L.serve(lunch, o.seat, tray).ok);
+  assert.equal(lunch.served, 1);
+  // a kid who waits too long gives up
+  ev = L.tick(lunch, L.WAIT * 0.5);
+  const waiting = lunch.orders.length;
+  assert.ok(waiting >= 1);
+  ev = L.tick(lunch, L.WAIT * 0.9);
+  assert.ok(ev.gaveUp.length >= 1 && lunch.missed >= 1);
+  // never two orders at one seat
+  const seats = lunch.orders.map((x) => x.seat);
+  assert.equal(new Set(seats).size, seats.length);
+  L.tick(lunch, L.LUNCH_TIME);
+  assert.ok(lunch.done);
 });
