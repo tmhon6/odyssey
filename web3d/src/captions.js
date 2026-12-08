@@ -50,6 +50,7 @@ export const SOUND_CAPTIONS = {
   stairs: '👣 Footsteps on the stairs',
   boing: '🌀 Boing!',
   marble: '🔮 Clink',
+  yawn: '🥱 Yaaawn',
 };
 
 const KEY = 'odyssey-captions';
