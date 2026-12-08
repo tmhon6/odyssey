@@ -32,19 +32,41 @@ test('Level 3 maze: every path tile can reach every other one', () => {
   for (const t of open.slice(1, 30)) assert.ok(nextStep(g, open[0], t), `reach ${t}`);
 });
 
-test('Level 8: a full row clears, pieces turn and stay in bounds', async () => {
-  const { COLS, ROWS, PIECES, rotate, fits, place, clearRows } = await import('../src/level8/blocks.js');
-  let g = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-  for (let x = 0; x < COLS; x++) g = place(g, [[0, 0]], x, 0, '#fff');
-  const r = clearRows(g);
-  assert.equal(r.count, 1);
-  assert.ok(r.grid.every((row) => row.every((c) => !c)));
-  g = r.grid;
-  for (const p of PIECES) {
-    let c = p.cells;
-    for (let i = 0; i < 4; i++) c = rotate(c);
-    assert.deepEqual([...c].sort().join(), [...p.cells].sort().join(), `${p.name} turns back`);
-    assert.ok(fits(g, p.cells, 0, 0));
-    assert.ok(!fits(g, p.cells, -1, 0));
-  }
+test('Level 8: lunch-line orders, scoops, serving the right kid, and hungry kids giving up', async () => {
+  const L = await import('../src/level8/lunchline.js');
+  let r = 0.3;
+  const lunch = L.newLunch({ random: () => (r = (r * 7.31 + 0.17) % 1) });
+  let ev = L.tick(lunch, 2);
+  assert.equal(ev.added.length, 1);
+  const o = lunch.orders[0];
+  assert.ok(o.items.length >= 2 && new Set(o.items).size === o.items.length);
+  // the button words
+  assert.equal(L.prompt(lunch, 'trays', null), 'TAKE TRAY');
+  assert.equal(L.prompt(lunch, 'mac', null), null);
+  const tray = { items: new Set() };
+  assert.equal(L.prompt(lunch, 'mac', tray), 'SCOOP');
+  assert.equal(L.prompt(lunch, 'milk', tray), 'ADD');
+  assert.equal(L.prompt(lunch, { seat: o.seat }, tray), 'SERVE');
+  // scoops: let go in the green
+  assert.equal(L.scoopResult(0.3), 'little');
+  assert.equal(L.scoopResult(0.7), 'just');
+  assert.equal(L.scoopResult(1), 'spill');
+  // a wrong tray is turned away, the right one is eaten
+  L.addFood(tray, o.items[0]);
+  assert.equal(L.serve(lunch, o.seat, tray).ok, false);
+  for (const f of o.items.slice(1)) assert.ok(L.addFood(tray, f).ok);
+  assert.ok(!L.addFood(tray, o.items[0]).ok, 'no doubles');
+  assert.ok(L.serve(lunch, o.seat, tray).ok);
+  assert.equal(lunch.served, 1);
+  // a kid who waits too long gives up
+  ev = L.tick(lunch, L.WAIT * 0.5);
+  const waiting = lunch.orders.length;
+  assert.ok(waiting >= 1);
+  ev = L.tick(lunch, L.WAIT * 0.9);
+  assert.ok(ev.gaveUp.length >= 1 && lunch.missed >= 1);
+  // never two orders at one seat
+  const seats = lunch.orders.map((x) => x.seat);
+  assert.equal(new Set(seats).size, seats.length);
+  L.tick(lunch, L.LUNCH_TIME);
+  assert.ok(lunch.done);
 });
