@@ -46,8 +46,19 @@ level({
     camera.lookAt(0, 1.9, -3.9);
 
     const box3 = document.createElement('div');
-    box3.className = 'kchoices';
-    box3.style.bottom = 'calc(118px + var(--safe-b))';
+    box3.className = 'kchoices l2';
+    // The answers sit low, in one row along the bottom, so the board with the question stays clear on
+    // phones (sideways too). Bob's button moves to the bottom-right corner beside them, and sound
+    // captions sit just above the answers.
+    const css = document.createElement('style');
+    css.textContent = `
+      .kchoices.l2 { left: calc(12px + var(--safe-l)); right: calc(100px + var(--safe-r)); bottom: calc(16px + var(--safe-b));
+        transform: none; width: auto; max-width: 640px; flex-wrap: nowrap; }
+      .kchoices.l2 button { flex: 1 1 0; min-width: 0; min-height: 60px; }
+      @media (min-width: 900px) { .kchoices.l2 { left: 50%; right: auto; width: 640px; transform: translateX(-50%); } }
+      #kpad .kbtn.b { right: 0; }
+      #kcc { bottom: calc(92px + var(--safe-b)) !important; }`;
+    document.head.append(css);
     document.getElementById('khud').append(box3);
     let p, i, right, wrongs, fuseT, hints, wait, answered;
     function next() {
