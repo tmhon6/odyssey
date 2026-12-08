@@ -8,8 +8,7 @@ import { createStage, fullScreen, screenOf, params, $ } from '../stage.js';
 import { buildNight, BED, lieDown } from '../night/rooms.js';
 import { makeItem } from '../models.js';
 import { makeBus, makeToothbrush, makeTreat, makeVisorProp, makeDog, animateDog } from '../cast.js';
-import { makeKid } from '../characters.js';
-import { losePoints } from '../points.js';
+import { makeMom, makePillow, createScold, BONK_LINE } from '../momscold.js';
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
 import { mountLevelPicker } from '../levelpick.js';
@@ -77,69 +76,22 @@ async function start() {
   scene.add(dreamLight);
 
   // -- Mom: if Minu says no to Dad, she bursts in for a big (cartoon) telling-off --------------------
-  // Our own design in the game's style: a grown-up in a raspberry cardigan, hair up in a bun, holding
-  // a fluffy pillow. The pillow bonk is soft and silly; the points fly out of Minu, and that is all.
-  const mom = makeKid({ shirt: '#b0476b', pants: '#3c3550', hair: '#2a1a14', skin: '#e9bd98', shoes: '#5a2a3a', eyes: '#3b2a1c', scale: 1.3 });
-  mom.userData.head.children[0].scale.setScalar(0.86);
-  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshStandardMaterial({ color: '#2a1a14', roughness: 0.7 }));
-  bun.position.set(0, 0.17, -0.07); mom.userData.head.add(bun);
-  const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.32), new THREE.MeshStandardMaterial({ color: '#f4f1ff', roughness: 0.9 }));
-  pillow.scale.set(1, 1, 1);
-  mom.visible = false; pillow.visible = false;
+  // The same telling-off as in Level 1 (see momscold.js): a soft pillow bonk, and the points fly out.
+  const mom = makeMom(), pillow = makePillow();
+  mom.visible = false;
   scene.add(mom, pillow);
   const MOM_LINES = [
     'Mom: MINU!! Did you just say NO to your father?!',
     'Mom: Good boys say YES! Do you hear me, young man?',
-    'Mom: *BONK* with the fluffy pillow! There go your points!',
+    BONK_LINE,
     'Mom: Now. Be. Nice. Goodnight!',
   ];
-  const MOM_TIME = 7.5;
-  let momT = -1, momDone = false;
-  const PENALTY = 1000;
+  const scold = createScold({ mom, pillow, audio });
   const saidNo = (s) => /\b(no+|nope|nah|never|no way)\b/i.test(s || '') && !/\b(yes|yeah|ok|okay)\b/i.test(s || '');
-  function startMom() {
-    momT = 0; momDone = false;
-    mom.visible = true;
-    audio.play('knock');
-  }
-  function flyPoints(lost) {
-    const head = minu.userData.head.getWorldPosition(new THREE.Vector3());
-    const at = screenOf(camera, stage.W, stage.H, head.x, head.y + 0.1, head.z);
-    for (let i = 0; i < 7; i++) {
-      const st = document.createElement('div');
-      st.textContent = i === 0 ? `−${lost} ⭐` : '⭐';
-      st.style.cssText = `position:fixed;left:${at.x}px;top:${at.y}px;font:800 ${i ? 26 : 30}px system-ui,sans-serif;color:#ffd23f;text-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none;z-index:6;transition:transform 1.4s ease-out,opacity 1.4s ease-in`;
-      document.body.append(st);
-      const ang = -Math.PI / 2 + (i - 3) * 0.45;
-      requestAnimationFrame(() => { st.style.transform = `translate(${Math.cos(ang) * 160}px, ${Math.sin(ang) * 160 - 40}px) rotate(${(i - 3) * 30}deg)`; st.style.opacity = '0'; });
-      setTimeout(() => st.remove(), 1500);
-    }
-  }
+  function startMom() { scold.start(MOM_LINES, 'Mom heard that!'); }
   function updateMom(dt) {
-    if (momT < 0) return '';
-    const prev = momT;
-    momT += dt;
-    // she stands at the side of the bunk, leaning in, pillow raised over her head
     const head = minu.userData.head.getWorldPosition(new THREE.Vector3());
-    const enter = Math.min(1, momT / 0.5), leave = Math.max(0, (momT - (MOM_TIME - 0.6)) / 0.6);
-    mom.position.set(head.x + 1.55 + (1 - enter) * 1.5 + leave * 1.5, 0, head.z + 0.62);
-    mom.rotation.set(0, Math.atan2(head.x - mom.position.x, head.z - mom.position.z), 0);
-    const shake = momT < MOM_TIME - 0.6 ? Math.sin(momT * 30) * 0.04 : 0;
-    mom.userData.head.rotation.set(0.15, shake * 3, 0);
-    const [armL, armR] = mom.userData.arms;
-    const bonkAt = 4.1;
-    const swing = momT < bonkAt - 0.5 ? 0 : momT < bonkAt ? (momT - (bonkAt - 0.5)) / 0.5 : momT < bonkAt + 0.4 ? 1 - (momT - bonkAt) / 0.4 : 0;
-    // finger-wag with one hand, pillow up in the other
-    if (armL) { armL.rotation.x = -2.4 + swing * 1.9; armL.rotation.z = 0.2; }
-    if (armR) { armR.rotation.x = -1.7 + Math.sin(momT * 14) * 0.35; armR.rotation.z = -0.3; }
-    pillow.visible = momT < MOM_TIME;
-    // the pillow: held high, then a soft bonk down onto Minu's blanket
-    pillow.position.lerpVectors(new THREE.Vector3(mom.position.x - 0.1, 2.3, mom.position.z - 0.15), new THREE.Vector3(head.x + 0.25, head.y + 0.25, head.z + 0.1), swing);
-    pillow.rotation.set(0.2, 0.4, 0.3 + swing * 0.9);
-    if (prev < bonkAt && momT >= bonkAt) { audio.play('boing'); audio.play('hit'); flyPoints(losePoints(PENALTY, 'Mom heard that!')); }
-    if (prev < 0.6 && momT >= 0.6) audio.play('wrong');
-    if (momT >= MOM_TIME) { momT = -1; momDone = true; mom.visible = false; pillow.visible = false; return ''; }
-    return MOM_LINES[Math.min(MOM_LINES.length - 1, Math.floor(Math.max(0, momT - 0.4) / 1.8))];
+    return scold.update(dt, { head, screen: () => screenOf(camera, stage.W, stage.H, head.x, head.y + 0.1, head.z) });
   }
 
   // -- the timeline ------------------------------------------------------------------------------
@@ -186,7 +138,7 @@ async function start() {
   function reset() {
     t = 0;
     answer = null;
-    ut = 0; chats = 0; talkDone = false; pendingMom = false; momT = -1; momDone = false; mom.visible = false; pillow.visible = false;
+    ut = 0; chats = 0; talkDone = false; pendingMom = false; scold.stop(); mom.visible = false;
     box.hidden = true;
     veil.style.transition = 'none'; veil.style.opacity = '0';
     yesEl.style.opacity = '0';
@@ -221,7 +173,7 @@ async function start() {
       if (ut >= REPLY_AT) { line = answer.dad; dadLine = true; a = Math.min(1, (ut - REPLY_AT) * 1.5); }
     }
     let momLine = '';
-    if (momT >= 0) { momLine = momText; line = momLine; a = 1; dadLine = false; }
+    if (scold.on) { momLine = momText; line = momLine; a = 1; dadLine = false; }
     thoughtEl.classList.toggle('mom', !!momLine);
     if (thoughtEl.textContent !== line) thoughtEl.textContent = line;
     thoughtEl.style.opacity = String(a);
@@ -292,7 +244,7 @@ async function start() {
     const fov = portrait ? 62 : 44;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     // while Mom is in, the camera steps back so she is in the picture
-    momCam += ((momT >= 0 ? 1 : 0) - momCam) * Math.min(1, 1 / 60 * 3);
+    momCam += ((scold.on ? 1 : 0) - momCam) * Math.min(1, 1 / 60 * 3);
     const k = (mode === 'title' ? 0 : Math.min(1, t / T.fade)) * (1 - momCam * 0.85);
     const e = k * k * (3 - 2 * k);
     const head = minu.userData.head.getWorldPosition(new THREE.Vector3());
@@ -340,9 +292,9 @@ async function start() {
     if (mode === 'play') {
       // the dream holds still while Dad waits for an answer
       if (t >= T.ask && !answer) { t = T.ask; askDad(); }
-      else if (momT >= 0 || (pendingMom && answer && ut >= REPLY_AT + 2.2)) {
+      else if (scold.on || (pendingMom && answer && ut >= REPLY_AT + 2.2)) {
         // Mom heard Minu say no: the dream holds still while she tells him off
-        if (momT < 0) { pendingMom = false; startMom(); ut = REPLY_AT + 2.2; }
+        if (!scold.on) { pendingMom = false; startMom(); ut = REPLY_AT + 2.2; }
       } else if (answer && !talkDone) {
         // hold the dream still while they talk; after Dad answers, Minu can say something else
         ut += dt;
@@ -358,7 +310,7 @@ async function start() {
     zees();
   }, { busy: () => mode === 'play' });
   stage.resize();
-  if (params.has('shots')) window.__odyssey = { stage, begin, night, setT: (v) => { t = v; }, say: (v) => { askDad(); giveAnswer(v); }, dbg: () => ({ t, ut, momT, pendingMom, mode, talkDone }), setUT: (v) => { ut = v; }, momAt: (v) => { momT = v; } };
+  if (params.has('shots')) window.__odyssey = { stage, begin, night, setT: (v) => { t = v; }, say: (v) => { askDad(); giveAnswer(v); }, dbg: () => ({ t, ut, momT: scold.t, pendingMom, mode, talkDone }), setUT: (v) => { ut = v; }, momAt: (v) => { scold.t = v; mom.visible = v >= 0; } };
 }
 
 start().catch((err) => {
