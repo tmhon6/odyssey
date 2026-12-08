@@ -49,6 +49,7 @@ export const SOUND_CAPTIONS = {
   stairs: '👣 Footsteps on the stairs',
   boing: '🌀 Boing!',
   marble: '🔮 Clink',
+  shutter: '📸 Click! (a photo)',
 };
 
 const KEY = 'odyssey-captions';

@@ -7,7 +7,7 @@ export const DAY = [
   { n: 3, page: 'level3.html', name: 'Proteus', time: '10:30 am', who: 'Minu', blurb: 'Tag in the playground maze' },
   { n: 4, page: 'level4.html', name: 'Calypso', time: '7:30 am', who: 'Jinu', blurb: 'Get dressed, then race to school' },
   { n: 5, page: 'level5.html', name: 'Lotus Eaters', time: '9:00 am', who: 'Jinu', blurb: 'Stay awake over pillow hills' },
-  { n: 6, page: 'level6.html', name: 'Hades', time: '10:30 am', who: 'Jinu', blurb: 'Memory cards for a friend who is moving' },
+  { n: 6, page: 'level6.html', name: 'Hades', time: '10:30 am', who: 'Jinu', blurb: 'Photos of memories for a friend who is moving' },
   { n: 7, page: 'level7.html', name: 'Aeolus', time: '11:30 am', who: 'Jinu', blurb: 'Hand out drawings in the wind' },
   { n: 8, page: 'level8.html', name: 'Lestrygonians', time: '12:15 pm', who: 'Jinu', blurb: 'Stack the lunch tray' },
   { n: 9, page: 'level9.html', name: 'Scylla and Charybdis', time: '1:30 pm', who: 'Minu', blurb: 'Keep the idea bouncing' },
