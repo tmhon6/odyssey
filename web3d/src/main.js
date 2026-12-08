@@ -365,8 +365,11 @@ async function start() {
     const canThrow = !!lv.minu.holding && !lv.busy();
     if (cache.canThrow !== canThrow) { cache.canThrow = canThrow; $('throw').hidden = !canThrow; }
 
-    ui.toast.hidden = !(lv.msgT > 0 && lv.msg);
-    if (!ui.toast.hidden) set(ui.toast, 'toast', lv.msg);
+    // Mom telling Minu off (see momscold.js): her lines take over the toast, in red.
+    const scold = view.scoldLine;
+    ui.toast.hidden = !scold && !(lv.msgT > 0 && lv.msg);
+    if (!ui.toast.hidden) set(ui.toast, 'toast', scold || lv.msg);
+    ui.toast.classList.toggle('mom', !!scold);
     ui.hint.hidden = !(lv.hintT > 0 && lv.hint);
     if (!ui.hint.hidden) set(ui.hinttext, 'hint', `Bob: ${lv.hint}`);
 

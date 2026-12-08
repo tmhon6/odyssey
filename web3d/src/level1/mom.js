@@ -30,8 +30,8 @@ function missing(packed = []) {
  *   packed  - ids already in the backpack
  *   cross   - Minu has been making mischief
  *   talks   - how many lines Minu has said to her so far
- * Returns { said, mom, end }: said is Minu's line as shown, mom is her answer, and end means
- * the chat closes after it.
+ * Returns { said, mom, end, scold }: said is Minu's line as shown, mom is her answer, end means
+ * the chat closes after it, and scold (a MOM_SCOLD reason in logic.js) means she then tells him off.
  */
 export function momSays(typed, ctx = {}) {
   const said = tidy(typed);
@@ -41,7 +41,7 @@ export function momSays(typed, ctx = {}) {
   const r = (mom, end = false) => ({ said, mom, end });
 
   if (!said) return { said: 'Bye, Mom!', mom: 'Bye, sweetie! Go help your brother.', end: true };
-  if (isRude(said)) return { said: '...', mom: 'Minu! We do NOT talk like that in this house. Go help your brother, please.', end: true };
+  if (isRude(said)) return { said: '...', mom: 'Minu! We do NOT talk like that in this house.', end: true, scold: 'rude' };
 
   // Goodbye, or "OK, I'll go": she sends him off.
   if (/\b(bye|goodbye|see you|see ya|gotta go|got to go|later)\b/.test(s)) return r('Bye, honey! Love you. Now go, go, go!', true);

@@ -121,7 +121,8 @@ export function mountMomChat({ getLevel, audio, coarse, onOpen, onClose }) {
     getLevel().say(`Mom: "${r.mom}"`, 4);
     if (r.end) {
       field.blur();
-      closeT = setTimeout(close, 2200);
+      // a rude word: once the box closes, Mom comes over for a big telling-off (see momscold.js)
+      closeT = setTimeout(() => { close(); if (r.scold) getLevel().scold(r.scold); }, r.scold ? 1200 : 2200);
     }
   }
 
