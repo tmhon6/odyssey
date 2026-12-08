@@ -35,6 +35,7 @@ export const SOUND_CAPTIONS = {
   pack: '🎒 Into the backpack',
   pour: '🥣 Pouring',
   deliver: '✅ Ta-da!',
+  flutter: '📄 A drawing blows away',
   wrong: '❌ Bzzt, not that one',
   pop: '🎈 Pop',
   honk: '🚗 HONK!',
