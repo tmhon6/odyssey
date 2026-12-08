@@ -43,6 +43,7 @@ export const SOUND_CAPTIONS = {
   drum: '🥁 Boom, boom (the school band)',
   rock: '✨ A shiny rock!',
   rhino: '🦏 Rhino snorts',
+  peek: '👀 Bob turns around!',
   win: '🎉 Hooray tune',
   knock: '🚪 Knock knock',
   mad: '😡 Jinu stomps and yells',
