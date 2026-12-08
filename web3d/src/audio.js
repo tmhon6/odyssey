@@ -176,6 +176,9 @@ export function piano(freq) {
 export function addSounds(make) {
   Object.assign(SOUNDS, make({ tone: (...a) => tone(...a), noise: (...a) => noise(...a), out: () => master }));
 }
+/** The sound clock in seconds (null before the first tap unlocks sound), and how late sound reaches the ears. */
+export const now = () => (ctx ? ctx.currentTime : null);
+export const latency = () => (ctx ? Math.min(0.2, (ctx.outputLatency || 0) + (ctx.baseLatency || 0)) : 0);
 export function setTune({ melody, bass, beat = 0.3, lead = 'triangle', volume = 0.18 }) {
   MELODY = melody; BASS = bass; BEAT = beat; LEAD = lead;
   tuneVolume = volume;
