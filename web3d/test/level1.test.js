@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS, SEATS, JINU_GIFTS, JINU_PUZZLED, JINU_FROSTY, JINU_FROSTY_THANKS, MICROWAVE, MICROWAVE_MOM, ITEMS } from '../src/level1/logic.js';
+import { Level1, roomAt, walkable, ROOMS, DEMANDS, PACK, BUS_TIME, SPOTS, STAIRS, CELLAR_STAIRS, FURNITURE, KNOCK_LINES, MAD_LINE, MISCHIEF, JUNK, PUT_IN, SWITCHES, CUPBOARD_FINDS, SEATS, JINU_GIFTS, JINU_PUZZLED, JINU_FROSTY, JINU_FROSTY_THANKS, MICROWAVE, MICROWAVE_MOM, MOM_SCOLD, ITEMS } from '../src/level1/logic.js';
 
 const run = (lv, secs, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) lv.update(dt); };
 const roomName = (lv) => ROOMS[lv.room].name;
@@ -414,6 +414,9 @@ test('sneakers in the microwave come out melted and smelly, and Jinu still takes
   for (let i = 0; i < 40; i++) lv.update(0.1);
   const burnt = lv.floor.find((f) => f.id === 'burnt');
   assert.ok(burnt);
+  // the smell brings Mom for a telling-off; the morning holds still until she's done
+  assert.equal(lv.scolding, 'microwave');
+  lv.scoldDone();
   lv.use({ kind: 'item', uid: burnt.uid });
   assert.equal(holding(lv), 'burnt');
   lv.active.push(DEMANDS.findIndex((d) => d[0] === 'sneakers'));
@@ -491,8 +494,10 @@ test('the microwave: food goes mushy, everything else comes out ruined; and the 
   const melted = lv.floor.find((f) => f.id === 'meltduck');
   assert.ok(melted && melted.smoke);
   assert.match(lv.jinuSay, /SMELL|stinks|PEE-YEW/);
-  run(lv, 4);
-  assert.equal(lv.msg, MICROWAVE_MOM);
+  // Mom smells it and comes for a telling-off
+  assert.equal(lv.scolding, 'microwave');
+  assert.deepEqual(lv.events.filter((e) => e.type === 'momscold').map((e) => e.reason), ['microwave']);
+  lv.scoldDone();
   // ruined stays ruined: it goes back in and comes out the same
   assert.equal(ITEMS[melted.id], 'Melted duck');
   lv.addItem('duck', 14.4, 0, 4.2, -1);
@@ -698,4 +703,35 @@ test('things can be tucked into the big bed and put on seats', () => {
   assert.match(lv.msg, /Sweet dreams, pillow/);
   // and with empty hands, A picks the pillow back up rather than napping
   assert.equal(lv.actionWord(), 'Grab pillow');
+});
+
+test("Mom's telling-off: Jinu SUPER MAD or a stink brings her, and the morning holds still meanwhile", () => {
+  const lv = new Level1();
+  lv.place(SPOTS.door.x + 0.5, SPOTS.door.z, 1);
+  for (let i = 0; i < 10; i++) lv.useSpot('door');
+  assert.ok(lv.madT > 0);
+  assert.equal(lv.scolding, 'jinumad');
+  const e = lv.events.find((x) => x.type === 'momscold');
+  assert.equal(e.lines, MOM_SCOLD.jinumad);
+  assert.equal(e.lines.length, 4);
+  // while she's at it, the bus clock stops and Minu can't do anything
+  const clock = lv.clock;
+  run(lv, 3);
+  assert.equal(lv.clock, clock);
+  assert.ok(lv.busy());
+  // only one at a time
+  assert.equal(lv.scold('microwave'), false);
+  lv.scoldDone();
+  assert.equal(lv.scolding, null);
+  assert.ok(!lv.busy());
+  run(lv, 1);
+  assert.ok(lv.clock < clock);
+  // the 10th of any silly thing also makes Jinu SUPER MAD, so Mom comes again
+  for (let i = 0; i < 10; i++) lv.mischief('tap');
+  assert.equal(lv.scolding, 'jinumad');
+  assert.equal(lv.scolds, 2);
+  // a rude word to Mom (the talk box asks for it)
+  lv.scoldDone();
+  assert.equal(lv.scold('rude'), true);
+  assert.equal(lv.scold('nonsense'), false);
 });

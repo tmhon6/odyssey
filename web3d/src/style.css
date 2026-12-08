@@ -71,6 +71,9 @@ button { font: inherit; cursor: pointer; color: inherit; }
   border-radius: 999px; max-width: min(70vw, 420px); text-align: center; font-size: 15px;
   box-shadow: 0 4px 10px rgba(0,0,0,0.2);
 }
+/* Mom telling Minu off: red and shaking, like in Level 18 */
+#toast.mom { background: rgba(255, 240, 240, 0.97); color: #c62828; border: 3px solid #ff6b6b; font-size: 17px; animation: toastshake 0.14s infinite; }
+@keyframes toastshake { 0% { transform: translateX(-50%) rotate(-1.5deg); } 50% { transform: translateX(calc(-50% + 4px)) rotate(1.5deg); } 100% { transform: translateX(-50%) rotate(-1.5deg); } }
 #bubble {
   position: absolute; transform: translate(-50%, -100%);
   background: #fff; color: var(--ink); padding: 8px 12px; border-radius: 16px;

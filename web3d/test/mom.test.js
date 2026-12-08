@@ -25,6 +25,8 @@ test('a rude word is never shown, and Mom tells Minu off', () => {
   assert.equal(r.said, '...');
   assert.match(r.mom, /do NOT talk like that/);
   assert.equal(r.end, true);
+  assert.equal(r.scold, 'rude');                // then she comes over for a big telling-off
+  assert.equal(momSays('no thanks', ctx).scold, undefined);
 });
 
 test('pressing A by Mom opens the talk box, and the morning holds still while they talk', () => {

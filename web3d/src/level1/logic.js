@@ -252,6 +252,17 @@ export const MOM_LINES = [
   "I'm not going anywhere, honey. Go help Jinu!",
 ];
 export const MOM_CROSS = 'Minu! Stop teasing your brother and help him!';
+// Mom's big telling-off (the same one as when Minu says no to Dad in Level 18, see momscold.js):
+// she comes to Minu wherever he is, wags a finger, bonks him with a fluffy pillow and his points fly.
+// What sets her off, and what she says. The third line is the pillow bonk.
+export const MOM_SCOLD = {
+  // Jinu gets SUPER MAD (10 knocks on the bathroom door, or the 10th of any silly thing)
+  jinumad: ['Mom: MINU!! Why is your brother SCREAMING?!', 'Mom: Stop teasing Jinu! Do you hear me, young man?', 'BONK', 'Mom: Now. Be. Nice. Go help your brother!'],
+  // something that isn't food in the microwave
+  microwave: ['Mom: MINU!! What is that SMELL?!', 'Mom: Only FOOD goes in the microwave! Do you hear me, young man?', 'BONK', 'Mom: Never again, OK? Now go help your brother!'],
+  // a rude word when talking to Mom
+  rude: ['Mom: MINU!! We do NOT talk like that in this house!', 'Mom: Nice words only! Do you hear me, young man?', 'BONK', 'Mom: Now. Be. Nice. Go help your brother!'],
+};
 export const KNOCK_LINES = {
   3: "Yes, I'm STILL in here!",
   5: 'Stop knocking, Minu!',
@@ -759,6 +770,8 @@ export class Level1 {
     this.shoeToast = 0;              // sneakers in the toaster (uh oh) while this runs down
     this.momT = 0;                   // Mom turns to Minu and talks while this runs down
     this.chatting = false;           // true while the box to talk with Mom is open
+    this.scolding = null;            // what Mom is telling Minu off about (see MOM_SCOLD), while she does
+    this.scolds = 0;
     this.hint = null; this.hintT = 0;
     this.rhinoRun = null;            // x while Rhino charges
     this.stairs = null;              // { t, up } while Minu takes the stairs
@@ -829,7 +842,20 @@ export class Level1 {
     this.yell(line, 4);
     if (this.roomName === 'Upstairs hall') this.say('Jinu is SUPER MAD! 💢', 3);
     this.emit('jinumad');
+    this.scold('jinumad');
   }
+  // Mom heard (or smelled) that: she comes to Minu for a big telling-off, and the morning holds
+  // still until she's done (the page calls scoldDone). Only one at a time.
+  scold(reason) {
+    if (this.scolding || this.state !== 'play' || !MOM_SCOLD[reason]) return false;
+    this.scolding = reason;
+    this.scolds += 1;
+    this.route = null;
+    this.minu.moving = false;
+    this.emit('momscold', { reason, lines: MOM_SCOLD[reason] });
+    return true;
+  }
+  scoldDone() { this.scolding = null; }
   // One more silly thing: Jinu notices, and every 10th time he's SUPER MAD.
   mischief(kind) {
     const lines = MISCHIEF[kind];
@@ -844,7 +870,7 @@ export class Level1 {
   exists(id) { return this.minu.holding === id || this.floor.some((f) => f.id === id) || (this.jinuHas?.id === id && !this.jinuHas.used); }
   activeIds() { return this.active.map((i) => DEMANDS[i][0]); }
   item(uid) { return this.floor.find((f) => f.uid === uid); }
-  busy() { return this.state !== 'play' || this.rhinoRun !== null || this.stairs !== null; }
+  busy() { return this.state !== 'play' || this.rhinoRun !== null || this.stairs !== null || !!this.scolding; }
 
   // -- walking -----------------------------------------------------------------
   setSteer(x, z) {
@@ -1104,6 +1130,7 @@ export class Level1 {
     if (this.state === 'win' || this.state === 'honk') { this.stateT += dt; return; }
     // Talking with Mom: the morning holds still (the bus clock too) and she keeps facing Minu.
     if (this.chatting) { this.momT = Math.max(this.momT, 0.3); return; }
+    if (this.scolding) return;
 
     this.clock -= dt;
     if (this.clock <= 0) {
@@ -1149,8 +1176,7 @@ export class Level1 {
         this.say(MICROWAVE.sneakers.line, 3.5);
         this.emit('burnt');
         this.yell("What's that SMELL?! Is something BURNING?!", 3.5);
-        this.momT = 4;
-        this.momSaid = MICROWAVE_MOM;
+        if (!this.scold('microwave')) { this.momT = 4; this.momSaid = MICROWAVE_MOM; }
       }
     }
 
@@ -1454,7 +1480,7 @@ export class Level1 {
       this.say(how.line, 3.5);
       if (how.bad) {
         this.yell(['EWWW! What is that SMELL?!', "Something stinks! Minu, what did you do?!", 'PEE-YEW! I can smell it from up here!'][(this.pranks.stink = (this.pranks.stink || 0) + 1) % 3], 3.5);
-        this.momSaid = MICROWAVE_MOM;
+        if (!this.scold('microwave')) this.momSaid = MICROWAVE_MOM;
       }
       return;
     }
@@ -1599,6 +1625,7 @@ export class Level1 {
           this.talk(MAD_LINE, 4);
           this.say('Jinu is SUPER MAD! 💢', 3);
           this.emit('jinumad');
+          this.scold('jinumad');
           return true;
         }
         this.sound('knock');

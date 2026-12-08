@@ -1,12 +1,13 @@
 // Draws Level 1 in 3D. The rules live in logic.js.
 import * as THREE from 'three/webgpu';
-import { Level1, HOUSE_W, FRONT_Z, BACK_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath, SWITCHES, SEATS } from './logic.js';
+import { Level1, walkable, HOUSE_W, FRONT_Z, BACK_Z, SPOTS, ITEMS, RHINO, FLOOR_H, ROOM_SWAPS, SWAP_SPOTS, findPath, SWITCHES, SEATS } from './logic.js';
 import { buildHouse } from './house.js';
 import { buildOutdoors, buildSunbeams, shadowCeilings } from './scenery.js';
 import { decorate } from './decor.js';
 import { layoutForDay } from './layouts.js';
 import { makeKid, animateKid, makeItem, makeGuideStar, makeRhino, ball } from '../models.js';
 import * as audio from '../audio.js';
+import { makeMom, makePillow, createScold, BONK_LINE } from '../momscold.js';
 
 const DOOR_SHUT = -Math.PI / 2;
 export const JINU_AT = [4.3, 4.9];    // where Jinu waits in the bathroom
@@ -53,16 +54,18 @@ export class Level1View {
     this.root.add(this.jinu);
     // Mom, in Mom and Dad's room: a grown-up in a raspberry cardigan with her hair up in a bun
     // (the same look as in Level 18).
-    this.mom = makeKid({ shirt: '#b0476b', pants: '#3c3550', hair: '#2a1a14', skin: '#e9bd98', shoes: '#5a2a3a', eyes: '#3b2a1c', scale: 1.3 });
-    this.mom.userData.head.children[0].scale.setScalar(0.86);
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshStandardMaterial({ color: '#2a1a14', roughness: 0.7 }));
-    bun.position.set(0, 0.17, -0.07);
-    this.mom.userData.head.add(bun);
+    this.mom = makeMom();
     this.mom.position.set(SPOTS.mom.x, FLOOR_H, SPOTS.mom.z);
     this.mom.rotation.y = Math.PI / 2;
     this.mom.userData.target = { kind: 'spot', name: 'mom' };     // tap her to walk over and talk
     this.spots.mom = this.mom;
     this.root.add(this.mom);
+    // ...and when Minu does something she or Jinu really doesn't like, she comes to him for the same
+    // pillow-bonk telling-off as in Level 18 (see MOM_SCOLD in logic.js).
+    this.pillow = makePillow();
+    this.root.add(this.pillow);
+    this.scold = createScold({ mom: this.mom, pillow: this.pillow, audio });
+    this.scoldLine = '';
 
     this.guideStar = makeGuideStar();
     this.guideStar.scale.setScalar(0.9);
@@ -252,6 +255,8 @@ export class Level1View {
 
   reset() {
     this.lv = new Level1({ shuffle: this.layout.shuffle, rooms: this.layout.rooms });
+    this.scold?.stop();
+    this.scoldLine = '';
     this.arrangeRooms();
     for (const g of this.itemGroups.values()) this.root.remove(g);
     this.itemGroups.clear();
@@ -362,6 +367,7 @@ export class Level1View {
       animateKid(mo, dt, false, false, t);
       if (lv.momT > 0) mo.userData.arms[1].rotation.x = -0.9 + Math.sin(t * 6) * 0.25;
     }
+    if (this.scold.on) this.updateScold(dt);
     for (const g of this.itemGroups.values()) g.visible = g.userData.floor === vf || (g.userData.floor === 0 && vf === 1);
     for (const g of this.marbleMeshes) {
       const u = g.userData;
@@ -563,6 +569,7 @@ export class Level1View {
     if (e.type === 'jump') { this.gait.land = -0.25; this.dust(m.x, this.minuY(), m.z, 3); }
     if (e.type === 'piano') this.onPiano?.();
     if (e.type === 'momchat') this.onMomChat?.(e.line);
+    if (e.type === 'momscold') this.startScold(e.lines);
     if (e.type === 'tv') this.tvOn = e.on;
     if (e.type === 'laundry') {
       for (const p of this.parts.laundryPieces) {
@@ -665,6 +672,37 @@ export class Level1View {
 
   // For the HUD: where on screen is a 3D point? null when behind the camera.
   // Takes the rules' coordinates.
+  // Mom comes to Minu wherever he is and stands beside him (on open floor, in front of him if she
+  // can), and he turns to face her.
+  startScold(lines) {
+    const m = this.lv.minu, D = 1.25, SLIDE = 0.7;
+    const turns = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, Math.PI];
+    const fits = (a, d) => walkable(m.x + Math.sin(a) * d, m.z + Math.cos(a) * d, m.floor);
+    const a = m.face + (turns.find((k) => fits(m.face + k, D) && fits(m.face + k, D + SLIDE))
+      ?? turns.find((k) => fits(m.face + k, D)) ?? 0);
+    m.face = a;
+    this.scoldAt = { side: { x: Math.sin(a), z: Math.cos(a) }, dist: D, slide: SLIDE };
+    this.scold.start(lines.map((l) => (l === 'BONK' ? BONK_LINE : l)), 'Mom saw that!');
+  }
+
+  updateScold(dt) {
+    const head = this.root.worldToLocal(this.minu.userData.head.getWorldPosition(new THREE.Vector3()));
+    const { side, dist, slide } = this.scoldAt;
+    this.mom.visible = true;
+    this.scoldLine = this.scold.update(dt, {
+      head, floor: this.minuY(), side, dist, from: side, slide,
+      screen: () => this.screenOf(head.x, head.y + 0.1, head.z, innerWidth, innerHeight),
+    });
+    if (!this.scold.on) {
+      // back to her room
+      this.mom.visible = this.minuY() > FLOOR_H * 0.5;
+      this.mom.position.set(SPOTS.mom.x, FLOOR_H, SPOTS.mom.z);
+      this.mom.rotation.set(0, Math.PI / 2, 0);
+      this.mom.userData.head.rotation.set(0, 0, 0);
+      this.lv.scoldDone();
+    }
+  }
+
   screenOf(x, y, z, w, h) {
     const v = new THREE.Vector3(this.worldX(x), y, z).project(this.camera);
     if (v.z > 1) return null;
