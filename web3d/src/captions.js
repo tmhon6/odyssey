@@ -54,6 +54,7 @@ export const SOUND_CAPTIONS = {
   boing: '🌀 Boing!',
   marble: '🔮 Clink',
   yawn: '🥱 Yaaawn',
+  shutter: '📸 Click! (a photo)',
 };
 
 const KEY = 'odyssey-captions';
