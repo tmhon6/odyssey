@@ -2,9 +2,11 @@
 // drifts off in the bottom bunk with Bob, Yellowy and Rhino, Jinu snores up top, the things of the
 // day float through the moonlight, and Dad asks one last question. The player types Minu's answer
 // (or lets him say the book's "yes"), and Dad answers back.
+// Before Dad comes in, the camera rises to the top bunk: Jinu is dreaming too. His dream is a game
+// you play: "Go Away!", a toy tower defense on a giant bedroom floor (see goaway.js, dreamworld.js).
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
-import { createStage, fullScreen, screenOf, params, $ } from '../stage.js';
+import { createStage, fullScreen, screenOf, params, saveMemory, $ } from '../stage.js';
 import { buildNight, BED, lieDown } from '../night/rooms.js';
 import { makeItem } from '../models.js';
 import { makeBus, makeToothbrush, makeTreat, makeVisorProp, makeDog, animateDog } from '../cast.js';
@@ -14,6 +16,8 @@ import { mountSwitch, mountMute } from '../switch.js';
 import { mountLevelPicker } from '../levelpick.js';
 import { TUNES } from '../sfx.js';
 import { respond, chat, BOOK_YES, MAX_ANSWER, MAX_CHATS } from './answer.js';
+import { buildDream } from './dreamworld.js';
+import * as GA from './goaway.js';
 
 export const THOUGHTS = [
   'jinu in the bathroom again and the bus coming',
@@ -29,7 +33,14 @@ export const THOUGHTS = [
 ];
 export const YES = ['yes', 'yes', 'I', 'said', 'yes', 'I', 'will', 'yes'];
 // ask: the dream waits here for the player's answer; reply: Dad answers back.
-export const T = { thoughts: 5, dad: 70, ask: 72.5, yes: 76, reply: 80, fade: 86, end: 91 };
+// jinu: the camera goes up to the top bunk and Jinu's dream begins (the clock waits while it plays).
+export const T = { thoughts: 5, jinu: 68.5, dad: 74, ask: 76.5, yes: 80, reply: 84, fade: 90, end: 95 };
+// A bouncy music-box tune for Jinu's dream.
+const GO_AWAY_TUNE = {
+  beat: 0.2, lead: 'triangle', volume: 0.13, bass: [48, 45, 41, 43],
+  melody: [[72, 1], [76, 1], [79, 1], [76, 1], [77, 2], [74, 2], [72, 1], [74, 1], [76, 1], [72, 1], [71, 2], [0, 2],
+    [69, 1], [72, 1], [76, 1], [72, 1], [74, 2], [77, 2], [76, 1], [74, 1], [72, 1], [71, 1], [72, 2], [0, 2]],
+};
 
 async function start() {
   const stage = await createStage({
@@ -145,6 +156,7 @@ async function start() {
     thoughtEl.style.opacity = '0';
     requestAnimationFrame(() => { veil.style.transition = ''; });
     audio.setTune(TUNES.lullaby);
+    jd.reset();
   }
   function text() {
     let line = '', a = 0, dadLine = false;
@@ -172,13 +184,18 @@ async function start() {
       yesEl.style.opacity = answer.big && n === words.length && ut < REPLY_AT ? '1' : '0';
       if (ut >= REPLY_AT) { line = answer.dad; dadLine = true; a = Math.min(1, (ut - REPLY_AT) * 1.5); }
     }
+    if (jd.phase === 'look') { line = 'up in the top bunk, jinu is dreaming too'; a = Math.min(1, jd.lt * 1.5); dadLine = false; }
+    if (jd.phase === 'done' && jd.after > 0 && t < T.dad - 0.5) {
+      line = jd.won ? 'up top, jinu smiles in his sleep' : 'up top, jinu rolls over and snores';
+      a = Math.min(1, jd.after, 4.5 - (4.5 - jd.after)); dadLine = false;
+    }
     let momLine = '';
     if (scold.on) { momLine = momText; line = momLine; a = 1; dadLine = false; }
     thoughtEl.classList.toggle('mom', !!momLine);
     if (thoughtEl.textContent !== line) thoughtEl.textContent = line;
     thoughtEl.style.opacity = String(a);
     thoughtEl.classList.toggle('dad', dadLine);
-    $('demo').style.visibility = Math.floor(t) % 2 === 0 && t < T.dad ? 'visible' : 'hidden';
+    $('demo').style.visibility = Math.floor(t) % 2 === 0 && t < T.dad && !jd.inside() ? 'visible' : 'hidden';
     if (t >= T.fade) veil.style.opacity = '1';
   }
 
@@ -202,7 +219,7 @@ async function start() {
       const s = screenOf(camera, stage.W, stage.H, headAt.x + 0.1 + ph * 0.25, headAt.y + 0.2 + ph * 0.45, headAt.z);
       el.style.left = `${s.x}px`;
       el.style.top = `${s.y}px`;
-      el.style.opacity = asleep && t < T.fade ? String(Math.sin(ph * Math.PI) * 0.9) : '0';
+      el.style.opacity = asleep && t < T.fade && !jd.inside() ? String(Math.sin(ph * Math.PI) * 0.9) : '0';
       el.style.fontSize = `${14 + ph * 16}px`;
     });
   }
@@ -239,7 +256,15 @@ async function start() {
   // the camera: a slow dolly from across the room in to Minu's sleeping face
   const look = new THREE.Vector3();
   let momCam = 0;
-  function placeCamera() {
+  const jinuHead = new THREE.Vector3();
+  function placeCamera(dt) {
+    if (jd.inside()) {
+      jd.camK = Math.min(1, jd.camK + dt * 0.45);
+      const e = 1 - (1 - jd.camK) ** 3;
+      const focus = dream.placeCamera(camera, t + jd.time, e);     // (not inside ?.(): it must always run)
+      stage.post?.setFocus?.(focus);
+      return;
+    }
     const portrait = camera.aspect < 1;
     const fov = portrait ? 62 : 44;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -250,14 +275,288 @@ async function start() {
     const head = minu.userData.head.getWorldPosition(new THREE.Vector3());
     camera.position.set(BED.x + 1.3 - e * 1.35 + Math.sin(t * 0.07) * 0.1, 1.55 - e * 0.65, 1.75 - e * 1.3);
     look.set(BED.x - 0.2, 1.05, -0.9).lerp(head, e);
+    // Jinu's dream is coming: rise up to the top bunk and look at him
+    const up = jd.phase === 'look' ? Math.min(1, jd.lt / 2.4) : 0;
+    if (up > 0) {
+      const u = up * up * (3 - 2 * up);
+      jinu.userData.head.getWorldPosition(jinuHead);
+      camera.position.lerp(new THREE.Vector3(jinuHead.x + 1.0, jinuHead.y + 0.45, jinuHead.z + 0.9), u);
+      look.lerp(jinuHead, u);
+    }
     camera.lookAt(look);
     stage.post?.setFocus?.(camera.position.distanceTo(look));
   }
+
+  // -- Jinu's dream: "Go Away!" --------------------------------------------------------------------
+  const dream = buildDream();
+  scene.add(dream.group);
+  const nightBg = scene.background, dreamBg = new THREE.Color('#0d0b22');
+  const dreamFog = new THREE.Fog('#16133a', 16, 38);
+  const jdEl = $('jd'), menu = $('jd-menu'), sayEl = $('jd-say'), tipEl = $('jd-tip'), card = $('jd-card');
+  const jd = {
+    phase: 'none',      // none, look (camera up to the bunk), dark, card, play, end, leaving, done
+    lt: 0, time: 0, camK: 0, game: null, won: false, after: 0, sel: null, idle: 0, sayT: 0, tipT: 0, shooSound: 0,
+    inside() { return ['card', 'play', 'end'].includes(this.phase) || (this.phase === 'leaving' && this.lt < 0.9) || (this.phase === 'dark' && this.lt >= 0.9); },
+    holds() { return !['none', 'done'].includes(this.phase); },
+    reset() {
+      this.phase = 'none'; this.lt = 0; this.time = 0; this.camK = 0; this.after = 0; this.won = false;
+      this.game = null; this.sel = null; closeMenu();
+      dream.reset(); setWorld(false);
+      jdEl.hidden = true; card.hidden = true;
+    },
+    begin() { this.phase = 'look'; this.lt = 0; },
+    key(e) {
+      if (this.phase !== 'play') return false;
+      const k = e.key.toLowerCase();
+      if (k === 'escape' && !menu.hidden) { closeMenu(); return true; }
+      if (k === 'g') { doShout(); return true; }
+      if (k === 'm') { doMung(); return true; }
+      if (k === ' ' || k === 'n') { e.preventDefault(); nextWave(); return true; }
+      if (k >= '1' && k <= '4' && this.sel && !GA.toyAt(this.game, this.sel.c, this.sel.r)) { placeToy(GA.TOY_KEYS[+k - 1]); return true; }
+      if (k === 'u' && this.sel) { const toy = GA.toyAt(this.game, this.sel.c, this.sel.r); if (toy) { GA.upgrade(this.game, toy); closeMenu(); } return true; }
+      return false;
+    },
+    frame(dt) {
+      if (mode !== 'play') return;
+      this.lt += dt;
+      if (this.phase === 'look' && this.lt > 2.6) {
+        this.phase = 'dark'; this.lt = 0;
+        veil.style.transition = 'opacity 0.8s'; veil.style.opacity = '1';
+      } else if (this.phase === 'dark' && this.lt > 0.9 && !this.game) {
+        // behind the dark: swap the bedroom for Jinu's dream
+        setWorld(true);
+        this.game = GA.createGame({ seed: 1 + Math.floor(Math.random() * 1e6) });
+        this.time = 0; this.camK = 0;
+        audio.setTune(GO_AWAY_TUNE);
+      } else if (this.phase === 'dark' && this.lt > 1.2) {
+        this.phase = 'card'; this.lt = 0;
+        veil.style.opacity = '0';
+        showCard('intro');
+      } else if (this.phase === 'leaving' && this.lt > 0.9 && jdEl.hidden === false) {
+        jdEl.hidden = true;
+        setWorld(false);
+        audio.setTune(TUNES.lullaby);
+      } else if (this.phase === 'leaving' && this.lt > 1.2) {
+        this.phase = 'done'; this.after = 4.5;
+        veil.style.opacity = '0';
+        setTimeout(() => { veil.style.transition = ''; }, 900);
+      }
+      if (this.phase === 'done') this.after = Math.max(0, this.after - dt);
+      if (!this.inside() || !this.game) return;
+      this.time += dt;
+      const g = this.game;
+      if (this.phase === 'play') {
+        GA.step(g, dt);
+        // if Jinu just watches, Bob helps: he puts a toy down, then the first wave starts
+        if (g.wave === 0) {
+          this.idle += dt;
+          if (this.idle > 14 && !g.toys.length) { const toy = GA.helperBuild(g); if (toy) tip(`Bob put a ${GA.TOYS[toy.kind].name} down for you. Tap the floor to add more toys!`); }
+          if (this.idle > 24) nextWave();
+        }
+      }
+      for (const ev of g.events) sound(ev);
+      dream.update(dt, g, g.events, this.time, camera);
+      g.events.length = 0;
+      hud();
+    },
+  };
+  function setWorld(dreaming) {
+    night.group.visible = !dreaming;
+    for (const f of floaters) f.obj.visible = f.obj.visible && !dreaming;
+    dreamLight.visible = !dreaming;
+    dream.group.visible = dreaming;
+    scene.background = dreaming ? dreamBg : nightBg;
+    scene.fog = dreaming ? dreamFog : null;
+  }
+  function say(text, secs = 1.4) { sayEl.textContent = text; sayEl.style.opacity = '1'; jd.sayT = secs; }
+  function tip(text, secs = 5) { tipEl.textContent = text; tipEl.style.opacity = '1'; jd.tipT = secs; }
+  function sound(ev) {
+    const g = jd.game;
+    switch (ev.type) {
+      case 'build': audio.play('select'); break;
+      case 'grow': audio.play('star'); break;
+      case 'away': audio.play('back'); break;
+      case 'fling': audio.play('whoosh'); break;
+      case 'charge': audio.play('hit'); break;
+      case 'shoo': if (g.time - jd.shooSound > 0.12) { audio.play('pop'); jd.shooSound = g.time; } break;
+      case 'reach': audio.play('back'); say('Oh no!', 0.9); break;
+      case 'shout': audio.play('boom'); say('GO AWAY!', 1.3); break;
+      case 'mung': audio.play('bark'); say('Mung Mung!', 1.1); break;
+      case 'caught': audio.play('star'); break;
+      case 'falling': tip('A dream star is falling. Tap it to catch it!', 3.5); break;
+      case 'wave':
+        audio.play('bell');
+        say(ev.wave === GA.WAVES ? 'Uh oh...' : `Wave ${ev.wave}`, 1.3);
+        if (ev.wave === GA.WAVES) tip('The Big Tickle Monster is coming! Keep him away from Yellowy!', 5);
+        else if (ev.wave === 3) tip('Mung Mung can help once every wave: tap the dog button!', 5);
+        else if (ev.wave === 1) tip('Tap the floor next to the rug to put a toy down. Tap a toy to make it bigger.', 6);
+        break;
+      case 'cleared': if (ev.wave < GA.WAVES) { audio.play('chime'); say('Shoo!', 1); } break;
+      case 'win': audio.play('chime'); setTimeout(() => showCard('win'), 1200); jd.phase = 'end'; break;
+      case 'lose': audio.play('lose'); setTimeout(() => showCard('lose'), 900); jd.phase = 'end'; break;
+      default: break;
+    }
+  }
+  function hud() {
+    const g = jd.game;
+    $('jd-stars').textContent = g.stars;
+    $('jd-glow').textContent = g.glow;
+    $('jd-glow').parentElement.classList.toggle('low', g.glow <= 3);
+    $('jd-wave').textContent = `${g.wave}/${GA.WAVES}`;
+    const next = $('jd-next');
+    next.hidden = g.over || (g.active && g.wave >= GA.WAVES);
+    next.disabled = g.active;
+    const label = g.wave === 0 ? 'Start wave 1' : g.active ? `Wave ${g.wave}...` : `Next wave now (+${Math.round(g.breakT * 2)}✨)`;
+    if (next.textContent !== label) next.textContent = label;
+    $('jd-mung').hidden = !GA.mungReady(g);
+    const sh = $('jd-shout');
+    sh.disabled = g.shoutT > 0 || jd.phase !== 'play';
+    $('jd-shoutfill').style.height = `${(g.shoutT / GA.SHOUT_RECHARGE) * 100}%`;
+    jd.sayT -= 1 / 60; jd.tipT -= 1 / 60;
+    if (jd.sayT <= 0) sayEl.style.opacity = '0';
+    if (jd.tipT <= 0) tipEl.style.opacity = '0';
+    if (jd.sel && !menu.hidden) placeMenu();
+  }
+  function showCard(kind) {
+    const g = jd.game;
+    card.hidden = false; jdEl.hidden = false;
+    closeMenu();
+    if (kind === 'intro') {
+      $('jd-kicker').textContent = 'Up in the top bunk';
+      $('jd-title').innerHTML = "Jinu's dream<br /><small>Go Away!</small>";
+      $('jd-text').textContent = `Bad dreams are sneaking out of the closet: dust bunnies, lost socks, grumpy broccoli... They want to march down the rug to Jinu's bed and make Yellowy stop glowing. Tap the floor beside the rug to put Jinu's toys there, and they'll shoo the bad dreams away. Shout GO AWAY! when it gets busy. ${GA.WAVES} waves, then Jinu can sleep.`;
+      $('jd-go').textContent = 'Go away, bad dreams!';
+      $('jd-alt').textContent = "Skip Jinu's dream";
+    } else if (kind === 'win') {
+      $('jd-kicker').textContent = 'All the bad dreams are gone';
+      $('jd-title').innerHTML = 'Go away,<br /><small>and stay away!</small>';
+      $('jd-text').textContent = `Jinu shooed away ${g.shooed} bad dreams, and Yellowy is still glowing ${'💛'.repeat(Math.max(1, Math.ceil(g.glow / 2)))}. Jinu turns over and smiles in his sleep.`;
+      $('jd-go').textContent = "Back to Minu's dream";
+      $('jd-alt').textContent = 'Play Jinu’s dream again';
+      jd.won = true;
+      saveMemory({ jinuDream: { won: true, glow: g.glow } });
+    } else {
+      $('jd-kicker').textContent = `Wave ${g.wave}`;
+      $('jd-title').innerHTML = 'Yellowy’s light went out<br /><small>The bad dreams got to the bed</small>';
+      $('jd-text').textContent = 'Jinu rolls over and mumbles "go away..." Try again? Put more toys down near the rug, make them bigger, and save the GO AWAY! shout for when lots of critters are close.';
+      $('jd-go').textContent = 'Try again';
+      $('jd-alt').textContent = 'Let Jinu sleep';
+    }
+    card.dataset.kind = kind;
+  }
+  function startPlay() {
+    card.hidden = true;
+    if (card.dataset.kind === 'lose') {
+      dream.reset(); jd.game = GA.createGame({ seed: 1 + Math.floor(Math.random() * 1e6) });
+    }
+    jd.phase = 'play'; jd.idle = 0;
+    audio.unlock();
+    tip('Tap the floor next to the rug to put a toy down.', 5);
+  }
+  function leaveDream() {
+    card.hidden = true; closeMenu();
+    jd.phase = 'leaving'; jd.lt = 0;
+    veil.style.transition = 'opacity 0.8s'; veil.style.opacity = '1';
+  }
+  $('jd-go').onclick = () => {
+    const kind = card.dataset.kind;
+    if (kind === 'win') leaveDream();
+    else startPlay();
+  };
+  $('jd-alt').onclick = () => {
+    const kind = card.dataset.kind;
+    if (kind === 'win') { card.dataset.kind = 'lose'; startPlay(); jd.won = true; }
+    else leaveDream();
+  };
+  $('jd-skip').onclick = () => leaveDream();
+  function nextWave() { if (jd.phase === 'play' && GA.sendWave(jd.game)) closeMenu(); }
+  function doShout() { if (jd.phase === 'play') GA.shout(jd.game); }
+  function doMung() { if (jd.phase === 'play') GA.callMung(jd.game); }
+  $('jd-next').onclick = nextWave;
+  $('jd-shout').onclick = doShout;
+  $('jd-mung').onclick = doMung;
+
+  // tapping the floor: catch a star, open a toy's menu, or choose a toy for an empty square
+  const canvas = $('view');
+  function ndc(e) { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (jd.phase !== 'play') return;
+    const g = jd.game;
+    // a falling star close to the tap?
+    for (const [, sm] of dream.starMeshes) {
+      const p = sm.m.getWorldPosition(new THREE.Vector3());
+      const sp = screenOf(camera, stage.W, stage.H, p.x, p.y, p.z);
+      if (Math.hypot(sp.x - e.clientX, sp.y - e.clientY) < 48) { GA.catchStar(g, sm.s.id); return; }
+    }
+    const [x, y] = ndc(e);
+    const cell = dream.cellAt(x, y, camera);
+    if (!cell || cell.c < 0 || cell.r < 0 || cell.c >= GA.COLS || cell.r >= GA.ROWS) { closeMenu(); return; }
+    if (jd.sel && jd.sel.c === cell.c && jd.sel.r === cell.r && !menu.hidden) { closeMenu(); return; }
+    const toy = GA.toyAt(g, cell.c, cell.r);
+    if (toy) openMenu(cell, toy);
+    else if (GA.canBuild(g, cell.c, cell.r)) openMenu(cell, null);
+    else { closeMenu(); tip('That’s the rug. The bad dreams walk there! Put toys next to it.', 3); dream.highlight(cell, false); setTimeout(() => { if (!jd.sel) dream.highlight(null); }, 500); }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (jd.phase !== 'play' || e.pointerType !== 'mouse' || jd.sel) return;
+    const [x, y] = ndc(e);
+    const cell = dream.cellAt(x, y, camera);
+    const ok = cell && GA.canBuild(jd.game, cell.c, cell.r);
+    dream.highlight(cell && cell.c >= 0 && cell.r >= 0 && cell.c < GA.COLS && cell.r < GA.ROWS ? cell : null, !!ok || !!(cell && GA.toyAt(jd.game, cell.c, cell.r)));
+  });
+  function openMenu(cell, toy) {
+    const g = jd.game;
+    jd.sel = cell;
+    dream.highlight(cell, true);
+    dream.showSpots(!toy);
+    if (toy) {
+      const d = GA.TOYS[toy.kind];
+      menu.innerHTML = `<h3>${d.name}${toy.l ? ' (big)' : ''}</h3><p>${d.what}</p>`
+        + `<button data-act="up" ${toy.l || g.stars < d.up ? 'disabled' : ''}><b>${toy.l ? 'As big as it gets' : 'Make it bigger'}</b><em>${toy.l ? '' : `${d.up} ✨`}</em><small>${toy.l ? '' : 'Stronger and reaches further'}</small></button>`
+        + `<button data-act="away"><b>Put it away</b><em>+${GA.refund(toy)} ✨</em><small>Get some stars back</small></button>`
+        + '<button class="close" data-act="close">Close</button>';
+    } else {
+      menu.innerHTML = '<h3>Put a toy here</h3>' + GA.TOY_KEYS.map((k, i) => {
+        const d = GA.TOYS[k];
+        return `<button data-toy="${k}" ${g.stars < d.cost ? 'disabled' : ''}><b>${i + 1}. ${d.name}</b><em>${d.cost} ✨</em><small>${d.what}</small></button>`;
+      }).join('') + '<button class="close" data-act="close">Close</button>';
+    }
+    menu.hidden = false;
+    placeMenu();
+  }
+  function placeMenu() {
+    const p = dream.worldOf(jd.sel.c + 0.5, jd.sel.r + 0.5);
+    const sp = screenOf(camera, stage.W, stage.H, p.x, p.y, p.z);
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    const x = Math.max(8, Math.min(stage.W - w - 8, sp.x - w / 2));
+    const below = sp.y + 30 + h < stage.H - 100;
+    const y = below ? sp.y + 30 : Math.max(60, sp.y - h - 30);
+    menu.style.left = `${x}px`; menu.style.top = `${y}px`;
+  }
+  function closeMenu() { menu.hidden = true; jd.sel = null; dream.highlight(null); dream.showSpots(false); }
+  function placeToy(kind) {
+    if (!jd.sel) return;
+    if (GA.build(jd.game, kind, jd.sel.c, jd.sel.r)) closeMenu();
+  }
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const g = jd.game;
+    if (b.dataset.toy) placeToy(b.dataset.toy);
+    else if (b.dataset.act === 'close') closeMenu();
+    else {
+      const toy = GA.toyAt(g, jd.sel.c, jd.sel.r);
+      if (toy && b.dataset.act === 'up') GA.upgrade(g, toy);
+      if (toy && b.dataset.act === 'away') GA.putAway(g, toy);
+      closeMenu();
+    }
+  });
 
   // -- screens -----------------------------------------------------------------------------------
   const screens = ['title', 'paused', 'end'];
   function show(id) {
     for (const s of screens) $(s).hidden = s !== id;
+    jdEl.style.visibility = id ? 'hidden' : '';     // Jinu's dream hides behind the pause card
     $('hud').hidden = id === 'title';
   }
   const goFull = fullScreen($('full'));
@@ -282,7 +581,9 @@ async function start() {
   $('sound').onclick = () => audio.setMuted(!audio.isMuted());
   $('quality').onclick = () => stage.nextQuality();
   window.addEventListener('keydown', (e) => {
+    if (e.target?.closest?.('input')) return;
     if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) begin();
+    else if (mode === 'play' && jd.key(e)) { /* Jinu's dream used the key */ }
     else if (mode === 'play' && e.key === 'Escape') $('pause').click();
     else if (mode === 'paused' && e.key === 'Escape') $('resume').click();
   });
@@ -291,7 +592,9 @@ async function start() {
   stage.run((dt) => {
     if (mode === 'play') {
       // the dream holds still while Dad waits for an answer
-      if (t >= T.ask && !answer) { t = T.ask; askDad(); }
+      if (t >= T.jinu && jd.phase === 'none') jd.begin();
+      if (jd.holds()) { /* Jinu's dream is playing: the bedroom clock waits */ }
+      else if (t >= T.ask && !answer) { t = T.ask; askDad(); }
       else if (scold.on || (pendingMom && answer && ut >= REPLY_AT + 2.2)) {
         // Mom heard Minu say no: the dream holds still while she tells him off
         if (!scold.on) { pendingMom = false; startMom(); ut = REPLY_AT + 2.2; }
@@ -305,12 +608,13 @@ async function start() {
       if (t >= T.fade - 1 && !faded) { faded = true; audio.fadeMusic(4); }
       if (t >= T.end) { mode = 'end'; audio.music(false); show('end'); faded = false; }
     }
-    animate(dt);
-    placeCamera();
+    if (!jd.inside()) animate(dt);
+    jd.frame(dt);
+    placeCamera(dt);
     zees();
   }, { busy: () => mode === 'play' });
   stage.resize();
-  if (params.has('shots')) window.__odyssey = { stage, begin, night, setT: (v) => { t = v; }, say: (v) => { askDad(); giveAnswer(v); }, dbg: () => ({ t, ut, momT: scold.t, pendingMom, mode, talkDone }), setUT: (v) => { ut = v; }, momAt: (v) => { scold.t = v; mom.visible = v >= 0; } };
+  if (params.has('shots')) window.__odyssey = { stage, begin, night, jd, GA, dream, setT: (v) => { t = v; }, say: (v) => { askDad(); giveAnswer(v); }, dbg: () => ({ t, ut, momT: scold.t, pendingMom, mode, talkDone }), setUT: (v) => { ut = v; }, momAt: (v) => { scold.t = v; mom.visible = v >= 0; } };
 }
 
 start().catch((err) => {
