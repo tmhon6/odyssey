@@ -1,14 +1,14 @@
-// Level 16: Eumaeus, 8:45 pm. Dad comes home from his trip, the way Odysseus came home in disguise:
+// Level 16: Eumaeus, 8:45 pm. Appa comes home from his trip, the way Odysseus came home in disguise:
 // nobody knows which car he is in. A rainy night told in four parts:
-//   1. Watch for Dad: cars swish past the window; Dad texts clues; press A when it's his ride.
+//   1. Watch for Appa: cars swish past the window; Appa texts clues; press A when it's his ride.
 //      Wrong cars set Mung Mung barking (three paws, then the level is lost). Bob can help once.
 //   2. Home! The door creaks, and Mung Mung, the big black dog, gets there first (he's the Argos here).
-//   3. The late snack: run round the kitchen fetching what Dad asked for, before his tummy gives up.
+//   3. The late snack: run round the kitchen fetching what Appa asked for, before his tummy gives up.
 //      Mung Mung follows the food and snatches it if he gets close ("Sit!" or a treat in his bowl help);
 //      the toast has to pop golden and the milk has to stop at the line.
-//   4. Dad's tall tales at the table: true, or is he teasing? (He tugs his ear when he fibs.) Minu is
-//      so sleepy: tap A to blink, or he nods off; three times and Dad carries him up to bed.
-// Then Minu tells Dad the best part of the day, picked from the levels played earlier.
+//   4. Appa's tall tales at the table: true, or is he teasing? (He tugs his ear when he fibs.) Minu is
+//      so sleepy: tap A to blink, or he nods off; three times and Appa carries him up to bed.
+// Then Minu tells Appa the best part of the day, picked from the levels played earlier.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, textPlane, THREE, audio, animateKid, mat, clamp, turnTo, rng } from '../kit/kit.js';
 import { SOUND_CAPTIONS } from '../captions.js';
@@ -29,39 +29,39 @@ audio.addSounds(({ tone, noise }) => ({
 }));
 Object.assign(SOUND_CAPTIONS, {
   car: '🚗 A car swishes by in the rain',
-  buzz: '📱 Bzz bzz: a text from Dad',
+  buzz: '📱 Bzz bzz: a text from Appa',
   creak: '🚪 Creeeak… the front door',
   gulp: '🐶 Gulp! Mung Mung gobbled it',
   toastpop: '🍞 Pop! Up comes the toast',
-  laugh: '😄 Dad laughs',
+  laugh: '😄 Appa laughs',
   snore: '😴 Zzz… Minu nods off',
-  rumble: '😋 Dad\'s tummy rumbles',
-  flash: '💡 Blink blink: Dad flashes his lights',
+  rumble: '😋 Appa\'s tummy rumbles',
+  flash: '💡 Blink blink: Appa flashes his lights',
 });
 
-// what Minu (or Jinu) can tell Dad, for each level already played today
+// what Minu (or Jinu) can tell Appa, for each level already played today
 const DAY_TALK = {
-  12: ['the big kid at the park', 'Minu: "A big kid was mean at the park. I stood up to him, and Rhino helped."', 'Dad: "Brave AND kind. I\'m really proud of you."'],
-  13: ['the fireworks', 'Minu: "We found Jinu\'s lost shoe by the light of the fireworks! Kasper helped."', 'Dad: "Fireworks AND a treasure hunt? What a night."'],
-  14: ['the new baby', 'Jinu: "The baby next door is SO small. She smiled at me!"', 'Dad: "You\'ll be a great big buddy for her."'],
-  10: ['walking home', 'Minu: "I walked Jinu home and held his hand the whole way."', 'Dad: "That\'s what big brothers do. Thank you, Minu."'],
-  4: ['the race to school', 'Jinu: "I drove a race car to school! Vroom vroom!"', 'Dad: "A race car? I need a ride tomorrow!"'],
-  6: ['Leo\'s goodbye album', 'Jinu: "I took photos for Leo\'s goodbye album. He\'s moving away."', 'Dad: "That was kind. Leo will keep it forever."'],
-  15: ['the silly party', 'Jinu: "I ate SO much cake. I had bunny ears!"', 'Dad: "That explains the frosting on your nose."'],
-  3: ['tag at recess', 'Minu: "I tagged EVERYONE in the playground maze."', 'Dad: "Nobody can outrun you, huh?"'],
-  11: ['the music game', 'Minu: "We played the game music perfectly, then got out the door."', 'Dad: "My little rock stars."'],
-  2: ['the math quiz', 'Minu: "I did a whole math quiz against the clock!"', 'Dad: "Numbers at top speed. That\'s my boy."'],
-  7: ['show and tell', 'Jinu: "Everybody got one of my drawings!"', 'Dad: "Save one for me, okay? For my office."'],
-  9: ['the library debate', 'Minu: "I won a debate in the library!"', 'Dad: "Quietly, I hope. Shhh!"'],
+  12: ['the big kid at the park', 'Minu: "A big kid was mean at the park. I stood up to him, and Rhino helped."', 'Appa: "Brave AND kind. I\'m really proud of you."'],
+  13: ['the fireworks', 'Minu: "We found Jinu\'s lost shoe by the light of the fireworks! Kasper helped."', 'Appa: "Fireworks AND a treasure hunt? What a night."'],
+  14: ['the new baby', 'Jinu: "The baby next door is SO small. She smiled at me!"', 'Appa: "You\'ll be a great big buddy for her."'],
+  10: ['walking home', 'Minu: "I walked Jinu home and held his hand the whole way."', 'Appa: "That\'s what big brothers do. Thank you, Minu."'],
+  4: ['the race to school', 'Jinu: "I drove a race car to school! Vroom vroom!"', 'Appa: "A race car? I need a ride tomorrow!"'],
+  6: ['Leo\'s goodbye album', 'Jinu: "I took photos for Leo\'s goodbye album. He\'s moving away."', 'Appa: "That was kind. Leo will keep it forever."'],
+  15: ['the silly party', 'Jinu: "I ate SO much cake. I had bunny ears!"', 'Appa: "That explains the frosting on your nose."'],
+  3: ['tag at recess', 'Minu: "I tagged EVERYONE in the playground maze."', 'Appa: "Nobody can outrun you, huh?"'],
+  11: ['the music game', 'Minu: "We played the game music perfectly, then got out the door."', 'Appa: "My little rock stars."'],
+  2: ['the math quiz', 'Minu: "I did a whole math quiz against the clock!"', 'Appa: "Numbers at top speed. That\'s my boy."'],
+  7: ['show and tell', 'Jinu: "Everybody got one of my drawings!"', 'Appa: "Save one for me, okay? For my office."'],
+  9: ['the library debate', 'Minu: "I won a debate in the library!"', 'Appa: "Quietly, I hope. Shhh!"'],
 };
 
 level({
   n: 16,
-  intro: 'It\'s raining, and Dad is coming home from his trip tonight! But which car is his? Watch the street, then make Dad a late snack (watch out for Mung Mung) and hear his stories. Are they true, or is Dad teasing?',
+  intro: 'It\'s raining, and Appa is coming home from his trip tonight! But which car is his? Watch the street, then make Appa a late snack (watch out for Mung Mung) and hear his stories. Are they true, or is Appa teasing?',
   how: [
-    '<b>Window:</b> Dad texts clues about his ride. Press <b>A</b> (or Space) when his car is in the window. Wrong cars make Mung Mung bark: 3 paws 🐾. <b>B</b> asks Bob for help once.',
+    '<b>Window:</b> Appa texts clues about his ride. Press <b>A</b> (or Space) when his car is in the window. Wrong cars make Mung Mung bark: 3 paws 🐾. <b>B</b> asks Bob for help once.',
     '<b>Kitchen:</b> move with the left thumb (or WASD). <b>A</b> picks up, puts down and pours (hold). <b>B</b> tells Mung Mung "Sit!" before he gobbles the food.',
-    '<b>Table:</b> is Dad\'s story true or a tall tale? Tap your answer (or 1 / 2). Minu is SO sleepy: tap <b>A</b> to blink awake.',
+    '<b>Table:</b> is Appa\'s story true or a tall tale? Tap your answer (or 1 / 2). Minu is SO sleepy: tap <b>A</b> to blink awake.',
   ],
   a: 'A', b: 'B',
   tune: { beat: 0.48, lead: 'sine', volume: 0.12, bass: [45, 41, 48, 43], melody: [[64, 2], [67, 1], [69, 1], [72, 2], [71, 2], [69, 2], [67, 1], [64, 1], [62, 4], [64, 2], [65, 2], [67, 4], [0, 2]] },
@@ -227,7 +227,7 @@ level({
     scene.add(box(0.5, 0.3, 0.32, '#8a5a3a', [3.0, 1.11, -4.1]));                                                                       // bread box
     for (let i = 0; i < 3; i++) scene.add(cyl(0.06, 0.05, 0.16, mat('#cfe6f0', { opacity: 0.55, rough: 0.05 }), [1.4 + i * 0.16, 1.04, -4.5]));
     scene.add(cyl(0.16, 0.13, 0.03, '#ffffff', [1.6, 0.99, -4.15]));
-    // a soft glowing ring on the spot that has the next thing Dad needs
+    // a soft glowing ring on the spot that has the next thing Appa needs
     const RING_MAT = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.55, depthWrite: false });
     const rings = [0, 1, 2].map(() => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 32), RING_MAT); r.rotation.x = Math.PI / 2; r.visible = false; scene.add(r); return r; });
     // hearts for happy moments: one InstancedMesh
@@ -240,7 +240,7 @@ level({
       for (const b of hbits) if (b.life <= 0 && made < n) { made++; b.p.copy(at); b.v.set((rand() - 0.5) * 3, 2 + rand() * 2.5, (rand() - 0.5) * 3); b.life = 1.4; }
     }
 
-    // -- the HUD: Dad's texts, a meter, the text box, answer buttons, eyelids --------------------------
+    // -- the HUD: Appa's texts, a meter, the text box, answer buttons, eyelids --------------------------
     const hud = $('khud');
     const phone = document.createElement('div');
     phone.style.cssText = 'position:absolute;left:calc(10px + var(--safe-l));top:calc(108px + var(--safe-t));width:min(62vw,300px);display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:2';
@@ -267,7 +267,7 @@ level({
     const tb = document.createElement('div'); tb.className = 'kbox'; tb.hidden = true; hud.append(tb);
     const choices = document.createElement('div'); choices.className = 'kchoices'; hud.append(choices);
     const lids = [0, 1].map((j) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;right:0;${j ? 'bottom' : 'top'}:0;height:0;background:#000;pointer-events:none;transition:height .12s`; document.body.insertBefore(d, hud); return d; });
-    // the text box sits low, over the answers; at the table it goes up top so Dad's face stays in view
+    // the text box sits low, over the answers; at the table it goes up top so Appa's face stays in view
     function place(withChoices) {
       if (part === 4) { tb.style.top = 'calc(58px + var(--safe-t))'; tb.style.bottom = 'auto'; }
       else { tb.style.top = 'auto'; tb.style.bottom = withChoices ? 'calc(214px + var(--safe-b))' : 'calc(126px + var(--safe-b))'; }
@@ -329,7 +329,7 @@ level({
       tb.hidden = true; choices.innerHTML = ''; meter.hidden = true; phone.innerHTML = '';
       for (const r of rings) r.visible = false;
       input.setB(n === 1 ? 'Bob' : n === 3 ? 'Sit!' : '');
-      input.setA(n === 1 ? 'A<small>THAT\'S DAD</small>' : n === 3 ? 'A<small>GRAB · GIVE</small>' : n === 4 ? 'A<small>BLINK</small>' : 'A');
+      input.setA(n === 1 ? 'A<small>THAT\'S APPA</small>' : n === 3 ? 'A<small>GRAB · GIVE</small>' : n === 4 ? 'A<small>BLINK</small>' : 'A');
       if (n === 1) {
         dadCar = R.pickDadCar(rand); w = { carsSeen: 0, cluesOut: 0, sinceClues: 0, dadDue: 1 + Math.floor(rand() * 3) };
         paws = R.PAWS; bobUsed = false; caught = null; spawnT = 1.2; wrongCars = 0;
@@ -343,17 +343,17 @@ level({
         camPos.set(-4.5, 1.8, -1.5); camLook.set(-4.5, 1.2, -11);
         setHeld(null);
         for (const m of Object.values(onTable)) m.visible = false;
-        k.goal('Watch for Dad\'s car');
+        k.goal('Watch for Appa\'s car');
       } else if (n === 2) {
         dad.visible = true;
         const lines = [
-          { t: 2.6, say: 'Dad\'s ride pulls up outside. <b>Blink, blink</b> go the lights.', on: () => k.play('flash') },
+          { t: 2.6, say: 'Appa\'s ride pulls up outside. <b>Blink, blink</b> go the lights.', on: () => k.play('flash') },
           { t: 3.2, say: '<b>*creak*</b> The front door opens… and <b>Mung Mung</b> is there first! He knows that smell.', on: () => { k.play('creak'); setTimeout(() => k.play('bark'), 500); } },
-          { t: 2.8, say: '<b>Jinu:</b> "DADDY!!!" <b>Minu:</b> "Dad! You\'re home!"', on: () => { burst(new THREE.Vector3(-1.2, 1.8, -3.4), 30); k.play('wag'); } },
-          { t: 0, say: '<b>Dad:</b> "Hey, buddy! Hi, boys! I missed you SO much. And I\'m starving. Make me a late snack?"', ask: Object.entries(R.SNACKS).map(([id, s]) => [s.label, id]) },
+          { t: 2.8, say: '<b>Jinu:</b> "DADDY!!!" <b>Minu:</b> "Appa! You\'re home!"', on: () => { burst(new THREE.Vector3(-1.2, 1.8, -3.4), 30); k.play('wag'); } },
+          { t: 0, say: '<b>Appa:</b> "Hey, buddy! Hi, boys! I missed you SO much. And I\'m starving. Make me a late snack?"', ask: Object.entries(R.SNACKS).map(([id, s]) => [s.label, id]) },
         ];
         script = lines; scriptI = -1; scriptT = 0;
-        k.goal('Dad is home!'); k.score(null);
+        k.goal('Appa is home!'); k.score(null);
       } else if (n === 3) {
         snack ??= 'cookies';
         need = R.SNACKS[snack].steps.slice(); done = new Set();
@@ -369,8 +369,8 @@ level({
         dog.position.set(4.6, 0, -0.4);
         bob.position.set(2.65, 0.84, 1.55); bob.rotation.y = 0.4;
         for (const c of cars) { c.visible = false; c.userData.state = 'off'; }
-        k.goal(`Make Dad's snack: ${snack === 'cookies' ? 'milk and cookies' : 'toast and jam'}`);
-        k.big('Snack time!<small>Bring 3 things before Dad\'s tummy gives up</small>', 2.4);
+        k.goal(`Make Appa's snack: ${snack === 'cookies' ? 'milk and cookies' : 'toast and jam'}`);
+        k.big('Snack time!<small>Bring 3 things before Appa\'s tummy gives up</small>', 2.4);
       } else if (n === 4) {
         tales = R.pickTales(rand); taleI = -1; taleT = 0; typed = 0; answered = true; talesRight = 0;
         sleepy = 0; dozes = 0; dozeT = 0; earHint = false;
@@ -383,7 +383,7 @@ level({
         bob.position.set(2.55, 0.84, 1.6); bob.rotation.y = 0.6;
         for (const r of rings) r.visible = false;
         k.goal('True, or a tall tale?');
-        k.big('Dad\'s tall tales<small>True, or is he teasing?</small>', 2.4);
+        k.big('Appa\'s tall tales<small>True, or is he teasing?</small>', 2.4);
         nextTale(1.8);
       } else if (n === 5) {
         meter.hidden = true;
@@ -395,13 +395,13 @@ level({
           return [label, n2 === 4 && mem.level4?.place === 1 ? ['the race to school', 'Jinu: "I WON the race to school! Vroom vroom!"', reply][1] + '|' + reply : `${line}|${reply}`];
         });
         script = [
-          { t: 0, say: '<b>Dad:</b> "Okay, my turn to listen. What was the best part of YOUR day?"', ask: opts },
+          { t: 0, say: '<b>Appa:</b> "Okay, my turn to listen. What was the best part of YOUR day?"', ask: opts },
           { t: 3.4, say: '', fromPick: true },
-          { t: 3.4, say: 'Mung Mung puts his big head on Dad\'s knee and sighs a happy doggy sigh.', on: () => k.play('wag') },
-          { t: 3.0, say: '<b>Dad:</b> "I\'m so glad to be home. Alright, sleepyheads: teeth, then bed."', on: () => burst(new THREE.Vector3(3.5, 1.8, 1.2), 24) },
+          { t: 3.4, say: 'Mung Mung puts his big head on Appa\'s knee and sighs a happy doggy sigh.', on: () => k.play('wag') },
+          { t: 3.0, say: '<b>Appa:</b> "I\'m so glad to be home. Alright, sleepyheads: teeth, then bed."', on: () => burst(new THREE.Vector3(3.5, 1.8, 1.2), 24) },
         ];
         scriptI = -1; scriptT = 0;
-        k.goal('Tell Dad about your day'); k.score(null);
+        k.goal('Tell Appa about your day'); k.score(null);
       }
     }
 
@@ -409,11 +409,11 @@ level({
     function revealClue(byBob) {
       if (w.cluesOut === 0) {
         const c = R.COLORS.find((x) => x.id === dadCar.color);
-        text(byBob ? `<b>Bob</b> peeks at Mom's phone: "Psst! It's a <b>${c.name}</b> car!"` : `<b>Dad:</b> It's a <b>${c.name}</b> car. 🚗`);
+        text(byBob ? `<b>Bob</b> peeks at Mom's phone: "Psst! It's a <b>${c.name}</b> car!"` : `<b>Appa:</b> It's a <b>${c.name}</b> car. 🚗`);
       } else if (w.cluesOut === 1) {
         const r = R.ROOFS.find((x) => x.id === dadCar.roof);
         const what = r.id === 'none' ? 'And <b>nothing</b> on the roof.' : `With <b>${r.name}</b> on the roof!`;
-        text(byBob ? `<b>Bob</b> peeks again: "${what.replace(/<\/?b>/g, '')}"` : `<b>Dad:</b> ${what} Almost there!`);
+        text(byBob ? `<b>Bob</b> peeks again: "${what.replace(/<\/?b>/g, '')}"` : `<b>Appa:</b> ${what} Almost there!`);
       }
       w.cluesOut++;
       if (w.cluesOut === 2) w.sinceClues = 0;
@@ -421,7 +421,7 @@ level({
     function spawnCar() {
       const g = cars.find((c) => c.userData.state === 'off');
       if (!g) return;
-      // never two of Dad's rides on the road at once
+      // never two of Appa's rides on the road at once
       const dadOnRoad = cars.some((c) => c.userData.state === 'drive' && c.userData.car?.dad);
       const car = R.nextCar(rand, dadCar, dadOnRoad ? { ...w, cluesOut: 0 } : w);
       dressCar(g, car);
@@ -436,7 +436,7 @@ level({
       if (w.cluesOut >= 2) w.sinceClues++;
       if (car.dad && !caught) {
         paws--; wrongCars++;
-        text('<b>Dad:</b> Oops, we drove right past the house! 🙃 Going round the block.');
+        text('<b>Appa:</b> Oops, we drove right past the house! 🙃 Going round the block.');
         w.sinceClues = 0; w.dadDue = 2;
         k.play('wrong');
         if (paws <= 0) return lostWindow();
@@ -446,7 +446,7 @@ level({
     }
     function lostWindow() {
       retryAt = 1;
-      k.lose('Mung Mung barked at so many cars that he\'s all barked out. Read Dad\'s texts closely: both the color AND the roof have to match!', 'Not that car!');
+      k.lose('Mung Mung barked at so many cars that he\'s all barked out. Read Appa\'s texts closely: both the color AND the roof have to match!', 'Not that car!');
     }
     function pressWindow() {
       // the car nearest the middle of the window
@@ -461,14 +461,14 @@ level({
       if (!best) { k.say('No car in the window right now. Wait for one!', 1.6); return; }
       if (R.isDad(best.userData.car, dadCar)) {
         caught = best; best.userData.state = 'stop'; best.userData.flash = 1.4;
-        k.play('star'); k.big('That\'s Dad! 🎉', 1.8);
+        k.play('star'); k.big('That\'s Appa! 🎉', 1.8);
         burst(new THREE.Vector3(minu.position.x, 2, minu.position.z - 0.3), 20);
         partT = 0;
       } else {
         paws--; wrongCars++; barkT = 1.6;
         k.play('bark');
         const m = R.matches(best.userData.car, dadCar);
-        k.say(m ? 'Mung Mung barks: WOOF! Close, but that\'s not Dad. Check both clues!' : 'Mung Mung barks: WOOF WOOF! A stranger! That\'s not Dad.', 2.4);
+        k.say(m ? 'Mung Mung barks: WOOF! Close, but that\'s not Appa. Check both clues!' : 'Mung Mung barks: WOOF WOOF! A stranger! That\'s not Appa.', 2.4);
         best.userData.honk = true;
         if (paws <= 0) lostWindow();
       }
@@ -476,8 +476,8 @@ level({
     function updateWindow(dt) {
       if (!w.hello) {
         w.hello = true;
-        text('<b>Dad:</b> Landed! 🛬 Getting a ride home now. Watch for me at the window!');
-        k.big('Which car is Dad\'s?<small>Read his texts, then press A</small>', 2.4);
+        text('<b>Appa:</b> Landed! 🛬 Getting a ride home now. Watch for me at the window!');
+        k.big('Which car is Appa\'s?<small>Read his texts, then press A</small>', 2.4);
       }
       if (!caught) {
         spawnT -= dt;
@@ -510,14 +510,14 @@ level({
     }
     function updateGoal() {
       const list = R.SNACKS[snack].steps.map((id) => `${done.has(id) ? '✅' : ICON[id]}`).join(' ');
-      k.goal(`Dad's snack: ${list}`);
+      k.goal(`Appa's snack: ${list}`);
     }
     function deliver() {
       const id = carrying === 'toast' ? 'bread' : carrying;
-      if (!need.includes(id) || done.has(id)) { k.say(`Dad: "Thanks, but I don't need ${NAME[carrying]}."`, 1.8); return; }
-      if (id === 'bread' && carrying === 'bread') { k.say('Dad: "Raw bread? Toast it first, please! 🍞"', 1.8); return; }
-      if (id === 'milk' && !done.has('glass')) { k.say('Dad: "Milk… into what? Bring a glass first! 🥛"', 1.8); return; }
-      if (id === 'jam' && !done.has('plate')) { k.say('Dad: "Jam on the table? A plate first, please! 🍽️"', 1.8); return; }
+      if (!need.includes(id) || done.has(id)) { k.say(`Appa: "Thanks, but I don't need ${NAME[carrying]}."`, 1.8); return; }
+      if (id === 'bread' && carrying === 'bread') { k.say('Appa: "Raw bread? Toast it first, please! 🍞"', 1.8); return; }
+      if (id === 'milk' && !done.has('glass')) { k.say('Appa: "Milk… into what? Bring a glass first! 🥛"', 1.8); return; }
+      if (id === 'jam' && !done.has('plate')) { k.say('Appa: "Jam on the table? A plate first, please! 🍽️"', 1.8); return; }
       if (id === 'milk') { pour = { level: 0, holding: false }; k.say('Hold <b>A</b> to pour. Let go at the line!', 2.2); return; }
       finishItem(id);
     }
@@ -529,7 +529,7 @@ level({
       updateGoal();
       if (need.every((x) => done.has(x))) {
         k.big('Snack served! 😋', 2);
-        k.say(`Dad: "${snack === 'cookies' ? 'Milk and cookies, just like when I was a kid!' : 'Golden toast and strawberry jam. Perfect!'}"`, 2.6);
+        k.say(`Appa: "${snack === 'cookies' ? 'Milk and cookies, just like when I was a kid!' : 'Golden toast and strawberry jam. Perfect!'}"`, 2.6);
         part = 3.5; partT = 0;
       }
     }
@@ -538,7 +538,7 @@ level({
       const order = ['table', 'toaster', 'bowl', 'cupboard', 'jar', 'fridge', 'treats'];
       const spot = order.find(near);
       if (!spot) { k.say('Walk up to the counter, the fridge or the table, then press A.', 1.6); return; }
-      if (spot === 'table') { if (carrying) deliver(); else k.say(`Dad: "Still waiting for ${[...nextNeeds()].map((id) => NAME[id]).join(' and ') || 'the toast'}!"`, 1.8); return; }
+      if (spot === 'table') { if (carrying) deliver(); else k.say(`Appa: "Still waiting for ${[...nextNeeds()].map((id) => NAME[id]).join(' and ') || 'the toast'}!"`, 1.8); return; }
       if (spot === 'bowl') {
         if (carrying === 'treat') { setHeld(null); bowlTreat.visible = true; dogMode = 'eat'; dogT = R.TREAT_TIME; k.play('wag'); k.say('Mung Mung trots to his bowl. Crunch crunch! He\'s busy for a while.', 2.2); }
         else k.say('Mung Mung\'s bowl. A treat would keep him busy!', 1.6);
@@ -549,11 +549,11 @@ level({
           const r = R.toastResult(toast.brown);
           if (r === 'pale') { k.say('Still pale. Let it toast a bit more!', 1.4); k.play('back'); return; }
           toast.state = 'empty'; inToaster.visible = false; k.play('toastpop'); setHeld('toast');
-          if (r === 'golden') { k.play('star'); k.say('Perfect golden toast! ✨', 1.6); } else k.say('A little dark… Dad likes it crispy anyway.', 1.8);
+          if (r === 'golden') { k.play('star'); k.say('Perfect golden toast! ✨', 1.6); } else k.say('A little dark… Appa likes it crispy anyway.', 1.8);
           return;
         }
         if (carrying === 'bread') { setHeld(null); toast = { state: 'in', brown: 0 }; inToaster.visible = true; k.play('click'); k.say('The toaster hums. Press A to pop it when it\'s golden!', 2); }
-        else k.say(snack === 'toast' ? 'Bring bread from the bread box first.' : 'Dad wants cookies tonight, not toast.', 1.6);
+        else k.say(snack === 'toast' ? 'Bring bread from the bread box first.' : 'Appa wants cookies tonight, not toast.', 1.6);
         return;
       }
       const item = SPOTS[spot].gives();
@@ -575,10 +575,10 @@ level({
     function updateKitchen(dt, t) {
       snackLeft -= dt;
       rumbleT -= dt;
-      if (rumbleT <= 0) { rumbleT = snackLeft < 25 ? 7 : 14; k.play('rumble'); k.say(snackLeft < 25 ? 'Dad: "My tummy is SO loud. Hurry!"' : 'Dad\'s tummy grumbles: grrrowl.', 1.6); }
+      if (rumbleT <= 0) { rumbleT = snackLeft < 25 ? 7 : 14; k.play('rumble'); k.say(snackLeft < 25 ? 'Appa: "My tummy is SO loud. Hurry!"' : 'Appa\'s tummy grumbles: grrrowl.', 1.6); }
       if (snackLeft <= 0) {
         retryAt = 3;
-        return k.lose('Dad waited so long for his snack that he fell asleep at the table, snoring. Try again: and watch out for Mung Mung!', 'Dad dozed off');
+        return k.lose('Appa waited so long for his snack that he fell asleep at the table, snoring. Try again: and watch out for Mung Mung!', 'Appa dozed off');
       }
       // Minu walks (not while pouring)
       frozen = Math.max(0, frozen - dt);
@@ -612,7 +612,7 @@ level({
           const r = R.pourResult(pour.level);
           pour.holding = false;
           if (r === 'good') { k.play('pour'); k.play('star'); k.say('Right to the line! 🥛', 1.4); pour = null; meter.hidden = true; finishItem('milk'); input.clear(); }
-          else { k.say('A bit more, Dad\'s thirsty! Hold A again.', 1.4); }
+          else { k.say('A bit more, Appa\'s thirsty! Hold A again.', 1.4); }
         }
         if (pour) showMeter(pour.level, R.GOOD_MIN, 1, 1.05, '#f4f4f0', 'Pour to the green part');
       } else if (toast.state === 'in') {
@@ -634,7 +634,7 @@ level({
         else if (d > 4) k.say('He\'s too far away to hear you.', 1.2);
         else { dogMode = 'sit'; dogT = R.SIT_TIME; sitCool = R.SIT_TIME + R.SIT_COOL; k.play('wag'); k.say('"Mung Mung, SIT!" Good boy!', 1.4); close = 0; }
       }
-      // Mung Mung: follows the food, sits, eats his treat, chews, or begs by Dad
+      // Mung Mung: follows the food, sits, eats his treat, chews, or begs by Appa
       dogT -= dt;
       if ((dogMode === 'sit' || dogMode === 'eat' || dogMode === 'chew') && dogT <= 0) { dogMode = 'beg'; bowlTreat.visible = false; }
       const wantsFood = carrying && R.FOOD.has(carrying);
@@ -671,7 +671,7 @@ level({
       });
       const secs = Math.ceil(Math.max(0, snackLeft));
       k.score(`${secs <= 20 ? '😫' : '😋'} ${secs}s${close > 0.3 ? ' · 🐶 sniff sniff!' : ''}`);
-      // Dad and Jinu at the table
+      // Appa and Jinu at the table
       animateKid(dad, dt, false, null, t, { sit: true, speed: 0 });
       animateKid(jinu, dt, false, null, t, { sit: true, speed: 0 });
     }
@@ -692,10 +692,10 @@ level({
       if (right) { talesRight++; k.play('star'); burst(new THREE.Vector3(2.9, 1.8, 2.2), 8); }
       else k.play('laugh');
       let line;
-      if (!tale.fib) line = right ? '<b>Dad:</b> "It\'s true! I promise. I\'ll show you the photo tomorrow."' : '<b>Dad:</b> "No, really, it\'s TRUE! Look, my ears are still."';
-      else if (right) { line = '<b>Dad</b> laughs: "Ha! You got me. I was only teasing."'; k.play('laugh'); }
+      if (!tale.fib) line = right ? '<b>Appa:</b> "It\'s true! I promise. I\'ll show you the photo tomorrow."' : '<b>Appa:</b> "No, really, it\'s TRUE! Look, my ears are still."';
+      else if (right) { line = '<b>Appa</b> laughs: "Ha! You got me. I was only teasing."'; k.play('laugh'); }
       else {
-        line = '<b>Dad</b> laughs: "Gotcha! That one was a tall tale."';
+        line = '<b>Appa</b> laughs: "Gotcha! That one was a tall tale."';
         if (!earHint) { earHint = true; line += ' <b>Bob</b> whispers: "Psst… watch his ear. He tugs it when he\'s teasing!"'; }
       }
       say(`${line} <span style="opacity:.6">(${talesRight}/${taleI + 1})</span>`);
@@ -705,7 +705,7 @@ level({
       // sleepy eyes: tap A to blink
       if (dozeT > 0) {
         dozeT -= dt;
-        if (dozeT <= 0) { sleepy = 0.35; k.say('Dad: "Minu? Still with me, buddy?" Minu blinks awake.', 2); }
+        if (dozeT <= 0) { sleepy = 0.35; k.say('Appa: "Minu? Still with me, buddy?" Minu blinks awake.', 2); }
       } else {
         sleepy = clamp(sleepy + dt * R.sleepRate(Math.max(0, taleI)), 0, 1);
         if (input.pressA()) { sleepy = Math.max(0, sleepy - R.BLINK); k.play('tap'); }
@@ -714,7 +714,7 @@ level({
           k.play('snore');
           if (dozes >= R.DOZES) {
             retryAt = 4;
-            return k.lose('Minu fell fast asleep at the table, and Dad carried him up to bed. Sweet dreams! Try again to hear all of Dad\'s stories: keep tapping A to stay awake.', 'Zzz…');
+            return k.lose('Minu fell fast asleep at the table, and Appa carried him up to bed. Sweet dreams! Try again to hear all of Appa\'s stories: keep tapping A to stay awake.', 'Zzz…');
           }
           dozeT = 1.8; k.big(`Zzz… <small>${R.DOZES - dozes} nod${R.DOZES - dozes === 1 ? '' : 's'} left</small>`, 1.6);
         }
@@ -731,11 +731,11 @@ level({
           const before = Math.floor(typed);
           typed = Math.min(full.length, typed + dt * 34);
           if (Math.floor(typed) !== before && Math.floor(typed) % 3 === 0) k.play('type');
-          say(`<b>Dad:</b> "${full.slice(0, Math.floor(typed))}"`);
+          say(`<b>Appa:</b> "${full.slice(0, Math.floor(typed))}"`);
           if (typed >= full.length) ask([['😮 Really?!', true], ['😜 No way!', false]], (v) => answer(v));
         }
       }
-      // Dad tugs his ear when he fibs (while he tells it and while you decide), Mung Mung tilts his head
+      // Appa tugs his ear when he fibs (while he tells it and while you decide), Mung Mung tilts his head
       const fibbing = tale && tale.fib && !answered;
       const tug = fibbing && Math.sin(taleT * 1.6) > -0.7;     // hand up at his ear most of the time, with a little tug
       animateKid(dad, dt, false, null, t, { sit: true, speed: 0 });
@@ -765,7 +765,7 @@ level({
           tb.hidden = true;
           retryAt = 1;
           k.remember({ level16: { stars: s, tales: talesRight } });
-          k.win(`Dad is home, his tummy is full, and Mung Mung is the happiest dog in the world. ${'⭐'.repeat(s)}${'☆'.repeat(3 - s)}<br><small>${wrongCars ? `${wrongCars} wrong car${wrongCars > 1 ? 's' : ''}` : 'Spotted Dad first try'} · snack with ${Math.max(0, Math.round(snackLeft))} s to spare · ${talesRight} of ${R.TALE_COUNT} tales called right</small>`, 'Welcome home, Dad');
+          k.win(`Appa is home, his tummy is full, and Mung Mung is the happiest dog in the world. ${'⭐'.repeat(s)}${'☆'.repeat(3 - s)}<br><small>${wrongCars ? `${wrongCars} wrong car${wrongCars > 1 ? 's' : ''}` : 'Spotted Appa first try'} · snack with ${Math.max(0, Math.round(snackLeft))} s to spare · ${talesRight} of ${R.TALE_COUNT} tales called right</small>`, 'Welcome home, Appa');
         }
         return;
       }
@@ -776,10 +776,10 @@ level({
       else say(s.say + (s.ask ? '' : ' <span style="opacity:.6">▼</span>'));
       if (s.ask) {
         ask(s.ask, (v, i) => {
-          if (part === 2) { snack = v; k.say(`Dad: "${v === 'cookies' ? 'Milk and cookies it is!' : 'Toast with jam! Good choice.'}"`, 1.8); startPart(3); }
+          if (part === 2) { snack = v; k.say(`Appa: "${v === 'cookies' ? 'Milk and cookies it is!' : 'Toast with jam! Good choice.'}"`, 1.8); startPart(3); }
           else {
             const [line, reply] = String(v).split('|');
-            pickedReply = `<b>${line.replace(/^(\w+):/, '$1:</b>')} ${reply.replace(/^Dad:/, '<b>Dad:</b>')} <span style="opacity:.6">▼</span>`;
+            pickedReply = `<b>${line.replace(/^(\w+):/, '$1:</b>')} ${reply.replace(/^Appa:/, '<b>Appa:</b>')} <span style="opacity:.6">▼</span>`;
             if (i >= 0) { k.play('wag'); burst(new THREE.Vector3(3, 1.8, 2.2), 12); }
             scriptT = 0; script[scriptI] = { ...s, ask: null };
           }
@@ -787,7 +787,7 @@ level({
       }
     }
 
-    // a retry starts at the part that was lost (the snack Dad asked for is kept)
+    // a retry starts at the part that was lost (the snack Appa asked for is kept)
     function reset() {
       const at = retryAt;
       retryAt = 1;
@@ -795,7 +795,7 @@ level({
       startPart(at);
     }
     // debug hooks for testing (?shots)
-    if (new URLSearchParams(location.search).has('shots')) window.__l16 = { go: (n, s = 'cookies') => { snack = s; startPart(n); }, st: () => ({ part, paws, w, dadCar, carrying, done: done && [...done], snackLeft, toast, pour, dogMode, taleI, fib: tales?.[taleI]?.fib, talesRight, sleepy, dozes, cars: cars.map((c) => c.userData.state + ':' + c.position.x.toFixed(1) + ':' + (c.userData.car?.dad ? 'DAD' : '')) }), minu, dog, cars };
+    if (new URLSearchParams(location.search).has('shots')) window.__l16 = { go: (n, s = 'cookies') => { snack = s; startPart(n); }, st: () => ({ part, paws, w, dadCar, carrying, done: done && [...done], snackLeft, toast, pour, dogMode, taleI, fib: tales?.[taleI]?.fib, talesRight, sleepy, dozes, cars: cars.map((c) => c.userData.state + ':' + c.position.x.toFixed(1) + ':' + (c.userData.car?.dad ? 'APPA' : '')) }), minu, dog, cars };
 
     return {
       reset,
@@ -820,7 +820,7 @@ level({
             if (u.honk) { u.honk = false; setTimeout(() => k.play('honk'), 250); }
             if (g.position.x > 24) carGone(g);
           } else if (u.state === 'stop') {
-            // Dad's ride slows down and stops by the driveway, then flashes its lights
+            // Appa's ride slows down and stops by the driveway, then flashes its lights
             const to = -0.8 - g.position.x;
             g.position.x += Math.sign(to) * Math.min(Math.abs(to), Math.max(0.6, Math.abs(to) * 1.6) * dt);
           }
@@ -864,7 +864,7 @@ level({
         }
         if (part === 2) {
           const step = scriptI;
-          // Dad walks up the path and in; the door swings open; Mung Mung races there
+          // Appa walks up the path and in; the door swings open; Mung Mung races there
           const dadTo = step >= 1 ? new THREE.Vector3(-1.2, 0, -3.3) : new THREE.Vector3(-0.8, 0, -7);
           if (step < 1 && dad.position.z < -9) dad.position.set(-0.8, 0, -10.2);
           const was = dad.position.clone();

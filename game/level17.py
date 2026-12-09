@@ -1,7 +1,7 @@
 """Level 17: Ithaca. 9:15 pm, a text adventure in green on black.
 
 Part 1: help Jinu brush his teeth with a word menu (VERB + WHAT).
-Part 2: Dad asks four questions about the day, one at a time, and Minu
+Part 2: Appa asks four questions about the day, one at a time, and Minu
 answers with moments from the levels he played.
 """
 import pygame
@@ -56,7 +56,7 @@ HINTS = [
 
 
 def questions(mem):
-    """Dad's four questions, with answers built from the levels played."""
+    """Appa's four questions, with answers built from the levels played."""
     l1_left = mem.get("l1_time_left")
     coop = mem.get("l12_coop") or []
     q = []
@@ -117,7 +117,7 @@ class Level17(Scene):
         self.wait = 0.0
         self.done_t = None
         self.add("BATHROOM", BRIGHT)
-        self.add("Dad is home! But first: teeth. Jinu is holding his toothbrush upside down. He giggles.")
+        self.add("Appa is home! But first: teeth. Jinu is holding his toothbrush upside down. He giggles.")
 
     def enter(self):
         audio.music("m_night", 0.4)
@@ -181,7 +181,7 @@ class Level17(Scene):
         words = [syn.get(w, w) for w in words]
         if self.part == 2:
             self.add("> " + cmd, BRIGHT)
-            self.add("Dad: Use the arrows to pick an answer, buddy.")
+            self.add("Appa: Use the arrows to pick an answer, buddy.")
             return
         verb = words[0]
         what = words[-1] if len(words) > 1 else ""
@@ -228,7 +228,7 @@ class Level17(Scene):
                 audio.play("deliver")
                 self.add("")
                 self.add("BEDROOM", BRIGHT)
-                self.add("Jinu climbs into the top bunk. Dad sits on the edge of your bed. He smells like airplanes.")
+                self.add("Jinu climbs into the top bunk. Appa sits on the edge of your bed. He smells like airplanes.")
                 self.part = 2
                 self.wait = 1.0
                 self.ask()
@@ -255,7 +255,7 @@ class Level17(Scene):
 
     def ask(self):
         question = self.q[self.qi][0]
-        self.add("Dad: " + question, (250, 220, 120))
+        self.add("Appa: " + question, (250, 220, 120))
         self.ai = 0
 
     def update_bedroom(self, c):
@@ -272,14 +272,14 @@ class Level17(Scene):
     def answer(self):
         text, icon, reply = self.q[self.qi][1][self.ai]
         self.add("Minu: " + text, BRIGHT)
-        self.add("Dad: " + reply, (250, 220, 120))
+        self.add("Appa: " + reply, (250, 220, 120))
         audio.play("select")
         self.qi += 1
         self.wait = 0.6
         if self.qi >= len(self.q):
             self.add("")
-            self.add("Dad: Sounds like a big day.", (250, 220, 120))
-            self.add("Click. Dad turns off the light.")
+            self.add("Appa: Sounds like a big day.", (250, 220, 120))
+            self.add("Click. Appa turns off the light.")
             self.done_t = 0.0
             audio.fade_music(2500)
         else:

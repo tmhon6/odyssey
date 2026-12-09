@@ -1,5 +1,5 @@
 // The people and things of the afternoon and the night: Sy (the big kid with the one-lens visor),
-// Cerberus (his big friendly dog), boxing gloves, Dad, and the little things the day is made of
+// Cerberus (his big friendly dog), boxing gloves, Appa, and the little things the day is made of
 // (the school bus, the toothbrush, a dog treat), modelled in code. All designs are original.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
@@ -196,7 +196,7 @@ export function animateDog(dog, state, dt, t) {
   u.tail.rotation.x = sit ? 0.6 : 0;
 }
 
-// -- Dad --------------------------------------------------------------------------------------------
+// -- Appa --------------------------------------------------------------------------------------------
 // Home from his trip: tall, in a blue button shirt and grey trousers.
 export function makeDad() {
   const dad = makeKid({ shirt: '#5e7896', pants: '#4a4c55', hair: '#211a15', skin: '#e4b896', shoes: '#3a2a20', eyes: '#3b2a1c', scale: 1.38 });

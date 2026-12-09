@@ -1,8 +1,8 @@
 // Level 18 in smooth 3D: the dream. The game plays itself, like an arcade "attract mode": Minu
 // drifts off in the bottom bunk with Bob, Yellowy and Rhino, Jinu snores up top, the things of the
-// day float through the moonlight, and Dad asks one last question. The player types Minu's answer
-// (or lets him say the book's "yes"), and Dad answers back.
-// Before Dad comes in, the camera rises to the top bunk: Jinu is dreaming too. His dream is a game
+// day float through the moonlight, and Appa asks one last question. The player types Minu's answer
+// (or lets him say the book's "yes"), and Appa answers back.
+// Before Appa comes in, the camera rises to the top bunk: Jinu is dreaming too. His dream is a game
 // you play: "Go Away!", a toy tower defense on a giant bedroom floor (see goaway.js, dreamworld.js).
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
@@ -28,11 +28,11 @@ export const THOUGHTS = [
   'cerberus licking my hand his tail going wag wag',
   'bob turning his cube and yellowy glowing',
   'jinu counting to twenty but he skipped fourteen',
-  'dad smells like airplanes',
+  'appa smells like airplanes',
   'tomorrow is another day maybe pancakes',
 ];
 export const YES = ['yes', 'yes', 'I', 'said', 'yes', 'I', 'will', 'yes'];
-// ask: the dream waits here for the player's answer; reply: Dad answers back.
+// ask: the dream waits here for the player's answer; reply: Appa answers back.
 // jinu: the camera goes up to the top bunk and Jinu's dream begins (the clock waits while it plays).
 export const T = { thoughts: 5, jinu: 68.5, dad: 74, ask: 76.5, yes: 80, reply: 84, fade: 90, end: 95 };
 // A bouncy music-box tune for Jinu's dream.
@@ -86,7 +86,7 @@ async function start() {
   const dreamLight = new THREE.PointLight('#9fa8ff', 0.0, 4, 2);
   scene.add(dreamLight);
 
-  // -- Mom: if Minu says no to Dad, she bursts in for a big (cartoon) telling-off --------------------
+  // -- Mom: if Minu says no to Appa, she bursts in for a big (cartoon) telling-off --------------------
   // The same telling-off as in Level 1 (see momscold.js): a soft pillow bonk, and the points fly out.
   const mom = makeMom(), pillow = makePillow();
   mom.visible = false;
@@ -108,7 +108,7 @@ async function start() {
   // -- the timeline ------------------------------------------------------------------------------
   let t = 0, mode = 'title';
   let answer = null;                   // what respond() made of the player's answer, once given
-  // After the first answer Minu and Dad can keep talking: ut is the time since Minu last spoke.
+  // After the first answer Minu and Appa can keep talking: ut is the time since Minu last spoke.
   let ut = 0, chats = 0, talkDone = false, pendingMom = false;
   const REPLY_AT = 4, NEXT_AT = 7.5;
   const FIRST_LABEL = $('asklabel').innerHTML;
@@ -116,15 +116,15 @@ async function start() {
   field.maxLength = MAX_ANSWER;
   function askDad(again = false) {
     if (box.hidden === false) return;
-    $('asklabel').innerHTML = again ? 'Say something else to Dad:' : FIRST_LABEL;
-    $('justyes').textContent = again ? 'Goodnight, Dad' : 'Just say yes';
+    $('asklabel').innerHTML = again ? 'Say something else to Appa:' : FIRST_LABEL;
+    $('justyes').textContent = again ? 'Goodnight, Appa' : 'Just say yes';
     box.hidden = false;
     field.value = '';
     // On a computer the cursor is ready in the box; on a phone a tap opens the keyboard.
     setTimeout(() => field.focus({ preventScroll: true }), 300);
   }
   function giveAnswer(text) {
-    if (box.hidden) return;              // only while Dad is waiting for an answer
+    if (box.hidden) return;              // only while Appa is waiting for an answer
     box.hidden = true;
     field.blur();
     audio.unlock();
@@ -168,7 +168,7 @@ async function start() {
         line = THOUGHTS[i];
       }
     }
-    if (t >= T.dad && t < T.yes) { line = 'Dad: Are you going to be a good boy?'; a = Math.min(1, t - T.dad); dadLine = true; }
+    if (t >= T.dad && t < T.yes) { line = 'Appa: Are you going to be a good boy?'; a = Math.min(1, t - T.dad); dadLine = true; }
     if (t >= T.yes && answer) {
       const words = answer.said === BOOK_YES ? YES : answer.said.split(' ');
       const step = Math.min(0.9, 3.2 / words.length);
@@ -591,7 +591,7 @@ async function start() {
   let faded = false, momText = '';
   stage.run((dt) => {
     if (mode === 'play') {
-      // the dream holds still while Dad waits for an answer
+      // the dream holds still while Appa waits for an answer
       if (t >= T.jinu && jd.phase === 'none') jd.begin();
       if (jd.holds()) { /* Jinu's dream is playing: the bedroom clock waits */ }
       else if (t >= T.ask && !answer) { t = T.ask; askDad(); }
@@ -599,7 +599,7 @@ async function start() {
         // Mom heard Minu say no: the dream holds still while she tells him off
         if (!scold.on) { pendingMom = false; startMom(); ut = REPLY_AT + 2.2; }
       } else if (answer && !talkDone) {
-        // hold the dream still while they talk; after Dad answers, Minu can say something else
+        // hold the dream still while they talk; after Appa answers, Minu can say something else
         ut += dt;
         if (ut >= NEXT_AT) askDad(true);
       } else { t += dt; ut += dt; }

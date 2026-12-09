@@ -39,7 +39,7 @@ test('two wrong tries bring a hint from Bob', () => {
   assert.equal(lv.step, 0);
 });
 
-test("Dad's questions remember the day", () => {
+test("Appa's questions remember the day", () => {
   const q = questions({ l1_time_left: 42, l12_result: 'ko', l12_treat: true });
   const proud = q[3][1].map((a) => a[0]);
   assert.ok(proud.includes('We made the bus with 42s to spare.'));
@@ -67,7 +67,7 @@ test('Jinu answers everything Minu types, in his own words, and never repeats a 
   for (const lines of said) assert.equal(lines.length, 1, 'one Jinu line for each thing typed');
   assert.match(said[0][0], /RAWR|Dino|dino/);
   assert.match(said[1][0], /waffles/);
-  assert.match(said[2][0], /Dad/);
+  assert.match(said[2][0], /Appa/);
   assert.match(said[3][0], /Banana/);
   assert.ok(!/stupid/i.test(said[4][0]));
   const all = said.map((l) => l[0]);

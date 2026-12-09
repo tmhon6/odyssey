@@ -1,7 +1,7 @@
 // Mom's big (cartoon) telling-off, shared by Level 1 and Level 18. She bursts in with a knock,
 // shakes her head, wags a finger, holds up a fluffy pillow, then a soft BONK and the points fly
 // out of Minu as stars. That is all: it's silly, never scary.
-// Level 18: Minu says no to Dad. Level 1: Minu does something Mom or Jinu really doesn't like.
+// Level 18: Minu says no to Appa. Level 1: Minu does something Mom or Jinu really doesn't like.
 // Our own design in the game's style: a grown-up in a raspberry cardigan, hair up in a bun.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';

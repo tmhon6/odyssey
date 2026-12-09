@@ -1,10 +1,10 @@
-// Level 16: spotting Dad's car, the late-snack run, Dad's tall tales, the sleepy eyes.
+// Level 16: spotting Appa's car, the late-snack run, Appa's tall tales, the sleepy eyes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/level16/rules.js';
 function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
-test('Dad never comes before both clues are out, then comes within a few cars', () => {
+test('Appa never comes before both clues are out, then comes within a few cars', () => {
   for (let seed = 1; seed < 40; seed++) {
     const rand = rng(seed);
     const dad = R.pickDadCar(rand);
@@ -13,7 +13,7 @@ test('Dad never comes before both clues are out, then comes within a few cars', 
     for (let i = 0; i < 20 && seen == null; i++) {
       const car = R.nextCar(rand, dad, w);
       if (car.dad) { seen = i; assert.ok(w.cluesOut >= 2); assert.ok(R.isDad(car, dad)); break; }
-      assert.ok(!R.isDad(car, dad), 'a stranger never looks exactly like Dad\'s ride');
+      assert.ok(!R.isDad(car, dad), 'a stranger never looks exactly like Appa\'s ride');
       w.carsSeen++;
       if (w.cluesOut >= 2) w.sinceClues++;
       if (w.carsSeen === R.COLOR_CLUE_AT) w.cluesOut = 1;

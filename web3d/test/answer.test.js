@@ -1,4 +1,4 @@
-// Level 18: Dad's reply to the typed answer.
+// Level 18: Appa's reply to the typed answer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { respond, tidy, BOOK_YES, MAX_ANSWER } from '../src/level18/answer.js';
@@ -36,7 +36,7 @@ test('long answers are cut, and odd characters removed', () => {
   assert.equal(respond('yes I will be a really really good boy tomorrow').big, 'yes');
 });
 
-test("Dad's reply is about what was typed", () => {
+test("Appa's reply is about what was typed", () => {
   assert.match(respond('I want pancakes').dad, /Pancakes\?/);
   assert.match(respond('yes, and Bob helped me').dad, /Bob/);
   assert.match(respond('i like trains').dad, /You like trains\?/);

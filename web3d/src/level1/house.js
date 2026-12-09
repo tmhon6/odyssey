@@ -1,7 +1,7 @@
 // The house for Level 1: a made-up two-storey brick house, seen from the driveway side like a
 // dollhouse. Downstairs: the living room (front door on the street side),
 // the dining room behind the kitchen, the kitchen and its addition, and the front hall with the
-// stairs. Upstairs: Mom and Dad's room, the guest room, our bedroom, the hall, two bathrooms.
+// stairs. Upstairs: Mom and Appa's room, the guest room, our bedroom, the hall, two bathrooms.
 // The basement, down the steps from the kitchen: a den, the laundry room, a pantry, a storage
 // closet and an unfinished part.
 // The rooms, walls and doorways come from logic.js, so what you see is what Minu walks in.
@@ -68,7 +68,7 @@ const LOOKS = {
   'Dining room': { wall: ['paper', '#7d4538', '#884e40', 'stripes'], floor: ['oak', '#9a6a42'], wainscot: '#5a3826' },
   Kitchen: { wall: ['plaster', '#efe4cc'], floor: ['tile', '#a95f42', '#8c7b68', { tiles: 8 }] },
   'Front hall': { wall: ['paper', '#c79f5c', '#d1ad70', 'stripes'], floor: ['oak', '#9a6a42'], wainscot: '#ede5d4' },
-  "Mom and Dad's room": { wall: ['paper', '#5f7590', '#6c8199', 'damask'], floor: ['oak', '#a07450'], wainscot: '#ece6da' },
+  "Mom and Appa's room": { wall: ['paper', '#5f7590', '#6c8199', 'damask'], floor: ['oak', '#a07450'], wainscot: '#ece6da' },
   'Guest room': { wall: ['paper', '#c69a8c', '#d2aa9c', 'leaves'], floor: ['oak', '#a07450'] },
   'Upstairs hall': { wall: ['paper', '#c79f5c', '#d1ad70', 'stripes'], floor: ['oak', '#a07450'], wainscot: '#ede5d4' },
   'Our bedroom': { wall: ['paper', '#355a6e', '#d9c27a', 'stars'], floor: ['oak', '#a98058'], wainscot: '#e9e3d6' },
@@ -710,7 +710,7 @@ export function buildHouse() {
     up.add(box(fabric('#9fb0b3'), 1.2, 0.015, 0.7, [4.4, 0.01, 4.8], { r: 0.015, shadow: false }));
   }
 
-  // -- The big bathroom, Mom and Dad's room, the guest room --
+  // -- The big bathroom, Mom and Appa's room, the guest room --
   {
     const loo = new THREE.Group();
     loo.position.set(0.45, 0, 4.4);

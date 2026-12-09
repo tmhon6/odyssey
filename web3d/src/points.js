@@ -48,7 +48,7 @@ export function addPoints(n, why = '') {
   show(`+${fmt(n)}${why ? ` ${why}` : ''}`);
 }
 
-/** Lose points (Level 18: Mom hears Minu say no to Dad). The level's score for the day goes down too. */
+/** Lose points (Level 18: Mom hears Minu say no to Appa). The level's score for the day goes down too. */
 export function losePoints(n, why = '') {
   if (!n) return 0;
   if (!started) startRun();

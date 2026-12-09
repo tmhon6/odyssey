@@ -25,7 +25,7 @@ export const ROOMS = [
   { name: 'Dining room', floor: 0, rects: [[8.5, 17.2, -7.2, 1.25]], open: true },
   { name: 'Kitchen', floor: 0, rects: [[8.5, 21, 1.25, 4.7], [11.5, 21, 4.7, 7.2], [17.2, 21, 0.8, 1.25]], open: true },
   { name: 'Front hall', floor: 0, rects: [[2.8, 6.4, 4.7, 7.2]], open: true },
-  { name: "Mom and Dad's room", floor: 1, rects: [[0, 8.2, -7.2, -0.4], [0, 6.0, -0.4, 2.5]], open: true },
+  { name: "Mom and Appa's room", floor: 1, rects: [[0, 8.2, -7.2, -0.4], [0, 6.0, -0.4, 2.5]], open: true },
   { name: 'Guest room', floor: 1, rects: [[8.2, 17.2, -7.2, -0.4]], open: true },
   { name: 'Upstairs hall', floor: 1, rects: [[6.0, 8.0, -0.4, 4.9], [8.0, 11.6, 1.8, 4.9], [9.6, 11.6, -0.4, 1.8], [10.0, 11.6, 4.9, 7.2]], open: true },
   { name: 'Our bedroom', floor: 1, rects: [[11.6, 17.2, 0.8, 7.2]], open: true },
@@ -201,7 +201,7 @@ export const ITEMS = {
   blocks: 'Toy blocks',
   plane: 'Paper plane',
   car: 'Toy car',
-  toothbrush: "Dad's toothbrush",
+  toothbrush: "Appa's toothbrush",
   // what comes out of the microwave (see MICROWAVE)
   mushbanana: 'Mushy banana',
   hotapple: 'Mushy apple',
@@ -234,7 +234,7 @@ export const MICROWAVE = {
   book: { becomes: 'scorchbook', line: 'DING! 💨 The pages curled up and went brown. The story is ruined!', bad: true },
   plane: { becomes: 'scorchplane', line: 'DING! 💨 The paper plane is brown and crispy now.', bad: true },
   car: { becomes: 'meltcar', line: 'DING! 💨 The toy car melted into a droopy lump.', bad: true },
-  toothbrush: { becomes: 'melttoothbrush', line: "DING! 💨 Dad's toothbrush melted all bendy. Uh oh.", bad: true },
+  toothbrush: { becomes: 'melttoothbrush', line: "DING! 💨 Appa's toothbrush melted all bendy. Uh oh.", bad: true },
 };
 export const MICROWAVE_ANY = { line: 'DING! 💨 Ugh, it smells awful. That should never go in a microwave!', bad: true };
 export const MICROWAVE_MOM = 'Mom: "What is that SMELL?! Minu, only food goes in the microwave. Never put anything else in there!"';
@@ -243,7 +243,7 @@ export const PACK = ['lunchbox', 'homework', 'bob', 'yellowy', 'rhino'];
 // Knock too much and Jinu gets crosser and crosser; the 10th knock makes him SUPER MAD.
 export const MAD_KNOCKS = 10;
 
-// Mom stands in Mom and Dad's room in the morning. Talk to her and she tells Minu to help his
+// Mom stands in Mom and Appa's room in the morning. Talk to her and she tells Minu to help his
 // brother, and what Jinu needs next.
 export const MOM_LINES = [
   "Good morning, sweetie! Your brother's stuck in the bathroom getting ready. Please help him!",
@@ -252,7 +252,7 @@ export const MOM_LINES = [
   "I'm not going anywhere, honey. Go help Jinu!",
 ];
 export const MOM_CROSS = 'Minu! Stop teasing your brother and help him!';
-// Mom's big telling-off (the same one as when Minu says no to Dad in Level 18, see momscold.js):
+// Mom's big telling-off (the same one as when Minu says no to Appa in Level 18, see momscold.js):
 // she comes to Minu wherever he is, wags a finger, bonks him with a fluffy pillow and his points fly.
 // What sets her off, and what she says. The third line is the pillow bonk.
 export const MOM_SCOLD = {
@@ -310,9 +310,9 @@ export const JUNK = [
 export const PUT_IN = {
   fridge: { any: 'Brrr! You put the {n} in the fridge... and take it out again. Nice and cold!', duck: 'The duck says: QUACK! (That means "too cold!")', book: 'A cold story! Brrr.', pillow: 'A cool pillow. Ahhh, nice.' },
   freezer: { any: 'You freeze the {n}. It comes out frosty! Brrr!', banana: 'A frozen banana! Banana popsicle!', duck: 'A frozen duck! Quack-sicle!', socks: 'Frozen socks! Jinu will LOVE these. (He will not.)' },
-  toilet: { any: 'SPLOOSH! The {n} goes for a swim in the toilet. You fish it out. EWWW! 🤢', duck: 'The duck LOVES it in there. Quack! (So gross.)', book: 'NOOO! A soggy toilet book! Eww eww eww!', toothbrush: "Dad's toothbrush in the toilet?! Never tell him. NEVER. 🤫", ball: 'Blub blub. A toilet ball. Nobody wants to catch that now!' },
+  toilet: { any: 'SPLOOSH! The {n} goes for a swim in the toilet. You fish it out. EWWW! 🤢', duck: 'The duck LOVES it in there. Quack! (So gross.)', book: 'NOOO! A soggy toilet book! Eww eww eww!', toothbrush: "Appa's toothbrush in the toilet?! Never tell him. NEVER. 🤫", ball: 'Blub blub. A toilet ball. Nobody wants to catch that now!' },
   shower: { any: 'You give the {n} a nice shower. Squeaky clean!', duck: 'The duck sings in the shower! Quack quack quaaack! 🎶', pillow: 'A soaking wet pillow. SQUISH.', plane: 'Oh no, the paper plane is all soggy now.' },
-  bigBed: { any: "You tuck the {n} into Mom and Dad's bed. Sweet dreams, {n}!" },
+  bigBed: { any: "You tuck the {n} into Mom and Appa's bed. Sweet dreams, {n}!" },
   couch: { any: 'You put the {n} on the couch. Comfy!' },
   sofa: { any: 'The {n} sits on the sofa and watches TV.' },
   chair: { any: 'The {n} sits at the table, waiting for breakfast.' },
@@ -354,14 +354,14 @@ export const SPOTS = {
   lightBasement: { x: 17.05, z: 3.0, floor: -1, label: 'Light switch' },
   sink: { x: 14.75, z: 6.45, floor: 0, label: 'Kitchen tap' },
   cupboard: { x: 16.15, z: 2.05, floor: 0, label: 'Cupboard' },
-  // the big bathroom (Mom and Dad's), through their room
+  // the big bathroom (Mom and Appa's), through their room
   toilet: { x: 0.6, z: 4.4, floor: 1, label: 'Toilet' },
   shower: { x: 1.4, z: 6.3, floor: 1, label: 'Shower' },
   // seats and beds
   couch: { x: 4.2, z: -6.35, floor: 0, label: 'Couch' },
   sofa: { x: 5.6, z: 3.3, floor: -1, label: 'Sofa' },
   chair: { x: 19.1, z: 2.6, floor: 0, label: 'Chair' },
-  bigBed: { x: 4.6, z: -5.0, floor: 1, label: "Mom and Dad's bed" },
+  bigBed: { x: 4.6, z: -5.0, floor: 1, label: "Mom and Appa's bed" },
 };
 // Where Minu sits (or lies) on a seat: height of the seat and which way Minu faces.
 export const SEATS = { couch: { y: 0.45, face: 0 }, sofa: { y: 0.45, face: -Math.PI / 2 }, chair: { y: 0.47, face: 0 }, bigBed: { y: 0.6, face: Math.PI, nap: true } };
@@ -390,7 +390,7 @@ export const JINU_GIFTS = {
 // Jinu is little, and he doesn't know what every odd thing is. For these he guesses (wrong,
 // mostly), one guess each time Minu hands it over; the last line is when he finally gets it.
 export const JINU_PUZZLED = {
-  toothbrush: ['What IS that? A tiny broom for a mouse?', 'Is it a hairbrush for a hamster?', "A mini mop? ...Wait. That's DAD'S toothbrush! EWWW! 🤢"],
+  toothbrush: ['What IS that? A tiny broom for a mouse?', 'Is it a hairbrush for a hamster?', "A mini mop? ...Wait. That's APPA'S toothbrush! EWWW! 🤢"],
   plane: ["What's that? A pointy paper... hat?", 'Is it a paper boat? Does it float?', "Ohhh, it's a PLANE! Cool! ...Still need my stuff though."],
   meltduck: ['What IS that? A yellow pancake?', 'Is it cheese? Did the cheese get sad?', 'Wait... is that the DUCK?! Did you MICROWAVE it?!'],
   meltball: ['Is that a cookie? It smells funny.', 'A squishy flat... frisbee?', "Is that a melted BALL? That's so gross."],
@@ -400,7 +400,7 @@ export const JINU_PUZZLED = {
   scorchpillow: ['Is that a giant toasted marshmallow?', 'Why does that cloud smell like smoke?', "It's a PILLOW? Why does it smell like a campfire?!"],
   scorchplane: ['Is that a crispy leaf?', "A burnt cracker? I'm not eating that.", "That was a PLANE?! It's all crispy now."],
   meltcar: ["What's that? A blob of gum?", 'Is it a melted crayon? Can I draw with it?', 'That was my favourite CAR?! Nooo!'],
-  melttoothbrush: ['Is it a bendy straw?', 'A noodle? A purple noodle?', "That's DAD'S toothbrush?! It's all BENT! Don't let him see!"],
+  melttoothbrush: ['Is it a bendy straw?', 'A noodle? A purple noodle?', "That's APPA'S toothbrush?! It's all BENT! Don't let him see!"],
 };
 // Anything straight out of the freezer: Jinu has no idea what it is.
 export const JINU_FROSTY = [
@@ -1801,7 +1801,7 @@ export class Level1 {
     }
   }
 
-  // What the day remembers for Dad's questions in Level 17.
+  // What the day remembers for Appa's questions in Level 17.
   memory() {
     return { l1_time_left: Math.floor(this.clock), l1_first: this.firstItem || 'glass', l1_attempts: this.attempts, l1_marbles: this.found };
   }

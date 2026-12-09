@@ -1,7 +1,7 @@
 // Level 17: Ithaca. 9:15 pm, a text adventure.
 // Part 1: help Jinu brush his teeth, then give him a bath, with a word menu (VERB + WHAT), or by
 // typing.
-// Part 2: Dad asks four questions about the day, and Minu answers with moments from the levels
+// Part 2: Appa asks four questions about the day, and Minu answers with moments from the levels
 // he played. The same story as the 8-bit version (game/level17.py).
 // Jinu answers everything Minu types or picks (jinu.js).
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
@@ -20,7 +20,7 @@ export const STEPS = [
   // bath time
   [['FILL', 'BATHTUB'], 'Glug glug. Warm water and a mountain of bubbles. The rubber ducks bob up to the top.'],
   [['TAKE', 'JINU'], 'You lift Jinu into the tub. SPLOOSH! Bubbles everywhere, even on the mirror.'],
-  [['SQUEEZE', 'SOAP'], 'Scrub scrub. Jinu has a bubble beard and a bubble hat. "I\'m Dad!" he says.'],
+  [['SQUEEZE', 'SOAP'], 'Scrub scrub. Jinu has a bubble beard and a bubble hat. "I\'m Appa!" he says.'],
   [['COUNT', '20'], 'Jinu splashes the ducks while you count... twenty! All clean.'],
   [['GIVE', 'TOWEL'], 'Jinu climbs out and rolls up in the big yellow towel like a burrito. Bath: done!'],
 ];
@@ -69,7 +69,7 @@ const SYNONYMS = {
   HAND: 'GIVE', TWENTY: '20', TOOTHBRUSH: 'BRUSH', PASTE: 'TOOTHPASTE', WATER: 'CUP', TUB: 'BATHTUB', BATH: 'BATHTUB', BUBBLES: 'SOAP', SHAMPOO: 'SOAP', BUBBLE: 'SOAP',
 };
 
-/** Dad's four questions, with answers built from the levels played (the day's memory). */
+/** Appa's four questions, with answers built from the levels played (the day's memory). */
 export function questions(mem = {}) {
   const coop = mem.l12_coop || [];
   const q = [];
@@ -113,7 +113,7 @@ export class Level17 {
     this.events = [];          // what just happened, for the picture and the sounds
     this.jinu = new JinuVoice();
     this.add('BATHROOM', 'head');
-    this.add('Dad is home! But first: teeth. Jinu is holding his toothbrush upside down. He giggles.');
+    this.add('Appa is home! But first: teeth. Jinu is holding his toothbrush upside down. He giggles.');
   }
 
   add(text, kind = '') { this.log.push({ text, kind }); this.log = this.log.slice(-60); }
@@ -131,7 +131,7 @@ export class Level17 {
       if (n >= 1 && n <= this.answers().length) { this.answer(n - 1); return; }
       this.add('> ' + raw, 'me');
       this.add(this.jinu.reply(cmd, -1), 'jinu');
-      this.add('Dad: Ha! Pick an answer, buddy.', 'dad');
+      this.add('Appa: Ha! Pick an answer, buddy.', 'dad');
       return;
     }
     let verb = words[0];
@@ -163,7 +163,7 @@ export class Level17 {
       if (this.step === STEPS.length) {
         this.add('');
         this.add('BEDROOM', 'head');
-        this.add('Jinu climbs into the top bunk. Dad sits on the edge of your bed. He smells like airplanes.');
+        this.add('Jinu climbs into the top bunk. Appa sits on the edge of your bed. He smells like airplanes.');
         this.part = 2;
         this.emit({ type: 'bedroom' });
         this.ask();
@@ -196,20 +196,20 @@ export class Level17 {
   question() { return this.q[this.qi]?.[0]; }
   answers() { return this.q[this.qi]?.[1] || []; }
 
-  ask() { this.add('Dad: ' + this.q[this.qi][0], 'dad'); }
+  ask() { this.add('Appa: ' + this.q[this.qi][0], 'dad'); }
 
   answer(i) {
     if (this.part !== 2 || this.done) return;
     const [text, , reply] = this.answers()[i];
     this.add('Minu: ' + text, 'me');
-    this.add('Dad: ' + reply, 'dad');
+    this.add('Appa: ' + reply, 'dad');
     this.add(this.jinu.sleepy(this.qi), 'jinu');
     this.emit({ type: 'answer', qi: this.qi, i });
     this.qi += 1;
     if (this.qi >= this.q.length) {
       this.add('');
-      this.add('Dad: Sounds like a big day.', 'dad');
-      this.add('Click. Dad turns off the light.');
+      this.add('Appa: Sounds like a big day.', 'dad');
+      this.add('Click. Appa turns off the light.');
       this.add('Jinu: (from the top bunk) Night night, Minu... zzz...', 'jinu');
       this.done = true;
       this.emit({ type: 'done' });

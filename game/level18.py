@@ -1,7 +1,7 @@
 """Level 18: Penelope. 9:45 pm, an arcade "attract mode".
 
 The game plays itself. Minu drifts off to sleep in the bottom bunk while
-the day floats by, then answers Dad's last question: yes.
+the day floats by, then answers Appa's last question: yes.
 """
 import math
 import random
@@ -20,7 +20,7 @@ THOUGHTS = [
     "cerberus licking my hand his tail going wag wag",
     "bob turning his cube and yellowy glowing",
     "jinu counting to twenty but he skipped fourteen",
-    "dad smells like airplanes",
+    "appa smells like airplanes",
     "tomorrow is another day maybe pancakes",
 ]
 FLOATERS = ["waffle", "bus", "visor", "cerberus_sit", "toothbrush", "milk",
@@ -88,7 +88,7 @@ class Level18(Scene):
                 self._soft_text(s, THOUGHTS[i], 196, a)
         if T_DAD <= t < T_YES + 1:
             a = min(1, (t - T_DAD) / 1.0)
-            self._soft_text(s, "Dad: Are you going to be a good boy?", 186, a, (250, 220, 150))
+            self._soft_text(s, "Appa: Are you going to be a good boy?", 186, a, (250, 220, 150))
         if t >= T_YES:
             n = min(len(YES), 1 + int((t - T_YES) / 0.9))
             words = YES[:n]
