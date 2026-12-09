@@ -1,15 +1,49 @@
 // Level 2: Nestor, 9 am. Math against the clock in Mrs. L's class, like a quick math-puzzle site:
-// ten problems that get harder, a fuse on each one, and Bob turns his cube to clear a wrong answer.
+// twelve problems that climb from easy sums to powers, factorials and logs, a fuse on each one, and Bob turns his cube to clear a wrong answer.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, textPlane, THREE, animateKid, mat } from '../kit/kit.js';
-import { makeProblem, ROUNDS } from './problems.js';
+import { makeProblem, ROUNDS, fuseFor, mathParts } from './problems.js';
 
-const FUSE = 9;
+const STAR = ROUNDS - 1;
+
+// The chalkboard: one big line for the problem (with real superscripts and subscripts, so 2¹⁰ and
+// log₂ read clearly on a phone) and a smaller tip line under it when new notation shows up.
+function makeBoard(w, h) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = Math.round(1024 * h / w);
+  const g = c.getContext('2d');
+  const FONT = 'Trebuchet MS, sans-serif';
+  const line = (text, size, y, color) => {
+    const parts = mathParts(text);
+    let px = size, width;
+    const measure = () => parts.reduce((sum, q) => { g.font = `bold ${q.sup || q.sub ? Math.round(px * 0.6) : px}px ${FONT}`; return sum + g.measureText(q.t).width; }, 0);
+    while ((width = measure()) > c.width * 0.76 && px > 20) px -= 6;
+    let x = (c.width - width) / 2;
+    g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (const q of parts) {
+      const small = q.sup || q.sub;
+      g.font = `bold ${small ? Math.round(px * 0.6) : px}px ${FONT}`;
+      g.fillText(q.t, x, y + (q.sup ? -px * 0.36 : q.sub ? px * 0.26 : 0));
+      x += g.measureText(q.t).width;
+    }
+  };
+  const draw = (text, tip) => {
+    g.fillStyle = '#24412f'; g.fillRect(0, 0, c.width, c.height);
+    line(text, 150, c.height * (tip ? 0.4 : 0.5), '#f4f4ee');
+    if (tip) line(tip, 56, c.height * 0.82, '#ffe9a8');
+  };
+  draw('', '');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  m.userData.setText = (text, tip = '') => { draw(text, tip); tex.needsUpdate = true; };
+  return m;
+}
 
 level({
   n: 2,
-  intro: 'Mrs. L has ten problems on the board. Answer each one before its fuse burns down. They get harder as you go!',
-  how: ['Tap the right answer (or press 1, 2, 3).', 'Bob can clear a wrong answer: tap <b>Bob</b> (or B). He helps three times.', 'Get 9 or more right for a gold star.'],
+  intro: 'Mrs. L has twelve problems on the board. They start easy and climb all the way to powers, factorials and logs! Answer each one before its fuse burns down.',
+  how: ['Tap the right answer (or press 1, 2, 3).', 'Bob can clear a wrong answer: tap <b>Bob</b> (or B). He helps three times.', `Get ${STAR} or more right for a gold star.`],
   stick: false, a: null, b: 'Bob<small>HINT</small>',
   setup(k) {
     const { scene, camera, input } = k;
@@ -20,7 +54,7 @@ level({
     scene.add(box(0.2, 4, 12, '#efe6d2', [-6, 2, 2]));
     scene.add(box(0.2, 4, 12, '#efe6d2', [6, 2, 2]));
     for (const z of [-1, 1.5, 4]) { const w = box(0.1, 1.6, 1.8, '#cfe8ff', [5.9, 2, z], { emissive: '#dff0ff', glow: 0.6 }); scene.add(w); }
-    const board = textPlane('', { w: 5.6, h: 2.2, bg: '#24412f', fg: '#f4f4ee', font: 'bold 150px Trebuchet MS, sans-serif', px: 512 });
+    const board = makeBoard(5.6, 2.2);
     board.position.set(0, 2.2, -3.88);
     scene.add(board, box(5.9, 2.5, 0.08, '#7a5534', [0, 2.2, -3.93]));
     scene.add(textPlane('MRS. L · CLASS 4', { w: 2.2, h: 0.35, bg: '#ffd23f', font: 'bold 60px Trebuchet MS, sans-serif' }).translateX(0).translateY(3.65).translateZ(-3.85));
@@ -60,18 +94,18 @@ level({
       #kcc { bottom: calc(92px + var(--safe-b)) !important; }`;
     document.head.append(css);
     document.getElementById('khud').append(box3);
-    let p, i, right, wrongs, fuseT, hints, wait, answered;
+    let p, i, right, fuseT, fuse0, hints, wait, answered;
     function next() {
       if (i >= ROUNDS) {
-        const star = right >= 9;
+        const star = right >= STAR;
         k.remember({ level2: { right } });
         k.win(`${right} of ${ROUNDS} right${star ? '. Mrs. L gives Minu a <b>gold star</b> ⭐' : '. Mrs. L says: "Great effort!"'}`, star ? 'Gold star!' : 'Class dismissed!');
         box3.innerHTML = '';
         return;
       }
       p = makeProblem(i, Math.random);
-      board.userData.setText(p.text);
-      fuseT = FUSE; answered = false;
+      board.userData.setText(p.text, p.tip);
+      fuse0 = fuseT = fuseFor(i); answered = false;
       box3.innerHTML = '';
       p.choices.forEach((c, j) => {
         const b = document.createElement('button');
@@ -95,6 +129,7 @@ level({
     window.addEventListener('keydown', (e) => { if (/^[1-4]$/.test(e.key)) choose(+e.key - 1); });
 
     return {
+      jump(n) { i = n; answered = false; next(); }, // for screenshots (?shots)
       reset() { i = 0; right = 0; hints = 3; wait = 0; k.score('✔ 0'); input.setB(`Bob<small>HINT ×${hints}</small>`); next(); },
       update(dt, t, mode) {
         animateKid(teacher, dt, false, null, t);
@@ -108,7 +143,7 @@ level({
         bob.rotation.z *= 0.92;
         if (answered) { if ((wait -= dt) <= 0) next(); return; }
         fuseT -= dt;
-        fuse.scale.x = Math.max(0.001, fuseT / FUSE);
+        fuse.scale.x = Math.max(0.001, fuseT / fuse0);
         fuse.position.x = -2.7 * (1 - fuse.scale.x);
         if (fuseT <= 0) { answered = true; k.say(`Time! It was <b>${p.answer}</b>.`, 1.6); k.play('wrong'); wait = 1.6; i++; }
       },
