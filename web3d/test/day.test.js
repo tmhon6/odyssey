@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { DAY, nextLevel } from '../src/kit/chain.js';
-import { makeProblem, ROUNDS } from '../src/level2/problems.js';
+import { makeProblem, ROUNDS, LADDER, fuseFor, mathParts } from '../src/level2/problems.js';
 import { makeMaze, nextStep } from '../src/level3/maze.js';
 
 test('the day has all 18 levels in order, each with a page, and loops back to Level 1', () => {
@@ -21,8 +21,30 @@ test('Level 2 problems always have the answer among three different choices', ()
     assert.equal(p.choices.length, 3);
     assert.equal(new Set(p.choices).size, 3);
     assert.ok(p.choices.includes(p.answer));
-    assert.ok(p.choices.every((c) => c > 0));
+    assert.ok(p.choices.every((c) => Number.isInteger(c) && c >= 0), p.text);
   }
+});
+
+test('Level 2 math climbs from easy sums to powers, factorials and logs, with believable wrong answers', () => {
+  assert.equal(LADDER.length, ROUNDS);
+  assert.deepEqual(LADDER.slice(0, 3), ['add', 'add2', 'take']);
+  assert.ok(LADDER.indexOf('power') > LADDER.indexOf('times'));
+  assert.ok(LADDER.indexOf('factorial') > LADDER.indexOf('power'));
+  assert.ok(LADDER.indexOf('log') > LADDER.indexOf('factorial'));
+  for (let i = 1; i < ROUNDS; i++) assert.ok(fuseFor(i) >= fuseFor(i - 1));
+  const seen = new Map();
+  for (let i = 0; i < ROUNDS; i++) for (let k = 0; k < 300; k++) { const p = makeProblem(i); seen.set(p.text, p); }
+  assert.equal(seen.get('2^{10} = ?').answer, 1024);
+  assert.equal(seen.get('5! = ?').answer, 120);
+  assert.equal(seen.get('ln(1) = ?').answer, 0);
+  assert.equal(seen.get('log_{2}(1024) = ?').answer, 10);
+  assert.equal(seen.get('5! = ?').tip, '5! means 5 × 4 × 3 × 2 × 1');
+  // classic slips show up as choices: 2 × 10 for 2^10, 1+2+3+4+5 for 5!
+  const many = (text) => { const c = new Set(); for (let k = 0; k < 400; k++) { const p = makeProblem(ROUNDS - 1); if (p.text === text) p.choices.forEach((x) => c.add(x)); } return c; };
+  assert.ok(many('2^{10} = ?').has(20) || many('2^{10} = ?').has(512));
+  assert.ok(makeProblem(0).text.match(/^\d+ \+ \d+ = \?$/));
+  assert.deepEqual(mathParts('log_{2}(8) = ?'), [{ t: 'log' }, { t: '2', sub: true }, { t: '(8) = ?' }]);
+  assert.deepEqual(mathParts('2^{10} = ?'), [{ t: '2' }, { t: '10', sup: true }, { t: ' = ?' }]);
 });
 
 test('Level 3 maze: every path tile can reach every other one', () => {
