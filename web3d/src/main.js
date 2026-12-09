@@ -10,8 +10,7 @@ import * as audio from './audio.js';
 import { addPoints } from './points.js';
 import { createSky, createLights, createPipeline, pixelRatioFor, useWebGL, QUALITY, QUALITY_ORDER } from './render.js';
 import { mountSwitch, mountMute } from './switch.js';
-import { mountLevelPicker, levelHref } from './levelpick.js';
-import { DAY } from './kit/chain.js';
+import { mountLevelPicker } from './levelpick.js';
 import { upgradeTextures } from './textures.js';
 import { mountMomChat } from './level1/momchat.js';
 
@@ -482,9 +481,6 @@ async function start() {
 
   // -- switch to the 8-bit version (button in the top bar, or Tab) -------------------------
   mountLevelPicker({ into: document.querySelector('#paused .card'), current: 1, before: document.getElementById('gfx') });
-  // The title card's level links: every level of the day (not just the first-built ones).
-  const tl = document.getElementById('titlelevels');
-  if (tl) tl.innerHTML = 'Go to level: ' + DAY.map((l) => l.n === 1 ? '<b>1</b>' : `<a href="${levelHref(l, location.search)}" title="Level ${l.n}: ${l.name}">${l.n}</a>`).join(' · ') + ' · <a href="../">Choose another version</a>';
   mountSwitch({ level: 1, into: document.querySelector('#hud .top'), before: $('pause') });
   mountMute({ into: document.querySelector('#hud .top'), before: $('pause'), audio });
 
