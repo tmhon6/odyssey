@@ -54,6 +54,61 @@ test('Level 3 maze: every path tile can reach every other one', () => {
   for (const t of open.slice(1, 30)) assert.ok(nextStep(g, open[0], t), `reach ${t}`);
 });
 
+test('Level 8: chores - dirty trays, the dish window, milk spills and the mop, cookie treats and stars', async () => {
+  const L = await import('../src/level8/lunchline.js');
+  const lunch = L.newLunch({ random: () => 0 });
+  // the clean trays run out
+  for (let i = 0; i < L.CLEAN_TRAYS; i++) assert.ok(L.takeTray(lunch).held);
+  assert.ok(L.takeTray(lunch).say, 'no clean trays left');
+  assert.equal(L.prompt(lunch, 'trays', { items: new Set() }), 'PUT BACK');
+  assert.ok(L.putBack(lunch, { items: new Set() }));
+  assert.ok(L.takeTray(lunch).held);
+  // a kid who ate leaves a dirty tray: no new order at that seat until it is cleared
+  L.doneEating(lunch, 0); L.doneEating(lunch, 1);
+  for (let i = 0; i < 20; i++) { const o = L.makeOrder(lunch); if (o) assert.ok(o.seat > 1); lunch.orders.length = 0; }
+  assert.equal(L.prompt(lunch, { seat: 0 }, null), 'CLEAR');
+  let held = L.clearTable(lunch, 0, null);
+  assert.equal(held.dirty, 1);
+  assert.equal(L.prompt(lunch, { seat: 1 }, held), 'CLEAR');
+  held = L.clearTable(lunch, 1, held);
+  assert.equal(L.prompt(lunch, 'dish', held), 'RETURN');
+  assert.equal(L.returnTrays(lunch, held), 2);
+  assert.equal(lunch.trays, 2);
+  // milk spills, the mop cleans them
+  L.tick(lunch, L.FIRST_SPILL + 0.1);
+  assert.equal(lunch.spills.length, 1);
+  const p = lunch.spills[0];
+  assert.equal(L.spillAt(lunch, p.x, p.z), p);
+  assert.equal(L.prompt(lunch, 'bucket', null), 'TAKE MOP');
+  assert.equal(L.prompt(lunch, { spill: p }, null), null);
+  assert.equal(L.prompt(lunch, { spill: p }, { mop: true }), 'MOP');
+  assert.equal(L.mop(lunch, p, L.MOP_SECS / 2), false);
+  assert.equal(L.mop(lunch, p, L.MOP_SECS / 2 + 0.01), true);
+  assert.equal(lunch.spills.length, 0);
+  // cookies come out, and a cookie is a welcome extra on a right tray
+  const tray = { items: new Set() };
+  assert.equal(L.prompt(lunch, 'cookie', tray), null, 'no cookies yet');
+  L.tick(lunch, lunch.time - L.COOKIE_AT[0] + 0.1);
+  assert.equal(lunch.cookies, L.COOKIES);
+  assert.equal(L.prompt(lunch, 'cookie', tray), 'ADD');
+  lunch.orders.length = 0;
+  const o = L.makeOrder(lunch);
+  assert.ok(!o.items.includes('cookie'), 'nobody orders a cookie');
+  for (const f of o.items) L.addFood(tray, f);
+  assert.ok(L.addFood(tray, 'cookie', lunch).ok);
+  assert.equal(lunch.cookies, L.COOKIES - 1);
+  const r = L.serve(lunch, o.seat, tray);
+  assert.ok(r.ok && r.treat);
+  assert.equal(lunch.treats, 1);
+  L.tick(lunch, L.COOKIE_SECS + 1);
+  assert.equal(lunch.cookies, 0, 'the cookies go away');
+  // stars
+  lunch.served = L.GOAL; lunch.missed = 0; lunch.treats = L.TREATS_FOR_STAR;
+  assert.equal(L.stars(lunch), 3);
+  lunch.missed = 1; assert.equal(L.stars(lunch), 2);
+  lunch.treats = 0; assert.equal(L.stars(lunch), 1);
+});
+
 test('Level 8: lunch-line orders, scoops, serving the right kid, and hungry kids giving up', async () => {
   const L = await import('../src/level8/lunchline.js');
   let r = 0.3;
