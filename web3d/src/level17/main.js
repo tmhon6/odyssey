@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu';
 import { createStage, fullScreen, loadMemory, params, $, coarse } from '../stage.js';
 import { animateKid } from '../characters.js';
 import { buildNight, BATH, BED, sitPose, lieDown } from '../night/rooms.js';
-import { Level17, VERBS, WHATS, BATH_STEP } from './logic.js';
+import { Level17, VERBS, WHATS, BATH_STEP, FUN } from './logic.js';
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
 import { mountLevelPicker } from '../levelpick.js';
@@ -156,6 +156,7 @@ async function start() {
       }
     }
     if (e.type === 'wrong') audio.play('wrong');
+    if (e.type === 'fun') audio.play(e.first ? 'star' : 'boing');
     if (e.type === 'look') { audio.play('blip'); lookAt = e.what; lookT = 3; }
     if (e.type === 'bedroom') {
       audio.play('deliver');
@@ -166,7 +167,7 @@ async function start() {
     if (e.type === 'answer') audio.play('select');
     if (e.type === 'done') {
       setTimeout(() => { audio.play('click'); night.setLamp(false); audio.fadeMusic(3); }, 1600);
-      setTimeout(() => { mode = 'done'; show('done'); }, 4200);
+      setTimeout(() => { mode = 'done'; $('donefun').textContent = lv.fun.size ? `✨ Fun things found: ${lv.fun.size} of ${Object.keys(FUN).length}` : '✨ Psst: next time, try PLAY with the ducks, the mirror or the towel.'; show('done'); }, 4200);
     }
     renderMenu();
   }

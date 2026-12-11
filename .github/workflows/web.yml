@@ -30,7 +30,10 @@ jobs:
       - name: Run the tests
         run: python -m pytest tests -q
       - name: Build the web version with pygbag
-        run: python -m pygbag --build --title Odyssey --cdn https://pygame-web.github.io/archives/0.9/ .
+        run: |
+          # pygbag packs the whole folder into the 8-bit download, so keep the guide redirect out of it
+          mv site/guide ../parents-guide
+          python -m pygbag --build --title Odyssey --cdn https://pygame-web.github.io/archives/0.9/ .
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -42,10 +45,11 @@ jobs:
           npm ci
           npm test
           npm run build
-      - name: Put the start page at /, the 8-bit version at /8bit/ and the 3D version at /3d/
+      - name: Put the start page at /, a redirect to the parents guide at /guide/, the 8-bit version at /8bit/ and the 3D version at /3d/
         run: |
           mkdir -p build/site
           cp site/index.html build/site/
+          cp -r ../parents-guide build/site/guide
           cp -r build/web build/site/8bit
           cp -r web3d/dist build/site/3d
           # the start page gets the same version stamp as the 3D pages, so devices can spot a new build

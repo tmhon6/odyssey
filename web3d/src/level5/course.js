@@ -60,3 +60,10 @@ export const BOUNCER_TOP = 0.55;
 export function pillowBoxes() {
   return PILLOWS.map(([x, w, h, on = 0]) => ({ x0: x, x1: x + w, bot: on, top: on + h, h, w }));
 }
+
+/** Classmates napping on the floor (x). Land hard right next to one and they wake up grumpy. */
+export const NAPPERS = [19.5, 34.4, 87.6, 109];
+/** How close a hard landing must be to wake a napper. */
+export const WAKE_R = 2;
+/** Stars at the end: one for the drawing, one for every crayon, one for waking nobody. */
+export const stars = ({ crayons, woken }) => 1 + (crayons >= CRAYONS.length ? 1 : 0) + (woken === 0 ? 1 : 0);

@@ -59,3 +59,18 @@ export function judge({ dx, dy, size, moment }) {
 }
 /** What Leo says about a photo with this many stars. */
 export const praise = (stars) => ['', 'Nice!', 'Great shot!', 'Perfect moment!'][stars] || '';
+
+/** Surprise critters: each peeks out for a moment now and then. Snap one while it shows for a bonus. */
+export const CRITTERS = [
+  { id: 'squirrel', name: 'a squirrel', icon: '🐿️', at: 0.13, side: -1, off: 6.2, y: 0 },
+  { id: 'robin', name: 'a robin', icon: '🐦', at: 0.49, side: 1, off: 6.4, y: 0.9 },
+  { id: 'butterfly', name: 'a butterfly', icon: '🦋', at: 0.83, side: -1, off: 5.6, y: 1.3 },
+];
+export const PEEK_EVERY = 9;    // seconds between peeks
+export const PEEK_FOR = 3;      // seconds each peek lasts
+/** How far out critter i is peeking at time t: 0 hidden, 1 fully out (a quick pop in and out). */
+export function peek(t, i) {
+  const ph = ((t + i * 3.1) % PEEK_EVERY + PEEK_EVERY) % PEEK_EVERY;
+  if (ph > PEEK_FOR) return 0;
+  return Math.min(1, ph * 4, (PEEK_FOR - ph) * 4);
+}

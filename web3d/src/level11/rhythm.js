@@ -88,8 +88,15 @@ export function buildSong() {
     const free = [0, 1, 2, 3].find((l) => clear(n, l));
     if (free == null) notes.splice(i, 1); else n.lane = free;
   }
+  // golden star notes: now and then a plain note is Yellowy's gold one (hit it for a big boost)
+  let plain = 0;
+  for (const n of notes) if (!n.lure && !n.hold && n.part >= 0 && ++plain % GOLD_EVERY === 0) n.gold = true;
   return { notes, beats, parts, end: t + 1 };
 }
+
+/** Every GOLD_EVERY-th plain note is a golden star note; hitting one gives GOLD_GAIN attention. */
+export const GOLD_EVERY = 11;
+export const GOLD_GAIN = 0.06;
 
 /**
  * One play of the song: feed it taps, releases and the clock; it says what happened.
@@ -101,7 +108,7 @@ export function createRun(song) {
   const notes = song.notes.map((n) => ({ ...n, judged: null, held: false, finished: !n.hold }));
   const run = {
     notes, attention: START_ATTENTION, combo: 0, best: 0, score: 0,
-    perfect: 0, good: 0, miss: 0, stray: 0, lures: 0, over: false, won: false,
+    perfect: 0, good: 0, miss: 0, stray: 0, lures: 0, golds: 0, over: false, won: false,
     lastHit: [-9, -9, -9, -9], holding: [null, null, null, null],
   };
   const mult = () => 1 + Math.min(3, Math.floor(run.combo / 10));
@@ -140,6 +147,7 @@ export function createRun(song) {
       best.judged = kind; run[kind]++; run.combo++; run.best = Math.max(run.best, run.combo);
       run.score += (kind === 'perfect' ? 300 : 100) * mult();
       change(GAIN[kind]);
+      if (best.gold) { run.golds++; run.score += 500; change(GOLD_GAIN); }
       run.lastHit[lane] = t;
       if (best.hold) { best.held = true; run.holding[lane] = best; }
       out.push({ kind, lane, note: best, early: t < best.t });

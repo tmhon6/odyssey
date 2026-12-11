@@ -10,7 +10,7 @@ import { makeDad } from '../cast.js';
 import * as audio from '../audio.js';
 import { mountMute } from '../switch.js';
 import '../sfx.js';
-import { DAY, levelInfo, nextLevel } from './chain.js';
+import { levelInfo, nextLevel } from './chain.js';
 import { mountLevelPicker } from '../levelpick.js';
 import './kit.css';
 
@@ -227,7 +227,6 @@ function buildPage(def, info) {
     </div>
     <div id="ksay" class="ksay" hidden></div>
     <div id="kbig" class="kbig" hidden></div>`;
-  const nav = DAY.map((l) => (l.n === def.n ? `<b>${l.n}</b>` : l.soon ? `<span title="coming soon" style="opacity:.4">${l.n}</span>` : `<a href="./${l.page}" title="${l.name}">${l.n}</a>`)).join(' ');
   const title = el('div', { id: 'ktitle', class: 'screen' }, `
     <div class="card">
       <div class="kicker">Odyssey · Level ${def.n} of 18 · ${info.who}</div>
@@ -235,8 +234,7 @@ function buildPage(def, info) {
       <p>${def.intro}</p>
       <ul class="how">${(def.how || []).map((h) => `<li>${h}</li>`).join('')}</ul>
       <button id="kplay" class="go">Start</button>
-      <p class="small knav">Levels: ${nav}</p>
-      <p class="small"><a href="../">Choose another version</a></p>
+      <p class="small knav"><a href="../">Choose another version</a></p>
       <p class="copy">${COPY}</p>
     </div>`);
   const paused = el('div', { id: 'kpaused', class: 'screen', hidden: '' }, `
@@ -256,7 +254,7 @@ function buildPage(def, info) {
       <button id="kagain" class="plain">Play this level again</button>
     </div>`);
   const fail = el('div', { id: 'kfail', class: 'screen', hidden: '' }, '<div class="card"><h2>Oops</h2><p id="kfailmsg"></p></div>');
-  mountLevelPicker({ into: paused.querySelector('.card'), current: def.n });
+  mountLevelPicker({ into: paused.querySelector('.card'), current: def.n, title: title.querySelector('.knav') });
   document.body.append(hud, title, paused, done, fail);
   return hud;
 }

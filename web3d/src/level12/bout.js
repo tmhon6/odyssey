@@ -49,6 +49,7 @@ export function newBout({ roster = null, coop = false, rnd = Math.random } = {})
     bob: BOB_USES, bobCalls: 0,             // Bob's help: twice a bout, and he calls out Sy's next moves
     pops: [], msg: '', mt: 0, tip: TIPS[0],
     coop, fx: [], result: '', rnd, treat: false, maxStars: 0,
+    combo: 0, bestCombo: 0, picked: false,   // punches landed in a row; the corner pick between rounds
   };
 }
 
@@ -115,7 +116,7 @@ export function step(st, inputs, dt) {
     } else {
       st.round += 1;
       st.clock = ROUND_TIME;
-      st.phase = 'corner'; st.pt = 0;
+      st.phase = 'corner'; st.pt = 0; st.picked = false;
       st.tip = TIPS[(st.round - 1 + Math.floor(st.rnd() * 3)) % TIPS.length];
       st.downs = 0;
       for (const f of st.f) { f.hp = Math.min(100, f.hp + 35); f.en = 100; f.state = 'idle'; f.st = 0; }
@@ -152,6 +153,27 @@ export function swap(st) {
   fx(st, 'tag');
   pop(st, 'TAG!', 'me', 'y');
   say(st, `${FIGHTERS[nf.kind][0]} jumps in!`);
+  return true;
+}
+
+// Combos: punches landed in a row without getting hit.
+export const COMBO = 5;
+export const COMBO_BONUS = 4;
+
+// Between rounds, the team picks one thing from the corner bag.
+export const CORNER = {
+  juice: { label: '🧃 Juice box', what: '+25 health for both' },
+  pep: { label: '⭐ Yellowy\'s pep talk', what: 'Start the round with a star' },
+  cube: { label: '🐱 Bob\'s spare cube', what: 'Bob can help one more time' },
+};
+
+/** Pick one thing from the corner bag between rounds (once per corner). */
+export function cornerPick(st, kind) {
+  if (st.phase !== 'corner' || st.picked || !CORNER[kind]) return false;
+  st.picked = true;
+  if (kind === 'juice') for (const f of st.f) f.hp = Math.min(100, f.hp + 25);
+  if (kind === 'pep') st.stars = Math.min(3, st.stars + 1);
+  if (kind === 'cube') st.bob += 1;
   return true;
 }
 
@@ -240,6 +262,10 @@ function stepFighter(st, inputs, dt) {
 
 function land(st, dmg, big, side = 'punchL') {
   const sy = st.sy;
+  // a combo: every COMBO punches in a row without getting hit, the park crowd cheers and Sy wobbles
+  st.combo += 1;
+  st.bestCombo = Math.max(st.bestCombo, st.combo);
+  if (st.combo % COMBO === 0) { dmg += COMBO_BONUS; fx(st, 'chime'); say(st, `Combo ×${st.combo}! The whole park cheers!`, 1.6); }
   sy.stam = Math.max(0, sy.stam - dmg);
   sy.flash = 0.15;
   fx(st, big ? 'starpunch' : 'punch');
@@ -305,6 +331,7 @@ function stepSy(st, dt) {
       }
     } else {
       f.hp -= atk === 'haymaker' ? 18 : 14;
+      st.combo = 0;
       f.state = 'hit'; f.st = 0.6;
       fx(st, 'hit');
       pop(st, 'OOF!', 'me', 'R');

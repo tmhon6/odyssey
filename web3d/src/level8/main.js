@@ -3,19 +3,25 @@
 // empty lunch tray, fills its little sections at the serving counter (mac and cheese and corn are
 // scooped: hold to fill the spoon, let go in the green), and carries it to the kid who asked. Wait too
 // long and a big kid bangs the table and stomps off. Six happy kids before the lunch bell!
+// Chores too: clear the dirty trays and take them to the dish window (the clean ones run out), mop up
+// spilled milk before Jinu slips with a full tray, and grab the warm cookies when the cook puts them out.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, clamp, turnTo } from '../kit/kit.js';
-import { FOODS, GOAL, SCOOP_SECS, JUST, newLunch, prompt, addFood, serve, tick, scoopResult } from './lunchline.js';
+import { FOODS, GOAL, SCOOP_SECS, JUST, CARRY_DIRTY, SPILL_R, TREATS_FOR_STAR, newLunch, prompt, addFood, serve, tick, scoopResult,
+  takeTray, putBack, doneEating, clearTable, returnTrays, spillAt, mop, stars } from './lunchline.js';
 
 const HALF = 8, BACK = -8.6, FRONT = 5.5, COUNTER_Z = -7.2;
 // the serving counter, left to right: the tray stack, then the food
-const COUNTER = [['trays', -5.6], ['mac', -3.6], ['corn', -1.7], ['pizza', 0.2], ['apple', 2.1], ['milk', 4]];
+const COUNTER = [['trays', -5.6], ['mac', -3.6], ['corn', -1.7], ['pizza', 0.2], ['apple', 2.1], ['milk', 4], ['cookie', 5.5]];
 const TRASH = { x: 6.6, z: -6.4 };
+// the dish window in the right wall, and the mop bucket by the left windows
+const DISH = { x: 7.25, z: -1.8 };
+const BUCKET = { x: -7.3, z: -4.6 };
 // the tables, each with one big kid
 const SEATS = [[-5, -2.6], [0, -2.6], [5, -2.6], [-5, 1.6], [0, 1.6], [5, 1.6]];
 const SHIRTS = ['#c94f4f', '#5f6fc9', '#d08a2e', '#3f8f6e', '#8a4fc9', '#2f8fb0'];
 // where each food sits on the tray (the tray's sections)
-const SLOT = { mac: [-0.15, 0.08], corn: [0.15, 0.08], pizza: [-0.12, -0.08], apple: [0.08, -0.09], milk: [0.21, -0.09] };
+const SLOT = { mac: [-0.15, 0.08], corn: [0.15, 0.08], pizza: [-0.12, -0.08], apple: [0.08, -0.09], milk: [0.21, -0.09], cookie: [0.02, 0.1] };
 
 function checkerFloor() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -44,6 +50,9 @@ function makeFood(kind) {
   } else if (kind === 'pizza') {
     g.add(cyl(0.1, 0.1, 0.02, '#f2c14a', [0, 0.012, 0], { seg: 3 }));
     for (const [x, z] of [[0.02, 0.01], [-0.03, 0.03], [0, -0.04]]) g.add(cyl(0.015, 0.015, 0.008, '#b8402f', [x, 0.025, z]));
+  } else if (kind === 'cookie') {
+    g.add(cyl(0.06, 0.06, 0.018, '#c98c4a', [0, 0.012, 0], { rough: 0.7 }));
+    for (const [x, z] of [[0.02, 0.01], [-0.025, 0.02], [0.005, -0.03], [-0.02, -0.01]]) g.add(ball(0.009, '#4a2a18', [x, 0.022, z]));
   } else if (kind === 'apple') {
     g.add(ball(0.05, '#c93a35', [0, 0.05, 0], { rough: 0.35 }), cyl(0.005, 0.005, 0.03, '#5a3b22', [0, 0.11, 0]));
   } else {
@@ -60,6 +69,11 @@ function makeTray() {
     g.add(box(w, 0.03, d, '#d6c8ad', [x, 0.02, z]));
   }
   const foods = new THREE.Group(); g.add(foods);
+  // crumbs and a crumpled napkin for a tray somebody has eaten off
+  const mess = new THREE.Group(); mess.visible = false; g.add(mess);
+  for (let i = 0; i < 7; i++) mess.add(ball(0.014, i % 2 ? '#d9a645' : '#b8402f', [Math.cos(i * 2.1) * 0.17, 0.03, Math.sin(i * 1.3) * 0.1]));
+  mess.add(ball(0.045, '#f4f1ea', [0.14, 0.05, 0.06], { rough: 0.9 }));
+  g.userData.dirty = (on) => { mess.visible = on; };
   g.userData.show = (items) => {
     foods.clear();
     for (const f of items) { const m = makeFood(f); m.position.set(SLOT[f][0], 0.012, SLOT[f][1]); foods.add(m); }
@@ -69,12 +83,15 @@ function makeTray() {
 
 level({
   n: 8,
-  intro: 'Lunch time, and today Jinu is the lunch-line helper! The big kids are hungry like giants. Each one calls out what they want. Fill a tray at the serving counter and bring it to the right kid before they get too hungry. Make six big kids happy before the lunch bell rings!',
+  intro: 'Lunch time, and today Jinu is the lunch-line helper! The big kids are hungry like giants. Each one calls out what they want. Fill a tray at the serving counter and bring it to the right kid before they get too hungry. Make six big kids happy before the lunch bell rings! Lunch helpers have chores too: clear the dirty trays, mop up spilled milk, and watch for warm cookies.',
   how: [
     'Walk: drag on the left (or WASD / arrows). The big button (or Space / E) does what it says: <b>TAKE TRAY</b>, <b>ADD</b>, <b>SCOOP</b>, <b>SERVE</b>.',
     'Take a tray from the stack, then walk along the counter. 🧀 and 🌽 are scooped: <b>hold</b> the button to fill the spoon and let go when it\'s in the green. Too long and it spills!',
     'Bring the tray to the kid who asked. The bubble over their head (and the ticket on the right) says what they want.',
     'Wrong tray? Empty it in the bin and start again. Bob\'s arrow points at the hungriest kid.',
+    'Only a few clean trays! When a kid finishes, <b>CLEAR</b> their dirty tray (carry up to 3) and <b>RETURN</b> them at the dish window on the right.',
+    'Spilled milk? Take the mop from the yellow bucket (put an empty tray back on the stack first) and <b>hold</b> MOP on the puddle. Walk through it with a full tray and you\'ll slip!',
+    'When the cook puts out warm 🍪 cookies, add one to a tray as a treat. ⭐⭐⭐ = six happy kids, nobody stomps off, and 2 cookie treats.',
   ],
   a: 'USE', b: null,
   setup(k) {
@@ -101,22 +118,57 @@ level({
     scene.add(box(13.6, 0.95, 1, '#a7b9c2', [-0.8, 0.475, COUNTER_Z], { metal: 0.45, rough: 0.35 }));
     scene.add(box(13.8, 0.06, 1.1, '#d3dde1', [-0.8, 0.98, COUNTER_Z], { metal: 0.6, rough: 0.25 }));
     scene.add(box(13.6, 0.03, 0.5, mat('#dff4ff', { opacity: 0.35, rough: 0.05 }), [-0.8, 1.5, COUNTER_Z - 0.1], { shadow: false }));
-    for (const x of [-7.4, 5.8]) scene.add(cyl(0.02, 0.02, 0.55, '#c9d3d8', [x, 1.25, COUNTER_Z - 0.1], { metal: 0.7 }));
+    for (const x of [-7.4, 6.0]) scene.add(cyl(0.02, 0.02, 0.55, '#c9d3d8', [x, 1.25, COUNTER_Z - 0.1], { metal: 0.7 }));
     const stations = COUNTER.map(([id, x]) => {
       const g = new THREE.Group(); g.position.set(x, 1.01, COUNTER_Z); scene.add(g);
+      const items = [];
       if (id === 'trays') {
-        for (let i = 0; i < 6; i++) { const t = makeTray(); t.scale.setScalar(1.3); t.position.y = i * 0.035; g.add(t); }
+        for (let i = 0; i < 8; i++) { const t = makeTray(); t.scale.setScalar(1.3); t.position.y = i * 0.035; g.add(t); items.push(t); }
       } else {
         const fd = FOODS[id];
-        g.add(fd.scoop ? box(0.9, 0.12, 0.6, '#b5bfc4', [0, 0, 0], { metal: 0.6, rough: 0.3 }) : box(0.9, 0.04, 0.6, '#8a6a46', [0, 0, 0]));
-        for (let i = 0; i < 6; i++) { const f = makeFood(id); f.scale.setScalar(1.4); f.position.set(-0.3 + (i % 3) * 0.3, 0.03, -0.12 + Math.floor(i / 3) * 0.24); g.add(f); }
+        if (fd.treat) g.add(cyl(0.38, 0.34, 0.03, '#f6f3ea', [0, 0, 0], { rough: 0.3 }));
+        else g.add(fd.scoop ? box(0.9, 0.12, 0.6, '#b5bfc4', [0, 0, 0], { metal: 0.6, rough: 0.3 }) : box(0.9, 0.04, 0.6, '#8a6a46', [0, 0, 0]));
+        const n = fd.treat ? 3 : 6;
+        for (let i = 0; i < n; i++) {
+          const f = makeFood(id); f.scale.setScalar(fd.treat ? 2 : 1.4);
+          if (fd.treat) f.position.set(Math.cos(i * 2.1) * 0.17, 0.02, Math.sin(i * 2.1) * 0.17);
+          else f.position.set(-0.3 + (i % 3) * 0.3, 0.03, -0.12 + Math.floor(i / 3) * 0.24);
+          g.add(f); items.push(f);
+        }
       }
       const tag = textPlane(id === 'trays' ? '🍱' : FOODS[id].emoji, { w: 0.8, h: 0.8, bg: 'transparent', font: '190px sans-serif' });
       tag.position.set(0, 1.0, -0.1); g.add(tag);
-      return { id, x, z: COUNTER_Z + 0.95, tag };
+      return { id, x, z: COUNTER_Z + 0.95, tag, g, items };
     });
     // the bin for a wrong tray
     scene.add(cyl(0.32, 0.27, 0.8, '#5a7d6a', [TRASH.x, 0.4, TRASH.z]), cyl(0.34, 0.34, 0.05, '#46634f', [TRASH.x, 0.82, TRASH.z]));
+    const trayStack = stations.find((s) => s.id === 'trays'), cookiePlate = stations.find((s) => s.id === 'cookie');
+    // the dish window: a hatch in the right wall with a steel ledge and a little sign
+    scene.add(box(0.12, 1.3, 1.8, '#3a3a3a', [HALF + 0.02, 1.55, DISH.z], { shadow: false }));
+    scene.add(box(0.6, 0.06, 1.9, '#c9d3d8', [HALF - 0.2, 0.92, DISH.z], { metal: 0.6, rough: 0.3 }));
+    scene.add(box(0.5, 0.9, 1.9, '#a7b9c2', [HALF - 0.2, 0.45, DISH.z], { metal: 0.45, rough: 0.35 }));
+    const dishSign = textPlane('DISHES', { w: 1.6, h: 0.4, bg: '#2f5d7c', fg: '#fff6e0' });
+    dishSign.position.set(HALF - 0.01, 2.45, DISH.z); dishSign.rotation.y = -Math.PI / 2; scene.add(dishSign);
+    const steam = [0, 1, 2].map((i) => { const m = ball(0.18, mat('#ffffff', { opacity: 0.35 }), [HALF - 0.1, 1.6, DISH.z - 0.5 + i * 0.5], { shadow: false }); scene.add(m); return m; });
+    let steamT = 0;
+    // the mop bucket, with the mop standing in it
+    const bucket = new THREE.Group(); bucket.position.set(BUCKET.x, 0, BUCKET.z); scene.add(bucket);
+    bucket.add(cyl(0.28, 0.24, 0.45, '#e2b93b', [0, 0.23, 0], { rough: 0.4 }), cyl(0.25, 0.25, 0.02, '#c7d6dc', [0, 0.4, 0], { rough: 0.1 }));
+    function makeMop() {
+      const m = new THREE.Group();
+      m.add(cyl(0.025, 0.025, 1.5, '#8a6a46', [0, 0.75, 0]), cyl(0.12, 0.16, 0.16, '#efeadf', [0, 0.06, 0], { rough: 1 }));
+      return m;
+    }
+    const bucketMop = makeMop(); bucketMop.position.set(0.05, 0.25, 0); bucketMop.rotation.z = -0.15; bucket.add(bucketMop);
+    // milk puddles on the floor, and the tipped carton next to each
+    const puddleMat = mat('#fbfbf6', { rough: 0.08, emissive: '#ffffff', glow: 0.12 });
+    const puddles = [0, 1].map(() => {
+      const g = new THREE.Group(); g.visible = false; scene.add(g);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(SPILL_R * 0.95, 24), puddleMat);
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.012; pool.scale.set(1, 0.75, 1); g.add(pool);
+      const carton = box(0.1, 0.16, 0.1, '#f6f6f2', [0.35, 0.05, 0.2]); carton.rotation.z = Math.PI / 2; g.add(carton);
+      return { g, pool, spill: null };
+    });
     // the lunch helper behind the counter
     const cook = cast.kid('#f4f1ea', { scale: 1.25, hair: '#5a4030', skin: '#d9a37e' });
     cook.position.set(-0.8, 0, COUNTER_Z - 1.1); scene.add(cook);
@@ -157,9 +209,11 @@ level({
     // Jinu and the tray in his hands
     const jinu = cast.jinu(); scene.add(jinu);
     const held = makeTray(); held.scale.setScalar(1.25); scene.add(held);
+    const heldStack = [1, 2].map((i) => { const t = makeTray(); t.userData.dirty(true); t.position.y = -i * 0.04; held.add(t); return t; });
+    const heldMop = makeMop(); scene.add(heldMop); heldMop.visible = false;
     const HAND = new THREE.Vector3(0, 0.7, 0.36);
 
-    let lunch, tray, pos, vel, scoop, hintT, ticketKey, lastPrompt, bellT;
+    let lunch, tray, pos, vel, scoop, hintT, ticketKey, lastPrompt, bellT, mopping, slipT, inPuddle, trayHint;
     const tmp = new THREE.Vector3();
 
     function showTickets() {
@@ -181,9 +235,13 @@ level({
       for (const s of stations) consider(s.id, s.x, s.z, 0.95);
       consider('trash', TRASH.x, TRASH.z, 1.15);
       kids.forEach((kd, i) => consider({ seat: i }, kd.x, kd.z + 0.4, 1.5));
+      consider('dish', DISH.x, DISH.z, 1.3);
+      consider('bucket', BUCKET.x, BUCKET.z, 1.1);
+      // puddles only matter with the mop in hand, so they don't hide the kids' tables
+      if (tray && tray.mop) for (const p of lunch.spills) consider({ spill: p }, p.x, p.z, SPILL_R + 0.7);
       return best;
     }
-    const blocks = SEATS.map(([x, z]) => [x, z - 0.25, 0.9, 1.0]).concat([[TRASH.x, TRASH.z, 0.32, 0.32]]);
+    const blocks = SEATS.map(([x, z]) => [x, z - 0.25, 0.9, 1.0]).concat([[TRASH.x, TRASH.z, 0.32, 0.32], [BUCKET.x, BUCKET.z, 0.28, 0.28], [HALF - 0.2, DISH.z, 0.3, 0.95]]);
     function collide(p) {
       const r = 0.3;
       p.x = clamp(p.x, -HALF + r, HALF - r);
@@ -197,27 +255,48 @@ level({
     }
     function setHeld(t) {
       tray = t;
-      held.visible = !!tray;
-      if (tray) held.userData.show(tray.items);
+      const isTray = !!tray && (tray.items || tray.dirty);
+      held.visible = !!isTray;
+      held.userData.show(tray && tray.items ? tray.items : []);
+      held.userData.dirty(!!tray && !!tray.dirty);
+      heldStack.forEach((h, i) => { h.visible = !!tray && tray.dirty > i + 1; });
+      heldMop.visible = !!tray && !!tray.mop;
+      bucketMop.visible = !(tray && tray.mop);
+    }
+    function showStack() {
+      trayStack.items.forEach((t, i) => { t.visible = i < lunch.trays; });
+      cookiePlate.items.forEach((c, i) => { c.visible = i < lunch.cookies; });
+      cookiePlate.tag.visible = lunch.cookies > 0;
+    }
+    function showPuddles() {
+      puddles.forEach((pd, i) => {
+        const p = lunch.spills[i];
+        pd.g.visible = !!p;
+        if (p) { pd.g.position.set(p.x, 0, p.z); pd.pool.scale.set(Math.max(0.15, p.left), 0.75 * Math.max(0.15, p.left), 1); }
+      });
     }
     function setButton(word) {
       input.setA(word || 'USE');
-      if (input.aBtn) input.aBtn.style.opacity = word ? '' : '0.5';
+      // long words like TAKE TRAY need smaller letters to fit in the round button
+      if (input.aBtn) { input.aBtn.style.opacity = word ? '' : '0.5'; input.aBtn.style.fontSize = (word || '').length > 4 ? '17px' : ''; }
     }
     function setScore() {
       const s = Math.max(0, Math.ceil(lunch.time));
-      k.score(`😋 ${lunch.served} / ${GOAL} · ⏰ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+      k.score(`😋 ${lunch.served} / ${GOAL} · 🍱 ${lunch.trays}${lunch.treats ? ` · 🍪 ${lunch.treats}` : ''} · ⏰ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
     }
 
     return {
-      peek: () => ({ x: pos.x, z: pos.z, served: lunch.served, missed: lunch.missed, orders: lunch.orders.map((o) => ({ seat: o.seat, items: o.items })), tray: tray ? [...tray.items] : null, time: lunch.time, prompt: lastPrompt, scooping: scoop ? scoop.fill : null }),
+      peek: () => ({ x: pos.x, z: pos.z, served: lunch.served, missed: lunch.missed, orders: lunch.orders.map((o) => ({ seat: o.seat, items: o.items })), tray: tray && tray.items ? [...tray.items] : null, held: tray ? (tray.items ? 'tray' : tray.dirty ? `dirty${tray.dirty}` : 'mop') : null, trays: lunch.trays, dirty: [...lunch.dirty], spills: lunch.spills.map((p) => [p.x, p.z]), cookies: lunch.cookies, treats: lunch.treats, mopped: lunch.mopped, time: lunch.time, prompt: lastPrompt, scooping: scoop ? scoop.fill : null }),
+      // for screenshots and checks (?shots): move Jinu, or set up the lunch
+      place(x, z) { pos.set(x, 0, z); vel.set(0, 0, 0); jinu.position.copy(pos); },
+      tweak(fn) { fn(lunch); showStack(); showPuddles(); },
       reset() {
         lunch = newLunch();
         pos = new THREE.Vector3(-4.5, 0, -5); vel = new THREE.Vector3();
-        scoop = null; hintT = 4; ticketKey = ''; lastPrompt = null; bellT = 0;
-        setHeld(null); setButton(null);
+        scoop = null; hintT = 4; ticketKey = ''; lastPrompt = null; bellT = 0; mopping = null; slipT = 0; inPuddle = false; trayHint = false;
+        setHeld(null); setButton(null); showStack(); showPuddles();
         jinu.position.copy(pos); jinu.rotation.y = Math.PI;
-        for (const kd of kids) { kd.bubble.visible = kd.meter.visible = kd.plate.visible = false; kd.eatT = 0; kd.bang = 0; kd.mood = null; }
+        for (const kd of kids) { kd.bubble.visible = kd.meter.visible = kd.plate.visible = false; kd.plate.userData.dirty(false); kd.eatT = 0; kd.bang = 0; kd.mood = null; }
         tickets.innerHTML = ''; spoon.hidden = true;
         k.goal('Bring each big kid the lunch they ask for');
         setScore();
@@ -228,19 +307,29 @@ level({
         if (mode === 'play') {
           if (t < 0.2 && t + dt >= 0.2) k.say('🐱 Bob: Take a tray from the stack next to me, then fill it up!', 3.5);
           // walking (standing still while scooping)
-          const top = scoop ? 0 : 3.2;
+          const top = scoop || mopping ? 0 : 3.2;
           let ix = input.x, iz = input.y;
           const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; }
-          vel.lerp(tmp.set(ix * top, 0, iz * top), Math.min(1, dt * 10));
+          if (slipT > 0) { slipT -= dt; ix = iz = 0; }
+          vel.lerp(tmp.set(ix * top, 0, iz * top), Math.min(1, dt * (slipT > 0 ? 1.5 : 10)));
           pos.addScaledVector(vel, dt); collide(pos);
           moving = vel.length() > 0.25;
-          if (moving) turnTo(jinu, Math.atan2(vel.x, vel.z), dt, 10);
+          if (slipT > 0) jinu.rotation.y += dt * 12;
+          else if (moving) turnTo(jinu, Math.atan2(vel.x, vel.z), dt, 10);
           jinu.position.copy(pos);
+          // milk on the floor: walk in with a full tray and whoops, it all goes flying
+          const wet = spillAt(lunch, pos.x, pos.z);
+          if (wet && !inPuddle && tray && tray.items && tray.items.size && slipT <= 0) {
+            tray.items.clear(); setHeld(tray); slipT = 0.7; vel.multiplyScalar(1.4);
+            k.play('splash'); k.big('Whoa! Slipped!', 1); k.say('🐱 Bob: Splat! Mop up the milk first. The mop is in the yellow bucket by the windows.', 3);
+            lastPrompt = undefined;
+          }
+          inPuddle = !!wet;
 
           // what the big button does here
           const st = nearStation();
           const word = st == null ? null : prompt(lunch, st, tray);
-          if (!scoop && word !== lastPrompt) { lastPrompt = word; setButton(word); }
+          if (!scoop && !mopping && word !== lastPrompt) { lastPrompt = word; setButton(word); }
 
           if (scoop) {
             // hold to fill the spoon; let go in the green
@@ -254,22 +343,43 @@ level({
               else { k.play('drop'); k.say('That\'s just a tiny bit. Hold a little longer!', 1.8); }
               scoop = null; lastPrompt = undefined; input.pressA();
             }
+          } else if (mopping) {
+            // hold to mop the puddle clean
+            if (!input.aHeld || !lunch.spills.includes(mopping)) { mopping = null; lastPrompt = undefined; }
+            else {
+              jinu.rotation.y += Math.sin(t * 16) * dt * 3;
+              if (mop(lunch, mopping, dt)) { mopping = null; lastPrompt = undefined; k.play('star'); k.big('Sparkly clean!', 1); }
+              showPuddles();
+            }
+            input.pressA();
           } else if (input.pressA() && word) {
-            if (word === 'TAKE TRAY') { setHeld({ items: new Set() }); k.play('pick'); }
+            if (word === 'TAKE TRAY') {
+              const r = takeTray(lunch);
+              if (r.held) { setHeld(r.held); k.play('pick'); showStack(); if (!lunch.trays && !trayHint) { trayHint = true; k.say('🐱 Bob: That was the last clean tray! Clear the dirty ones off the tables and take them to the dish window.', 3.5); } }
+              else { k.play('wrong'); k.say(`🐱 Bob: ${r.say}`, 3); }
+            }
+            else if (word === 'PUT BACK') { if (putBack(lunch, tray)) { setHeld(null); showStack(); k.play('drop'); } }
+            else if (word === 'CLEAR') { setHeld(clearTable(lunch, st.seat, tray)); kids[st.seat].plate.visible = kids[st.seat].bubble.visible = false; k.play('clank'); if (tray.dirty >= CARRY_DIRTY) k.say('That\'s all Jinu can carry. To the dish window!', 2); }
+            else if (word === 'RETURN') { const n = returnTrays(lunch, tray); setHeld(null); showStack(); k.play('splash'); steamT = 1.6; k.big(`+${n} clean tray${n > 1 ? 's' : ''}!`, 1); }
+            else if (word === 'TAKE MOP') { setHeld({ mop: true }); k.play('pick'); if (lunch.spills.length) k.say('Walk to the puddle and <b>hold</b> MOP.', 2); }
+            else if (word === 'PUT MOP') { setHeld(null); k.play('drop'); }
+            else if (word === 'MOP') { mopping = st.spill; setButton('HOLD…'); }
             else if (word === 'EMPTY') { tray.items.clear(); setHeld(tray); k.play('whoosh'); }
             else if (word === 'SCOOP') { scoop = { food: st, fill: 0 }; spoon.hidden = false; spoonFill.style.width = '0'; setButton('HOLD…'); }
-            else if (word === 'ADD') { const r = addFood(tray, st); if (r.ok) { setHeld(tray); k.play('pick'); } else k.say(r.say, 2); }
+            else if (word === 'ADD') { const r = addFood(tray, st, lunch); if (r.ok) { setHeld(tray); showStack(); k.play('pick'); } else k.say(r.say, 2); }
             else if (word === 'SERVE') {
               const r = serve(lunch, st.seat, tray);
               if (r.ok) {
                 const kd = kids[st.seat];
-                kd.plate.userData.show(tray.items); kd.plate.visible = true; kd.eatT = 1.8; kd.mood = 'happy';
+                kd.plate.userData.show(tray.items); kd.plate.userData.dirty(false); kd.plate.visible = true; kd.eatT = 1.8; kd.mood = 'happy';
                 kd.bubble.visible = kd.meter.visible = false;
                 setHeld(null); hintT = 6;
-                k.play('deliver'); k.big('CHOMP!<small>Yum, thanks Jinu!</small>', 1.3);
+                k.play('deliver'); k.big(r.treat ? 'CHOMP!<small>A cookie too? Best. Lunch. Ever!</small>' : 'CHOMP!<small>Yum, thanks Jinu!</small>', 1.3);
                 if (lunch.served >= GOAL) {
-                  k.remember({ level8: { served: lunch.served, missed: lunch.missed } });
-                  k.win(`Six big kids are full and happy, and the lunch helper gives Jinu a high five. ${lunch.missed ? '' : 'Not one kid had to wait too long! '}Now Jinu gets his own lunch, with a seat right next to Bob.`, 'Best lunch helper!');
+                  const n = stars(lunch);
+                  const why = [lunch.missed ? 'Next time, can you keep every kid from stomping off?' : 'Not one kid had to wait too long!',
+                    lunch.treats >= TREATS_FOR_STAR ? `And ${lunch.treats} kids got a warm cookie!` : `Next time, sneak a warm cookie onto ${TREATS_FOR_STAR} trays for a star.`];
+                  k.win(`<span style="font-size:1.6em">${'⭐'.repeat(n)}${'☆'.repeat(3 - n)}</span><br>Six big kids are full and happy, and the lunch helper gives Jinu a high five. ${why.join(' ')} Now Jinu gets his own lunch, with a seat right next to Bob.`, 'Best lunch helper!');
                 }
               } else if (r.say) { k.play('wrong'); k.say(r.say, 2.4); }
             }
@@ -284,6 +394,13 @@ level({
             kd.bubble.visible = kd.meter.visible = true; kd.mood = 'wait';
             k.play('click');
           }
+          if (ev.spilled.length) {
+            showPuddles();
+            k.play('splash'); k.say('Uh oh! A big kid knocked over their milk. Get the mop from the yellow bucket before somebody slips!', 3);
+          }
+          if (ev.cookies) { showStack(); k.play('chime'); k.say('🍪 The cook put out warm cookies! Add one to a tray for a treat, quick!', 3); }
+          if (ev.cookiesGone) { showStack(); k.say('The other helpers ate the last cookies.', 2); }
+          if (lunch.cookies === 0 && cookiePlate.tag.visible) showStack();
           for (const o of ev.gaveUp) {
             const kd = kids[o.seat];
             kd.bubble.visible = kd.meter.visible = false; kd.mood = 'grump'; kd.eatT = 1.4;
@@ -300,7 +417,7 @@ level({
           if (lunch.time <= 30 && !bellT) { bellT = 1; k.say('Hurry! The lunch bell rings in 30 seconds!', 2.5); }
           if (lunch.done && lunch.served < GOAL) {
             k.play('bell');
-            k.lose(`The lunch bell rang! Jinu made ${lunch.served} of ${GOAL} big kids happy. Tip from Bob: keep a tray in your hands, and follow my arrow to the hungriest kid.`, 'Lunch is over!');
+            k.lose(`The lunch bell rang! Jinu made ${lunch.served} of ${GOAL} big kids happy. Tip from Bob: keep a tray in your hands, follow my arrow to the hungriest kid, and clear dirty trays when you walk past.`, 'Lunch is over!');
           }
           // a nudge when standing around with no tray
           hintT -= dt;
@@ -315,7 +432,14 @@ level({
             kd.eatT -= dt;
             if (kd.mood === 'happy') { u.arms[0].rotation.x = u.arms[1].rotation.x = -1.2 + Math.sin(t * 14) * 0.4; u.body.position.y = Math.abs(Math.sin(t * 9)) * 0.05; }
             else { u.body.position.y = 0; u.head.rotation.x = 0.4; }
-            if (kd.eatT <= 0) { kd.plate.visible = false; kd.mood = null; u.head.rotation.x = 0; }
+            if (kd.eatT <= 0) {
+              if (kd.mood === 'happy') {
+                doneEating(lunch, i); kd.plate.userData.show([]); kd.plate.userData.dirty(true);
+                kd.bubble.userData.setText('🧽 ✋'); kd.bubble.visible = true;
+              }
+              else kd.plate.visible = false;
+              kd.mood = null; u.head.rotation.x = 0;
+            }
           } else if (kd.mood === 'wait') {
             u.arms[1].rotation.x = -2.6 + Math.sin(t * 5 + i) * 0.25; u.arms[0].rotation.x = 0;
             u.body.position.y = kd.bang > 1.0 ? 0.06 : 0;
@@ -328,11 +452,18 @@ level({
         if (urgent) arrow.position.set(kids[urgent.seat].x, 3.25 + Math.sin(t * 5) * 0.12, kids[urgent.seat].z - 0.85);
         bob.position.y = 1.02 + Math.abs(Math.sin(t * 3)) * (mode === 'won' ? 0.18 : 0.02);
         for (const s of stations) s.tag.quaternion.copy(camera.quaternion);
+        // steam puffs out of the dish window after trays go in
+        steamT = Math.max(0, steamT - dt);
+        steam.forEach((m, i) => { m.visible = steamT > 0; m.position.y = 1.6 + (1.6 - steamT) * 0.6 + i * 0.1; m.scale.setScalar(0.6 + (1.6 - steamT) * 0.8); });
         animateKid(cook, dt, false, null, t);
 
         jinu.updateMatrixWorld();
         held.position.copy(HAND).applyMatrix4(jinu.matrixWorld);
         held.rotation.y = jinu.rotation.y;
+        if (heldMop.visible) {
+          heldMop.position.copy(tmp.set(0.25, 0.05, 0.55).applyMatrix4(jinu.matrixWorld));
+          heldMop.rotation.set(-0.5 + (mopping ? Math.sin(t * 16) * 0.35 : 0), jinu.rotation.y, 0, 'YXZ');
+        }
         animateKid(jinu, dt, moving, mode === 'won' ? 'cheer' : !!tray, t);
 
         k.sun.position.set(pos.x - 9, 14, pos.z + 6); k.sun.target.position.set(pos.x, 0, pos.z);
