@@ -11,7 +11,7 @@
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, clamp, audio } from '../kit/kit.js';
 import { makeDog, animateDog } from '../cast.js';
 import { buildTown, makeSchool } from '../level4/town.js';
-import { END, HALF_W, LINK, HELD, LIVES, MOVERS, CROSSINGS, ROCKS, HEART, moverAt, parts, tether, hitTest, leashTest, crossingAt } from './walk.js';
+import { END, HALF_W, LINK, HELD, LIVES, MOVERS, CROSSINGS, ROCKS, HEART, moverAt, parts, tether, hitTest, leashTest, crossingAt, ICEPOP, STICKY, stars } from './walk.js';
 
 const Z0 = 76;                         // the walk is centred on the world's middle (the sky dome)
 const Z = (d) => Z0 - d;               // d along the walk -> world z
@@ -31,6 +31,7 @@ level({
     'Let him wander a little and he grabs the shiny rocks 🪨 for his collection.',
     'Hold <b>HOLD</b> (Space) to keep him tight at your side. Nothing can get between you, but you walk slower and he can\'t reach the rocks.',
     'Runners, scooters, the band, balls and dog leashes are everywhere. If one bumps you, or comes between your hands, you lose a heart ❤️. Lose all 3 and you try again. At the roads, wait for the crossing guard to say WALK.',
+    '🍦 Stop at the ice-pop cart on the way! Sticky hands stay stuck together for a while, without slowing you down.',
   ],
   a: 'HOLD',
   setup(k) {
@@ -148,6 +149,19 @@ level({
     rocks.castShadow = true;
     scene.add(rocks);
     const glints = ROCKS.map((r) => { const g = textPlane('✨', { w: 0.7, h: 0.7, bg: 'transparent', font: 'bold 360px sans-serif' }); scene.add(g); return g; });
+    // the ice-pop cart on the pavement: a little cart with a striped umbrella
+    const cart = new THREE.Group();
+    cart.add(box(1.3, 0.8, 0.8, '#f4f4f0', [0, 0.65, 0], { rough: 0.5 }));
+    cart.add(box(1.32, 0.18, 0.82, '#5fb3c9', [0, 0.95, 0]));
+    for (const sx of [-0.5, 0.5]) cart.add(cyl(0.18, 0.18, 0.08, '#333', [sx, 0.18, 0.42]).rotateX(Math.PI / 2));
+    cart.add(cyl(0.025, 0.025, 1.4, '#888', [0, 1.6, 0]));
+    const umb = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.45, 12, 1, true), mat('#ff7aa8', { rough: 0.7 })); umb.material.side = THREE.DoubleSide; umb.position.y = 2.35; cart.add(umb);
+    const popSign = textPlane('ICE POPS 🍦', { w: 1.2, h: 0.3, bg: '#ffd23f', fg: '#7a2f35', font: 'bold 64px Trebuchet MS, sans-serif' }); popSign.position.set(0, 0.7, 0.41); cart.add(popSign);
+    cart.position.set(ICEPOP.x, 0, Z(ICEPOP.d)); cart.rotation.y = Math.PI / 2;
+    scene.add(cart);
+    // the ice pops in the brothers' free hands
+    const popGeo = new THREE.BoxGeometry(0.07, 0.16, 0.035);
+    const icepops = [['#ff5a7a', 0.18], ['#5ab0ff', 0.16]].map(([c]) => { const m = new THREE.Mesh(popGeo, mat(c, { rough: 0.3 })); m.visible = false; scene.add(m); return m; });
     const heart = textPlane('❤️', { w: 0.8, h: 0.8, bg: 'transparent', font: 'bold 360px sans-serif' });
     scene.add(heart);
 
@@ -166,13 +180,13 @@ level({
 
     // state
     const M = { x: 0, d: 0 }, J = { x: -0.8, d: -0.4 };
-    let lives, got, together, held, stunT, safeT, bonked, wantRock, sayT, slips, bumps, heartGot, done, best, speedNow;
+    let lives, got, together, held, stunT, safeT, bonked, wantRock, sayT, slips, bumps, heartGot, done, best, speedNow, popGot, stickyT;
     const gotRock = new Array(ROCKS.length).fill(false);
     const v3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), dummy = new THREE.Object3D();
 
     function reset() {
       M.x = 0; M.d = 0; J.x = -0.8; J.d = -0.4;
-      lives = LIVES; got = 0; together = true; held = false; stunT = 0; safeT = 0; bonked = null; wantRock = -1; sayT = 0; slips = 0; bumps = 0; heartGot = false; done = false; best = 0; speedNow = 0;
+      lives = LIVES; got = 0; together = true; held = false; stunT = 0; safeT = 0; bonked = null; wantRock = -1; sayT = 0; slips = 0; bumps = 0; heartGot = false; done = false; best = 0; speedNow = 0; popGot = false; stickyT = 0;
       gotRock.fill(false);
       for (const g of guards) { g.phase = 'cars'; g.t = 2 + CROSSINGS.indexOf(g.c); }
       ROCKS.forEach((r, i) => { dummy.position.set(r.x, 0.2, Z(r.d)); dummy.rotation.set(i, i * 2, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix); glints[i].visible = true; });
@@ -265,12 +279,21 @@ level({
 
         if (run && !done) {
           // -- Minu walks (slower while holding Jinu tight, and not at all for a moment after a bonk) --
-          held = together && input.aHeld;
+          stickyT -= dt;
+          const sticky = together && stickyT > 0;
+          held = together && (input.aHeld || sticky);
           stunT -= dt; safeT -= dt;
+          // the ice-pop cart
+          if (!popGot && Math.hypot(ICEPOP.x - M.x, ICEPOP.d - M.d) < 1.6) {
+            popGot = true; stickyT = STICKY; k.play('deliver');
+            k.big('🍦 Ice pops!<small>Sticky hands: stuck together for a while!</small>', 1.6);
+            k.say('Jinu: "Mmm, cherry! Ew, my hand is all sticky. Now we\'re glued!"', 2.6);
+          }
+          if (popGot && stickyT <= 0 && stickyT > -dt * 1.5) k.say('The sticky hands come unstuck.', 1.4);
           let vx = input.x, vy = input.y;
           const len = Math.hypot(vx, vy);
           if (len > 1) { vx /= len; vy /= len; }
-          const speed = stunT > 0 ? 0 : held ? 2.5 : 3.4;
+          const speed = stunT > 0 ? 0 : held && !sticky ? 2.5 : 3.4;
           M.x = clamp(M.x + vx * speed * dt, -HALF_W, HALF_W);
           M.d = clamp(M.d - vy * speed * dt, -1, END + 1);
           speedNow = Math.hypot(vx, vy) * speed;
@@ -346,8 +369,9 @@ level({
           if (M.d >= END && together && lives > 0) {
             done = true;
             const all = got === ROCKS.length;
-            k.remember({ level10: { rocks: got, slips, bumps } });
-            k.win(`Minu walked Jinu all the way home${slips ? '' : ' without letting go once'}. Jinu found ${got} of ${ROCKS.length} shiny rocks${all ? ', every single one' : ''} 🪨 and lines them up on the step. Jinu: "This one's for you, Minu."`, 'Home safe!');
+            const st = stars({ rocks: got, lost: slips + bumps });
+            k.remember({ level10: { rocks: got, slips, bumps, stars: st } });
+            k.win(`Minu walked Jinu all the way home${slips ? '' : ' without letting go once'}. Jinu found ${got} of ${ROCKS.length} shiny rocks${all ? ', every single one' : ''} 🪨 and lines them up on the step. Jinu: "This one's for you, Minu."${popGot ? ' (Their hands are still a little sticky.)' : ''}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`, 'Home safe!');
           } else if (M.d >= END && !together && sayT <= 0) { k.say('Wait, where\'s Jinu? Go back and get him!', 2); sayT = 3; }
         }
 
@@ -380,6 +404,13 @@ level({
         } else if (bonked) { minu.scale.y = 1; jinu.scale.y = 0.86; stars.visible = false; bonked = null; }
         // rocks twinkle; the heart bobs
         ROCKS.forEach((r, i) => { if (!gotRock[i]) { glints[i].position.set(r.x, 0.45 + Math.sin(t * 3 + i) * 0.08, Z(r.d)); glints[i].quaternion.copy(camera.quaternion); const s = 0.6 + 0.4 * Math.max(0, Math.sin(t * 2.4 + i * 1.7)); glints[i].scale.setScalar(s); } });
+        // ice pops in their hands while they last
+        icepops.forEach((m, i) => {
+          m.visible = popGot && stickyT > -20;
+          if (!m.visible) return;
+          const who = i ? jinu : minu;
+          m.position.set(who.position.x + (i ? -0.32 : 0.32), (i ? 0.75 : 0.9) + Math.sin(t * 3 + i) * 0.02, who.position.z);
+        });
         if (heart.visible) { heart.position.set(HEART.x, 0.8 + Math.sin(t * 2.5) * 0.1, Z(HEART.d)); heart.quaternion.copy(camera.quaternion); }
 
         // the camera: behind and above, looking up the street toward home

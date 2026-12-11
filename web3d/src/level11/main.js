@@ -28,6 +28,7 @@ level({
     'Notes slide down four lanes. Tap the matching button just as a note reaches the line. Long notes: hold the button.',
     'Don\'t tap the purple 🎮 game notes, and don\'t tap when there\'s no note: that pulls Jinu back to the games.',
     'Keep Jinu\'s attention bar up until the song ends. On a computer: the arrow keys (or D F J K).',
+    '⭐ Golden notes are Yellowy\'s: hit one for a big boost to Jinu\'s attention.',
   ],
   stick: false, a: null, music: false,
   setup(k) {
@@ -87,6 +88,7 @@ level({
     // notes share their shapes and colours
     const gem = new THREE.OctahedronGeometry(0.42);
     const gemMats = LANES.map(([, c]) => mat(c, { emissive: c, glow: 1.2 }));
+    const goldMat = mat('#ffd23f', { emissive: '#ffb800', glow: 2.2, metal: 0.4, rough: 0.25 });
     const trailGeo = new THREE.BoxGeometry(0.34, 0.12, 1);
     trailGeo.translate(0, 0, -0.5);   // grows back from the note's head
     const trailMats = LANES.map(([, c]) => mat(c, { emissive: c, glow: 0.8, opacity: 0.7 }));
@@ -189,7 +191,8 @@ level({
         if (e.kind === 'perfect' || e.kind === 'good') {
           audio.piano(midi(e.note.pitch));
           burst(e.lane, e.kind === 'perfect' ? '#fff2a0' : LANES[e.lane][1], e.kind === 'perfect' ? 10 : 6);
-          if (run.combo > 0 && run.combo % 10 === 0) { k.big(`${run.combo} in a row!<small>×${run.mult()} points</small>`, 1.1); cameraKick = 1; }
+          if (e.note.gold) { k.play('star'); k.big('⭐ Golden note!<small>Jinu does a little dance</small>', 1); burst(e.lane, '#ffd23f', 16); }
+          else if (run.combo > 0 && run.combo % 10 === 0) { k.big(`${run.combo} in a row!<small>×${run.mult()} points</small>`, 1.1); cameraKick = 1; }
         } else if (e.kind === 'holdDone') {
           burst(e.lane, '#b9f28c', 8);
         } else if (e.kind === 'lure') {
@@ -207,7 +210,7 @@ level({
       const starText = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
       addPoints(stars * 500, `${stars} star${stars > 1 ? 's' : ''}!`);
       k.remember({ level11: { stars, hits: run.perfect + run.good, misses: run.miss } });
-      k.win(`<span style="font-size:1.6em">${starText}</span><br>Perfect ${run.perfect} · Good ${run.good} · Missed ${run.miss} · Best streak ${run.best} · ${Math.round(acc * 100)}%<br>Minu kept the beat, and Jinu followed him right out of the door. The game music fades behind them.`, 'Out the door!');
+      k.win(`<span style="font-size:1.6em">${starText}</span><br>Perfect ${run.perfect} · Good ${run.good} · Missed ${run.miss} · Best streak ${run.best} · ${Math.round(acc * 100)}%<br>⭐ Golden notes: ${run.golds} of ${SONG.notes.filter((n) => n.gold).length}<br>Minu kept the beat, and Jinu followed him right out of the door. The game music fades behind them.`, 'Out the door!');
     }
 
     function playBeat(b, at) {
@@ -257,7 +260,9 @@ level({
         const icon = new THREE.Sprite(padMat); icon.scale.set(0.8, 0.8, 1); icon.position.y = 0.75;
         g.add(body, icon);
       } else {
-        g.add(new THREE.Mesh(gem, gemMats[n.lane]));
+        const gm = new THREE.Mesh(gem, n.gold ? goldMat : gemMats[n.lane]);
+        if (n.gold) gm.scale.setScalar(1.35);
+        g.add(gm);
         if (n.hold) { const tr = new THREE.Mesh(trailGeo, trailMats[n.lane]); tr.position.y = -0.3; g.userData.trail = tr; g.add(tr); }
       }
       scene.add(g);

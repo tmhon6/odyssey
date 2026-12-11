@@ -10,7 +10,7 @@
 import { level, cast, box, cyl, THREE, animateKid, mat, audio, clamp } from '../kit/kit.js';
 import { addPoints } from '../points.js';
 import { dress, outfitLook } from '../level4/clothes.js';
-import { MEMORIES, BABAS, SPEED, loopAt, besidePath, judge, praise } from './photo.js';
+import { MEMORIES, BABAS, CRITTERS, SPEED, loopAt, besidePath, judge, praise, peek } from './photo.js';
 import { buildMemory, ghostBear } from './scenes.js';
 import { buildYard, OAK, TRUCK } from './yard.js';
 
@@ -63,6 +63,37 @@ level({
     });
     // a branch for Happy Baba to sit on
     { const s = besidePath(BABAS[0].at, BABAS[0].side, BABAS[0].off); const br = cyl(0.07, 0.1, 1.6, mat('#5b4634', { rough: 0.95 }), [s.x, BABAS[0].y - 0.35, s.z - 0.3]); br.rotation.z = Math.PI / 2; scene.add(br); }
+
+    // surprise critters that peek out for a moment: a squirrel, a robin and a butterfly
+    const critters = CRITTERS.map((c) => {
+      const g = new THREE.Group();
+      if (c.id === 'squirrel') {
+        const fur = mat('#9a5a2e', { rough: 0.9 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), fur); body.scale.set(1, 1.25, 0.9); body.position.y = 0.2; g.add(body);
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), fur).translateY(0.44).translateZ(0.04));
+        for (const sx of [-1, 1]) g.add(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.08, 6), fur).translateX(sx * 0.06).translateY(0.55));
+        for (const sx of [-1, 1]) g.add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), mat('#111')).translateX(sx * 0.045).translateY(0.46).translateZ(0.13));
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), mat('#b06a36', { rough: 1 })); tail.scale.set(0.8, 1.7, 0.7); tail.position.set(0, 0.36, -0.2); tail.rotation.x = -0.4; g.add(tail);
+      } else if (c.id === 'robin') {
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat('#6a5a4a', { rough: 0.8 })); body.scale.set(1, 0.95, 1.3); g.add(body);
+        const breast = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), mat('#e2622f', { rough: 0.8 })); breast.position.set(0, -0.02, 0.07); g.add(breast);
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), mat('#5a4a3a')).translateY(0.12).translateZ(0.1));
+        g.add(new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 6), mat('#e8b23a')).rotateX(Math.PI / 2).translateY(0.2).translateZ(-0.12));
+        // a fence post to sit on
+        const post = cyl(0.06, 0.06, 0.9, mat('#c9b08a', { rough: 0.9 }), [0, -0.58, 0]); g.add(post);
+      } else {
+        const wingM = mat('#ffb347', { rough: 0.6, emissive: '#ff8a2a', glow: 0.25 }); wingM.side = THREE.DoubleSide;
+        const wings = [-1, 1].map((sx) => { const w = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), wingM); w.scale.set(1, 1.3, 1); w.position.x = sx * 0.15; const pv = new THREE.Group(); pv.add(w); g.add(pv); return pv; });
+        g.add(cyl(0.015, 0.015, 0.22, mat('#2a2018'), [0, 0, 0]));
+        g.userData.wings = wings;
+      }
+      const s = besidePath(c.at, c.side, c.off);
+      g.position.set(s.x, c.y, s.z); g.rotation.y = s.face;
+      g.scale.setScalar(2);
+      g.visible = false;
+      scene.add(g);
+      return { ...c, g, home: g.position.clone(), got: false, out: 0, centre: new THREE.Vector3(), height: 0.9 };
+    });
 
     // the class wagon: Jinu and Leo sit in the back, the teacher pulls it along
     const wagon = new THREE.Group();
@@ -131,7 +162,8 @@ level({
       });
       const got = mems.filter((m) => m.captured).length, st = mems.reduce((a, m) => a + m.stars, 0);
       const bears = babas.filter((b) => b.found).length;
-      k.score(`📷 ${got}/8 · 🌟 ${st}${bears ? ` · 🧸 ${bears}/2` : ''}`);
+      const crit = critters.filter((c) => c.got);
+      k.score(`📷 ${got}/8 · 🌟 ${st}${bears ? ` · 🧸 ${bears}/2` : ''}${crit.length ? ` · ${crit.map((c) => c.icon).join('')}` : ''}`);
     }
 
     function snap() {
@@ -146,6 +178,12 @@ level({
         const s = judge({ ...l, moment: m.moment });
         if (s && (!best || s > best.s || (s === best.s && Math.hypot(l.dx, l.dy) < best.d))) best = { m, s, d: Math.hypot(l.dx, l.dy) };
       }
+      for (const c of critters) {
+        if (c.out < 0.5) continue;
+        const l = look(c.centre, c.height);
+        if (!l) continue;
+        if (judge({ ...l, moment: true }) >= 1 && (!best || Math.hypot(l.dx, l.dy) < best.d)) best = { c, s: 3, d: Math.hypot(l.dx, l.dy) };
+      }
       for (const b of babas) {
         const l = look(b.centre, b.height);
         if (!l) continue;
@@ -153,6 +191,16 @@ level({
         if (s >= 1 && (!best || Math.hypot(l.dx, l.dy) < best.d)) best = { b, s: 3, d: Math.hypot(l.dx, l.dy) };
       }
       if (!best) { k.say('Whoops, nothing in that one! Put a glowing memory inside the frame.', 2); return; }
+      if (best.c) {
+        const c = best.c;
+        if (c.got) { k.say(`You already have ${c.name}!`, 1.4); return; }
+        c.got = true;
+        k.play('boing'); addPoints(150, 'surprise!');
+        k.big(`${c.icon} Surprise snap!<small>${c.name}</small>`, 1.4);
+        k.say(`Leo: "Whoa, ${c.name}! Put it on the last page!"`, 2.4);
+        updateAlbum();
+        return;
+      }
       if (best.b) {
         const b = best.b;
         if (b.found) { k.say(`${b.name} waves again.`, 1.6); return; }
@@ -219,6 +267,7 @@ level({
         hinted = new Set();
         for (const m of mems) m.reset();
         for (const b of babas) { b.found = false; b.bear.userData.setMood(b.id === 'sad' ? 'sad' : 'happy'); }
+        for (const c of critters) c.got = false;
         yard.truck.position.set(TRUCK.x, 0, TRUCK.z);
         frameSize(); centreFrame();
         k.goal('Take a photo of each memory');
@@ -258,7 +307,7 @@ level({
             if (endT > 2.6 && endT < 100) {
               endT = 100;
               const st = mems.reduce((x, m) => x + m.stars, 0), bears = babas.filter((b) => b.found).length;
-              k.win(`Jinu gives Leo the album: all 8 memories, with ${st} of 24 stars${bears ? `, and ${bears === 2 ? 'both ghost bears' : 'a ghost bear'} too` : ''}. Leo hugs him and climbs into the truck. "Bye, Jinu! I'll keep it forever!" Fuzzy waves goodbye with his twin brothers.`, 'Goodbye, Leo');
+              k.win(`Jinu gives Leo the album: all 8 memories, with ${st} of 24 stars${bears ? `, and ${bears === 2 ? 'both ghost bears' : 'a ghost bear'} too` : ''}. Leo hugs him and climbs into the truck. "Bye, Jinu! I'll keep it forever!" Fuzzy waves goodbye with his twin brothers.${critters.some((c) => c.got) ? `<br>Surprise snaps on the last page: ${critters.filter((c) => c.got).map((c) => c.icon).join(' ')}` : ''}`, 'Goodbye, Leo');
             }
           }
           cool -= dt;
@@ -275,6 +324,16 @@ level({
         vfEl.hidden = mode !== 'play' || endT >= 0;
         albumEl.hidden = false;
         if (flashT > 0) { flashT = Math.max(0, flashT - dt * 5); flash.style.opacity = String(flashT * 0.7); }
+        // the surprise critters pop up, peek, and duck away
+        critters.forEach((c, i) => {
+          c.out = peek(t, i);
+          c.g.visible = c.out > 0.02;
+          c.g.position.copy(c.home);
+          if (c.id === 'squirrel') c.g.position.y -= (1 - c.out) * 1.2;
+          else if (c.id === 'robin') { c.g.position.y -= (1 - c.out) * 2.2; c.g.rotation.z = Math.sin(t * 9) * 0.05 * c.out; }
+          else { c.g.position.y += Math.sin(t * 3) * 0.2; c.g.position.x += Math.sin(t * 0.7) * 0.5; c.g.userData.wings.forEach((w, j) => { w.rotation.y = (j ? -1 : 1) * Math.abs(Math.sin(t * 14)) * 1.1; }); c.g.scale.setScalar(2 * c.out); }
+          c.g.localToWorld(c.centre.set(0, c.id === 'robin' ? 0.05 : 0.25, 0));
+        });
         // the ghost bears
         babas.forEach((b, i) => {
           const hide = b.found ? 0 : 1;
