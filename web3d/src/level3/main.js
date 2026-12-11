@@ -6,6 +6,7 @@
 import { level, cast, box, ball, cyl, textPlane, THREE, animateKid, mat, rng, clamp } from '../kit/kit.js';
 import { makeMaze, nextStep } from './maze.js';
 import { buildPlayground } from './playground.js';
+import { spreadTiles, stars, SHELLS, SHELL_STAR, POWER, POWER_SPEED, STAR_BACK } from './extras.js';
 import { coarse } from '../stage.js';
 
 const S = 2.2;           // metres per maze tile
@@ -14,7 +15,7 @@ const EYE = 1.25;
 level({
   n: 3,
   intro: '<i>"Ineluctable modality of the visible."</i> Recess! Minu counts to ten with his eyes shut, then he is <b>it</b>. Tag all five friends in the playground maze. Whoever you tag becomes it and chases you back, so run!',
-  how: ['Drag on the left (or WASD / arrows): up and down to walk, left and right to turn.', 'Hold <b>DRIFT</b> (Shift) while running and turning to slide round corners. Let go for a burst of speed!', 'Touch a friend to tag them. The map shows friends close by, and blinks everyone\'s spot every few seconds.', 'Find Seal and his twin hiding by the slides for a bonus.'],
+  how: ['Drag on the left (or WASD / arrows): up and down to walk, left and right to turn.', 'Hold <b>DRIFT</b> (Shift) while running and turning to slide round corners. Let go for a burst of speed!', 'Touch a friend to tag them. The map shows friends close by, and blinks everyone\'s spot every few seconds.', 'Find Seal and his twin hiding by the slides for a bonus.', `🐚 Pick up seashells along the paths (${SHELL_STAR} for a star).`, '⭐ Run into Yellowy for star power: faster, and everyone shows on the map!'],
   a: null, b: 'DRIFT', fov: 70,
   setup(k) {
     const { scene, camera, input } = k;
@@ -61,6 +62,34 @@ level({
       return g;
     }
     const seals = [0, 1].map((j) => { const s = seal(); const [x, z] = slides[j * 3 % slides.length]; s.position.set(world(x) - 0.6, 0, world(z) - 0.5); scene.add(s); return s; });
+
+    // seashells along the paths (one InstancedMesh), and Yellowy floating somewhere in the maze
+    const shellGeo = new THREE.SphereGeometry(0.16, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    shellGeo.scale(1, 0.55, 1.15);
+    const shellMesh = new THREE.InstancedMesh(shellGeo, mat('#ffffff', { rough: 0.35 }), SHELLS);
+    shellMesh.castShadow = true;
+    const SHELL_COLS = ['#f6d7c3', '#f3b6a8', '#fff3e0', '#e9c7f0', '#ffe2a8', '#d8eef6', '#f7c6d4', '#f0e0c8'];
+    for (let j = 0; j < SHELLS; j++) shellMesh.setColorAt(j, new THREE.Color(SHELL_COLS[j]));
+    scene.add(shellMesh);
+    let shellTiles = [], shellsGot = [];
+    const m4 = new THREE.Matrix4(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
+    function drawShells(t) {
+      shellTiles.forEach(([x, z], j) => {
+        if (shellsGot[j]) { shellMesh.setMatrixAt(j, hide); return; }
+        m4.makeRotationY(t * 0.8 + j).setPosition(world(x) + 0.5, 0.06 + Math.abs(Math.sin(t * 2 + j)) * 0.05, world(z) - 0.4);
+        shellMesh.setMatrixAt(j, m4);
+      });
+      shellMesh.instanceMatrix.needsUpdate = true;
+    }
+    const yellowy = cast.yellowy();
+    yellowy.scale.setScalar(1.6);
+    scene.add(yellowy);
+    const ystar = { tile: null, back: 0, power: 0 };
+    function placeYellowy() {
+      const spots = open.filter(([x, z]) => Math.hypot(world(x) - me.x, world(z) - me.z) > 8);
+      ystar.tile = spots[Math.floor(Math.random() * spots.length)] || open[0];
+      yellowy.visible = true;
+    }
 
     // the friends
     const NAMES = ['Aya', 'Theo', 'Nina', 'Omar', 'Lily'];
@@ -141,13 +170,17 @@ level({
       me = { x: world(startTile[0]), z: world(startTile[1]) };
       yaw = wall(startTile[0] + 1, startTile[1]) ? 0 : Math.PI / 2;
       tags = 0; sealsFound = new Set(); chaser = null; vx = 0; vz = 0; driftT = 0; burst = 0;
+      shellTiles = spreadTiles(open, startTile, SHELLS); shellsGot = shellTiles.map(() => false);
+      ystar.power = 0; ystar.back = 0; placeYellowy();
       const far = open.filter(([x, z]) => x + z > N);
       friends.forEach((f, j) => { f.tagged = false; f.ring.visible = true; place(f, far[(j * 17 + 5) % far.length]); });
       seals.forEach((s) => { s.visible = true; });
       count(4.5, '<div><i>Ineluctable modality of the visible.</i><br><br><small style="font:bold 18px Trebuchet MS">Eyes shut. Counting…</small></div>');
       k.goal('Counting to ten…');
-      k.score(`Tagged 0 / ${friends.length}`);
+      showScore();
     }
+
+    function showScore() { k.score(`Tagged ${tags} / ${friends.length} · 🐚 ${shellsGot.filter(Boolean).length}${ystar.power > 0 ? ' · ⭐' : ''}`); }
 
     function moveFriend(f, speed, dt, mode) {
       const cx = world(f.tx), cz = world(f.tz);
@@ -174,7 +207,7 @@ level({
       mg.fillStyle = '#1f2340'; mg.fillRect(0, 0, map.width, map.height);
       mg.fillStyle = '#4f7f3a';
       for (const [x, z] of walls) mg.fillRect(x * 8, z * 8, 8, 8);
-      const ping = (performance.now() / 1000) % 6 < 0.8;
+      const ping = (performance.now() / 1000) % 6 < 0.8 || ystar.power > 0;
       for (const f of friends) { if (!ping && f !== chaser && Math.hypot(f.x - me.x, f.z - me.z) > 7) continue; mg.fillStyle = f === chaser ? '#ff5a5a' : f.tagged ? '#8a8fa8' : '#ffd23f'; mg.beginPath(); mg.arc((f.x / S + (N - 1) / 2) * 8 + 4, (f.z / S + (N - 1) / 2) * 8 + 4, 3.2, 0, 7); mg.fill(); }
       const mx = (me.x / S + (N - 1) / 2) * 8 + 4, mz = (me.z / S + (N - 1) / 2) * 8 + 4;
       mg.fillStyle = '#5ab0ff'; mg.beginPath();
@@ -215,7 +248,7 @@ level({
           if (drifting) driftT += dt;
           else { if (driftT > 0.45) { burst = Math.min(1.2, 0.5 + driftT * 0.5); k.play('whoosh'); k.say('Whoosh! Speed burst', 0.9); } driftT = 0; }
           burst = Math.max(0, burst - dt);
-          const speed = fwd * 3.4 * (burst > 0 ? 1.5 : 1) * (drifting ? 1.08 : 1);
+          const speed = fwd * 3.4 * (burst > 0 ? 1.5 : 1) * (drifting ? 1.08 : 1) * (ystar.power > 0 ? POWER_SPEED : 1);
           const wx = Math.sin(yaw) * speed, wz = Math.cos(yaw) * speed;
           const grip = drifting ? 2.2 : 14;                     // low grip = the body keeps sliding the old way
           vx += (wx - vx) * Math.min(1, dt * grip); vz += (wz - vz) * Math.min(1, dt * grip);
@@ -231,8 +264,12 @@ level({
             const near = Math.hypot(f.x - me.x, f.z - me.z) < 0.85;
             if (phase === 'hunt' && near && !f.tagged) {
               f.tagged = true; f.ring.visible = false; tags++; tagBurst(f, '#ffd23f');
-              k.play('tag'); k.score(`Tagged ${tags} / ${friends.length}`);
-              if (tags >= friends.length) { k.remember({ level3: { seals: sealsFound.size } }); k.win(`Minu tagged everyone${sealsFound.size ? ` and found ${sealsFound.size === 2 ? 'Seal and his twin' : 'Seal'}` : ''}. The bell rings: recess is over!`, 'Tag, you got them all!'); }
+              k.play('tag'); showScore();
+              if (tags >= friends.length) {
+                const shells = shellsGot.filter(Boolean).length, st = stars({ shells, seals: sealsFound.size });
+                k.remember({ level3: { seals: sealsFound.size, shells, stars: st } });
+                k.win(`Minu tagged everyone${sealsFound.size ? ` and found ${sealsFound.size === 2 ? 'Seal and his twin' : 'Seal'}` : ''}. The bell rings: recess is over!<br>🐚 Seashells: ${shells} of ${SHELLS}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`, 'Tag, you got them all!');
+              }
               else { chaser = f; phase = 'run'; phaseT = 10; k.big(`${f.name} is it!<small>No tag-backs! Run!</small>`); k.goal(`Run from ${f.name}! 10`); }
             }
             if (phase === 'run' && isChaser && near && phaseT < 10 - FREEZE) {
@@ -247,6 +284,19 @@ level({
             k.goal(phaseT > 10 - FREEZE ? `${chaser.name} counts to ${FREEZE}… no tag-backs, run!` : `Run from ${chaser.name}! ${Math.ceil(phaseT)}`);
             if (phaseT <= 0) { k.big('Safe!'); k.play('star'); chaser = null; phase = 'hunt'; k.goal('Tag your friends'); }
           }
+          // seashells and Yellowy's star power
+          shellTiles.forEach(([x, z], j) => {
+            if (!shellsGot[j] && Math.hypot(world(x) + 0.5 - me.x, world(z) - 0.4 - me.z) < 0.9) {
+              shellsGot[j] = true; k.play('pick'); showScore();
+              const got = shellsGot.filter(Boolean).length;
+              k.say(got === SHELLS ? '🐚 Every seashell! What a collection.' : `🐚 A seashell! ${got} of ${SHELLS}`, 1.4);
+            }
+          });
+          if (ystar.power > 0 && (ystar.power -= dt) <= 0) { k.say('Star power is over.', 1.2); ystar.back = STAR_BACK; showScore(); }
+          if (ystar.back > 0 && (ystar.back -= dt) <= 0) placeYellowy();
+          if (yellowy.visible && ystar.tile && Math.hypot(world(ystar.tile[0]) - me.x, world(ystar.tile[1]) - me.z) < 0.9) {
+            yellowy.visible = false; ystar.power = POWER; showScore(); k.play('star'); k.big('⭐ Star power!<small>Faster, and everyone shows on the map</small>', 1.4);
+          }
           seals.forEach((s, j) => {
             if (s.visible && Math.hypot(s.position.x - me.x, s.position.z - me.z) < 1.3) { s.visible = false; sealsFound.add(j); k.play('boing'); k.say(`${j ? "Seal's twin" : 'Seal'}: <b>Ark ark!</b> Found ${sealsFound.size} of 2`, 2); }
           });
@@ -258,6 +308,8 @@ level({
         updateBurst(dt, t);
         friends.forEach((f) => { f.ring.material = f === chaser ? mat('#ff5a5a', { emissive: '#ff5a5a', glow: 1.4 }) : mat('#ffd23f', { emissive: '#ffd23f', glow: 1 }); });
         seals.forEach((s, j) => { s.rotation.y = Math.sin(t + j) * 0.6; });
+        drawShells(t);
+        if (ystar.tile) { yellowy.position.set(world(ystar.tile[0]), 0.35 + Math.sin(t * 2.5) * 0.15, world(ystar.tile[1])); yellowy.rotation.y = t * 1.5; }
         const bob = run && Math.abs(input.y) > 0.1 ? Math.sin(t * 11) * 0.04 : 0;
         camera.position.set(me.x, EYE + bob, me.z);
         camera.lookAt(me.x + Math.sin(yaw), EYE - 0.05, me.z + Math.cos(yaw));

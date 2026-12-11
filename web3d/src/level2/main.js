@@ -3,6 +3,7 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, textPlane, THREE, animateKid, mat } from '../kit/kit.js';
 import { makeProblem, ROUNDS, fuseFor, mathParts } from './problems.js';
+import { newStreak, countAnswer, addHint, planeGap, stars, STREAK, PLANES, STICKERS } from './extras.js';
 
 const STAR = ROUNDS - 1;
 
@@ -43,7 +44,7 @@ function makeBoard(w, h) {
 level({
   n: 2,
   intro: 'Mrs. L has twelve problems on the board. They start easy and climb all the way to powers, factorials and logs! Answer each one before its fuse burns down.',
-  how: ['Tap the right answer (or press 1, 2, 3).', 'Bob can clear a wrong answer: tap <b>Bob</b> (or B). He helps three times.', `Get ${STAR} or more right for a gold star.`],
+  how: ['Tap the right answer (or press 1, 2, 3).', 'Bob can clear a wrong answer: tap <b>Bob</b> (or B). He helps three times.', `🔥 Get ${STREAK} right in a row, quickly, and Bob earns another hint.`, '✈️ Paper planes glide across the class. Tap one to catch it for a sticker!', `Get ${STAR} or more right for a gold star. Gold star + ${STICKERS} stickers = 3 stars.`],
   stick: false, a: null, b: 'Bob<small>HINT</small>',
   setup(k) {
     const { scene, camera, input } = k;
@@ -76,6 +77,20 @@ level({
     // the fuse under the board
     const fuse = box(5.4, 0.08, 0.05, mat('#ff7b39', { emissive: '#ff7b39', glow: 1.5 }), [0, 0.98, -3.85], { shadow: false });
     scene.add(fuse);
+    // a paper plane, folded from one sheet: two wings in a shallow V and a keel
+    const plane = new THREE.Group();
+    {
+      const paper = mat('#bcd8ff', { rough: 0.85 }); paper.side = THREE.DoubleSide;
+      const wing = new THREE.BufferGeometry();
+      wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.35, 0, 0, -0.3, 0.2, 0.03, -0.3, 0, 0, 0.35, 0, 0, -0.3, -0.2, 0.03, -0.3, 0, 0, 0.35, 0, 0, -0.3, 0, -0.08, -0.25], 3));
+      wing.computeVertexNormals();
+      const m = new THREE.Mesh(wing, paper); m.castShadow = true;
+      plane.add(m);
+      plane.scale.setScalar(1.1);
+    }
+    plane.visible = false;
+    scene.add(plane);
+    const fly = { on: false, t: 0, wait: 0, dir: 1, z: 1, y: 2.6, n: 0 };
     camera.position.set(-1.1, 2.55, 5.4);
     camera.lookAt(0, 1.9, -3.9);
 
@@ -94,18 +109,20 @@ level({
       #kcc { bottom: calc(92px + var(--safe-b)) !important; }`;
     document.head.append(css);
     document.getElementById('khud').append(box3);
-    let p, i, right, fuseT, fuse0, hints, wait, answered;
+    let p, i, right, fuseT, fuse0, hints, wait, answered, missed, streak, stickers;
     function next() {
       if (i >= ROUNDS) {
         const star = right >= STAR;
-        k.remember({ level2: { right } });
-        k.win(`${right} of ${ROUNDS} right${star ? '. Mrs. L gives Minu a <b>gold star</b> ⭐' : '. Mrs. L says: "Great effort!"'}`, star ? 'Gold star!' : 'Class dismissed!');
+        const st = stars({ right, gold: STAR, stickers });
+        k.remember({ level2: { right, stickers, stars: st } });
+        k.win(`${right} of ${ROUNDS} right${star ? '. Mrs. L gives Minu a <b>gold star</b> ⭐' : '. Mrs. L says: "Great effort!"'}<br>✈️ Stickers: ${stickers} · 🔥 Best streak: ${streak.best}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`, star ? 'Gold star!' : 'Class dismissed!');
+        plane.visible = false; fly.on = false;
         box3.innerHTML = '';
         return;
       }
       p = makeProblem(i, Math.random);
       board.userData.setText(p.text, p.tip);
-      fuse0 = fuseT = fuseFor(i); answered = false;
+      fuse0 = fuseT = fuseFor(i); answered = false; missed = false;
       box3.innerHTML = '';
       p.choices.forEach((c, j) => {
         const b = document.createElement('button');
@@ -120,22 +137,59 @@ level({
       const b = box3.children[j];
       if (!b || b.classList.contains('wrong')) return;
       if (p.choices[j] === p.answer) {
-        answered = true; right++; b.classList.add('right'); k.play('deliver'); k.big('Yes!'); wait = 0.9; i++;
+        answered = true; right++; b.classList.add('right'); k.play('deliver'); wait = 0.9; i++;
+        if (countAnswer(streak, !missed, fuseT / fuse0)) {
+          const more = addHint(hints) > hints;
+          hints = addHint(hints); input.setB(`Bob<small>HINT ×${hints}</small>`);
+          k.big(`🔥 Hot streak!<small>${more ? 'Bob earns another hint' : 'Bob\'s hint pocket is full'}</small>`, 1.4); k.play('star');
+        } else k.big(streak.run > 1 ? `Yes! 🔥${streak.run}` : 'Yes!');
       } else {
+        missed = true; countAnswer(streak, false, 0);
         b.classList.add('wrong'); k.play('wrong'); fuseT -= 4; k.say('Not that one. Try again!', 1.4);
       }
-      k.score(`✔ ${right}`);
+      showScore();
     }
     window.addEventListener('keydown', (e) => { if (/^[1-4]$/.test(e.key)) choose(+e.key - 1); });
+    function showScore() { k.score(`✔ ${right}${streak.run > 1 ? ` · 🔥${streak.run}` : ''} · ✈️ ${stickers}`); }
+    // paper planes: one glides across the room every so often, a few in each class
+    function updatePlane(dt, t) {
+      if (!fly.on) {
+        plane.visible = false;
+        if (fly.n >= PLANES || i >= ROUNDS) return;
+        if ((fly.wait -= dt) > 0) return;
+        Object.assign(fly, { on: true, t: 0, dir: Math.random() < 0.5 ? 1 : -1, z: 1.2 + Math.random() * 1.8, y: 3.05 + Math.random() * 0.35 });
+        fly.n++;
+        k.play('whoosh');
+      }
+      fly.t += dt;
+      const x = fly.dir * (-6.5 + fly.t * 2.6);
+      plane.visible = true;
+      plane.position.set(x, fly.y + Math.sin(fly.t * 2.2) * 0.25, fly.z + Math.sin(fly.t * 1.3) * 0.4);
+      plane.rotation.set(0, fly.dir * Math.PI / 2, Math.sin(fly.t * 2.2) * 0.3);
+      if (Math.abs(x) > 6.6 && fly.t > 1) { fly.on = false; fly.wait = planeGap(); }
+      void t;
+    }
+    function tapPlane(tap) {
+      if (!fly.on) return false;
+      const s = k.worldToScreen(plane.position);
+      if (Math.hypot(s.x - tap.x, s.y - tap.y) > Math.max(56, k.stage.W * 0.06)) return false;
+      fly.on = false; fly.wait = planeGap(); stickers++;
+      k.play('pop'); k.say(`You caught a paper plane! Inside: a sticker ⭐ (${stickers})`, 1.6);
+      showScore();
+      return true;
+    }
 
     return {
       jump(n) { i = n; answered = false; next(); }, // for screenshots (?shots)
-      reset() { i = 0; right = 0; hints = 3; wait = 0; k.score('✔ 0'); input.setB(`Bob<small>HINT ×${hints}</small>`); next(); },
+      reset() { i = 0; right = 0; hints = 3; wait = 0; stickers = 0; streak = newStreak(); Object.assign(fly, { on: false, wait: 5 + Math.random() * 3, n: 0 }); showScore(); input.setB(`Bob<small>HINT ×${hints}</small>`); next(); },
+      plane: () => { fly.wait = 0; fly.on = false; }, // for screenshots (?shots): send a plane now
       update(dt, t, mode) {
         animateKid(teacher, dt, false, null, t);
         animateKid(minu, dt, false, null, t);
         bob.rotation.y = 0.4 + Math.sin(t * 2) * 0.15;
         if (mode !== 'play') return;
+        updatePlane(dt, t);
+        for (let tap; (tap = input.tap());) tapPlane(tap);
         if (input.pressB() && hints > 0 && !answered) {
           const bad = [...box3.children].findIndex((b, j) => p.choices[j] !== p.answer && !b.classList.contains('wrong'));
           if (bad >= 0) { box3.children[bad].classList.add('wrong'); hints--; k.play('pop'); k.say('Bob turns his cube: <b>not that one!</b>', 1.6); input.setB(`Bob<small>HINT ×${hints}</small>`); bob.rotation.z = 0.5; }
@@ -145,7 +199,7 @@ level({
         fuseT -= dt;
         fuse.scale.x = Math.max(0.001, fuseT / fuse0);
         fuse.position.x = -2.7 * (1 - fuse.scale.x);
-        if (fuseT <= 0) { answered = true; k.say(`Time! It was <b>${p.answer}</b>.`, 1.6); k.play('wrong'); wait = 1.6; i++; }
+        if (fuseT <= 0) { answered = true; countAnswer(streak, false, 0); showScore(); k.say(`Time! It was <b>${p.answer}</b>.`, 1.6); k.play('wrong'); wait = 1.6; i++; }
       },
     };
   },

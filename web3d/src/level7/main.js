@@ -5,7 +5,8 @@
 // 8 kids, and the bell rings after 75 seconds: a drawing thrown in a gust gets blown away, and if the
 // stack runs out or the bell rings first, he tries again.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
-import { level, cast, box, cyl, THREE, animateKid, mat, turnTo } from '../kit/kit.js';
+import { level, cast, box, cyl, textPlane, THREE, animateKid, mat, turnTo } from '../kit/kit.js';
+import { nextWish, stars, WISH_BONUS, WISH_TIME, FETCHES, BOB_SPEED } from './extras.js';
 import { KIDS, R, RUG, DRAWINGS, TIME, CATCH, windAt, untilCalm, untilGust, launch, step, seats, outOfDrawings } from './wind.js';
 
 const HEADLINES = [
@@ -18,8 +19,8 @@ const HEADLINES = [
 level({
   n: 7,
   intro: `Show and tell! Jinu made a drawing for every kid in the circle. Throw one to each classmate before the bell, but watch out: the big fan blows in gusts, and a drawing caught in a gust flies away. He has only ${DRAWINGS} drawings for ${KIDS} kids!`,
-  how: ['Drag on the left (or WASD / arrows) to walk around the rug. Jinu has to stay on the rug.', 'Tap <b>A</b> (or Space) to throw a drawing. It flies toward the nearest kid in front of you.', 'Wait for the wind to go calm 🍃 (the streamers droop and the fan slows), then throw. In a gust 💨 the drawing blows away!', `You have ${DRAWINGS} drawings 📄 for ${KIDS} kids and ${TIME} seconds ⏱️. Run out of drawings, or hear the bell, and you try again.`],
-  a: 'THROW',
+  how: ['Drag on the left (or WASD / arrows) to walk around the rug. Jinu has to stay on the rug.', 'Tap <b>A</b> (or Space) to throw a drawing. It flies toward the nearest kid in front of you.', 'Wait for the wind to go calm 🍃 (the streamers droop and the fan slows), then throw. In a gust 💨 the drawing blows away!', `You have ${DRAWINGS} drawings 📄 for ${KIDS} kids and ${TIME} seconds ⏱️. Run out of drawings, or hear the bell, and you try again.`, `✋ A kid with a hand up wants one next: a drawing to them adds ${WISH_BONUS} seconds.`, `🐱 Tap <b>Bob</b> (or B) and he runs to fetch a drawing that blew onto the floor. He can do it ${FETCHES} times.`],
+  a: 'THROW', b: 'Bob<small>FETCH</small>',
   setup(k) {
     const { scene, camera, input } = k;
     k.light({ sky: '#f3e6cf', sun: 2.4, dir: [-3, 12, 6], hemi: 1.2, ground: '#a08a6a' });
@@ -49,6 +50,14 @@ level({
     });
     const jinu = cast.jinu();
     scene.add(jinu);
+    // a raised hand over the kid who wants a drawing next
+    const hand = textPlane('✋', { w: 0.7, h: 0.7, bg: 'transparent', font: 'bold 380px Trebuchet MS, sans-serif' });
+    hand.material.depthTest = false; hand.renderOrder = 10; hand.visible = false;
+    scene.add(hand);
+    // Bob, who fetches blown-away drawings
+    const bob = cast.bob(); bob.scale.setScalar(0.9); scene.add(bob);
+    const bobPaper = box(0.4, 0.02, 0.32, '#ffffff', [0, 0.55, 0.18], { shadow: false }); bobPaper.visible = false; bob.add(bobPaper);
+    const fetch = { left: FETCHES, state: 'idle', paper: null };
     const flying = [];
     const landed = [];     // drawings the wind took, lying on the floor
     const paperGeo = new THREE.PlaneGeometry(0.5, 0.4);
@@ -59,7 +68,7 @@ level({
     const paperCard = document.createElement('div');
     paperCard.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-3deg);background:#f7f3e8;color:#111;border:3px double #111;padding:14px 22px;max-width:min(86vw,480px);text-align:center;font-family:Georgia,serif;box-shadow:0 10px 30px rgba(0,0,0,.35);pointer-events:none;transition:opacity .3s';
     document.body.insertBefore(paperCard, document.getElementById('khud'));   // under the title and pause cards
-    let headT = 0, given, left, clock, warned, wind, fanA;
+    let headT = 0, given, left, clock, warned, wind, fanA, wish, wishT, wishes;
     function headline(i) {
       const [a, b] = HEADLINES[i];
       paperCard.innerHTML = `<div style="font-size:11px;letter-spacing:.2em">THE KINDERGARTEN TIMES</div><div style="font:900 34px Georgia,serif;line-height:1.05;margin:6px 0">${a}</div><div style="font-size:15px">${b}</div>`;
@@ -68,6 +77,9 @@ level({
     function reset() {
       given = 0; fanA = 0; left = DRAWINGS; clock = TIME; warned = false;
       jinu.position.set(0, 0, 0); jinu.rotation.y = 0;
+      wishes = 0; wish = -1; wishT = 4;
+      Object.assign(fetch, { left: FETCHES, state: 'idle', paper: null, nudged: false }); bobPaper.visible = false;
+      bob.position.set(0.9, 0, 0.6); input.setB(`Bob<small>FETCH ×${FETCHES}</small>`);
       kids.forEach((c) => { c.got = false; c.paper.visible = false; });
       for (const f of flying) scene.remove(f.m);
       flying.length = 0;
@@ -82,7 +94,7 @@ level({
       const time = secs <= 10 ? `<b style="color:#ff6b5b">⏱️ ${secs}</b>` : `⏱️ ${secs}`;
       // "throw now" only while the calm lasts long enough for a drawing to land
       const air = w.calm ? (untilGust(t, given) > 0.35 ? '🍃 Calm: throw now!' : '🍃 Gust coming…') : `💨 Gust! ${untilCalm(t, given) < 0.9 ? 'calming…' : ''}`;
-      k.score(`🖼️ ${given} / ${KIDS} · 📄 ${left} left · ${time} · ${air}`);
+      k.score(`🖼️ ${given} / ${KIDS} · 📄 ${left} left · ${time} · ${air}${wishes ? ` · ✋${wishes}` : ''}`);
     }
     return {
       reset,
@@ -134,7 +146,41 @@ level({
             left--;
             k.play('whoosh');
           }
+          // a kid puts a hand up now and then
+          if ((wishT -= dt) <= 0) { wish = nextWish(kids.map((c) => c.got), wish); wishT = WISH_TIME; }
+          // Bob: B sends him to the nearest drawing on the floor; he brings it back to Jinu
+          if (input.pressB()) {
+            if (fetch.state !== 'idle') k.say('Bob is already on his way!', 1.2);
+            else if (fetch.left <= 0) k.say('Bob is puffed out. No more fetching!', 1.4);
+            else if (!landed.length) k.say('Bob: no drawings on the floor to fetch.', 1.4);
+            else {
+              fetch.paper = landed.reduce((a, m) => (m.position.distanceTo(bob.position) < a.position.distanceTo(bob.position) ? m : a));
+              fetch.state = 'go'; fetch.left--; k.play('boing'); k.say('Go, Bob, go!', 1.2);
+              input.setB(`Bob<small>FETCH ×${fetch.left}</small>`);
+            }
+          }
         }
+        // Bob trots along beside Jinu, or runs to a drawing and back
+        {
+          const goal = fetch.state === 'go' ? fetch.paper.position : jinu.position.clone().add(new THREE.Vector3(0.8, 0, 0.5));
+          const d = new THREE.Vector3(goal.x - bob.position.x, 0, goal.z - bob.position.z);
+          const dist = d.length();
+          const sp = fetch.state === 'idle' ? 3 : BOB_SPEED;
+          if (dist > (fetch.state === 'idle' ? 0.3 : 0.15)) {
+            bob.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt));
+            turnTo(bob, Math.atan2(d.x, d.z), dt);
+            bob.position.y = Math.abs(Math.sin(t * 14)) * 0.08;
+          } else bob.position.y = 0;
+          if (fetch.state === 'go' && dist < 0.2) {
+            scene.remove(fetch.paper); landed.splice(landed.indexOf(fetch.paper), 1);
+            fetch.state = 'back'; bobPaper.visible = true; k.play('pick');
+          } else if (fetch.state === 'back' && bob.position.distanceTo(jinu.position) < 1.1) {
+            fetch.state = 'idle'; bobPaper.visible = false;
+            if (k.mode() === 'play') { left++; k.play('star'); k.big('Bob brings it back! 📄<small>+1 drawing</small>', 1.2); }
+          }
+        }
+        hand.visible = run && wish >= 0 && !kids[wish].got;
+        if (hand.visible) { hand.position.copy(kids[wish].kid.position).setY(1.75 + Math.sin(t * 6) * 0.08); hand.quaternion.copy(camera.quaternion); }
         for (let i = flying.length - 1; i >= 0; i--) {
           const { f, m } = flying[i];
           f.life -= dt;
@@ -156,16 +202,24 @@ level({
             if (done) break;
             if (!c.got && Math.hypot(c.kid.position.x - f.x, c.kid.position.z - f.z) < CATCH) {
               c.got = true; c.paper.visible = true; given++; done = true;
-              k.play('deliver'); k.score(`${given} / ${KIDS}`);
+              k.play('deliver');
+              if (kids.indexOf(c) === wish && clock > 0) { wishes++; clock += WISH_BONUS; wish = -1; wishT = 3; k.play('star'); k.say(`✋ Just what they wished for! +${WISH_BONUS} seconds`, 1.6); }
               if (given === 3) headline(1);
               else if (given === 6) headline(2);
-              else if (given === KIDS) { headline(3); k.remember({ level7: true }); k.win('Every kid in the circle has one of Jinu\'s drawings. The teacher pins one up on the wall!', 'Show and tell star!'); }
+              else if (given === KIDS) {
+                headline(3);
+                const st = stars({ wishes, spare: left });
+                k.remember({ level7: { wishes, spare: left, stars: st } });
+                k.win(`Every kid in the circle has one of Jinu's drawings. The teacher pins one up on the wall!<br>✋ Wishes: ${wishes} · 📄 Spare drawings: ${left}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`, 'Show and tell star!');
+              }
               break;
             }
           }
           if (done) { scene.remove(m); flying.splice(i, 1); }
         }
-        if (run && outOfDrawings(left, flying.length, given)) {
+        const bobCanHelp = fetch.state !== 'idle' || (fetch.left > 0 && landed.length > 0);
+        if (run && outOfDrawings(left, flying.length, given) && bobCanHelp && !fetch.nudged) { fetch.nudged = true; k.say('No drawings left! Tap <b>Bob</b> to fetch one from the floor.', 2.5); }
+        if (run && outOfDrawings(left, flying.length, given) && !bobCanHelp) {
           k.lose(`Out of drawings! ${KIDS - given} ${KIDS - given === 1 ? 'kid is' : 'kids are'} still waiting. Wait for the wind to go calm before you throw, and try again!`, 'Oh no!');
         }
         animateKid(jinu, dt, moving, null, t);

@@ -28,6 +28,7 @@ level({
     'Land on top of a sleepy music note to pop it and bounce. Bumping into one, or a purple cozy pillow, makes Jinu yawn.',
     'The floor is a blanket! Hop from pillow to pillow, ride the wagon, and bounce on the round cushions.',
     'Grab 🧃 juice boxes to wake up, and find Yellowy for star power. Bob will help.',
+    '🤫 Shh! Classmates are napping on the floor. Don\'t land with a big THUMP right next to them!',
   ],
   a: 'JUMP', tune: LULLABY,
   setup(k) {
@@ -145,7 +146,19 @@ level({
       [80.5, 'The music box is playing the sleepy song. Yellowy is up on that tall pillow!'],
     ];
 
-    let px, py, vy, vx, standOn, sleepy, doze, facing, coyote, buf, jumping, awake, got, part, won, wonT, tipAt, cozyCool, spawnT, spawnN;
+    let px, py, vy, vx, standOn, sleepy, doze, facing, coyote, buf, jumping, awake, got, part, won, wonT, tipAt, cozyCool, spawnT, spawnN, woken;
+    // classmates napping on mats on the floor, a little behind the path
+    const nappers = C.NAPPERS.map((x, i) => {
+      const g = new THREE.Group();
+      g.add(box(1.5, 0.06, 0.8, ['#7fb3d9', '#e8a0b4', '#a8d08d', '#f2cc8f'][i % 4], [0, 0.03, 0], { rough: 0.95 }));
+      const kid = cast.kid(['#e07a5f', '#9a8fd0', '#5fb3c9', '#d97ab3'][i % 4], { scale: 0.8, style: 'jinu' });
+      kid.rotation.set(-Math.PI / 2, 0, Math.PI / 2); kid.position.set(0.55, 0.14, 0);
+      g.add(kid);
+      g.add(box(0.8, 0.08, 0.62, '#f4ecd8', [-0.15, 0.13, 0], { rough: 1 }));   // a little blanket
+      g.position.set(x, 0, -1.35);
+      scene.add(g);
+      return { x, g, kid, awake: false, sitT: 0 };
+    });
     let bobX, bobY, bobVy, bobFace, yelState, camX, camY, landSq, camOver = null;
     /** The highest surface under x that Jinu is above (from height y), or the floor. */
     const floorAt = (x, y) => {
@@ -156,6 +169,7 @@ level({
     const tellBob = (text, secs = 3.2) => k.say(`🐱 <b>Bob:</b> ${text}`, secs);
     function reset() {
       px = 2; py = 0; vy = 0; vx = 0; standOn = null; sleepy = 0; doze = 0; facing = 1; coyote = 0; buf = 0; jumping = false;
+      woken = 0; nappers.forEach((n) => { n.awake = false; n.sitT = 0; n.kid.rotation.set(-Math.PI / 2, 0, Math.PI / 2); n.kid.position.set(0.55, 0.14, 0); });
       awake = 0; got = new Set(); part = -1; won = false; wonT = 0; tipAt = 0; cozyCool = 0; spawnT = 1; spawnN = 0;
       bobX = 0.6; bobY = 0; bobVy = 0; bobFace = 1; yelState = 'wait'; camX = 2; camY = 2.9; landSq = 9;
       juices.forEach((j) => { j.obj.visible = true; });
@@ -226,7 +240,12 @@ level({
                 vy = C.BOUNCE_V + (held ? 1.6 : 0); jumping = false; f.sq = 0; py = top;
                 k.play('boing'); fx.burst(px, top, 0.3, 8);
               } else {
-                if (vy < -5) { k.play('land'); fx.burst(px, top + 0.05, 0.3, Math.round(-vy)); if (f) f.sq = 0; landSq = 0; }
+                if (vy < -5) {
+                  k.play('land'); fx.burst(px, top + 0.05, 0.3, Math.round(-vy)); if (f) f.sq = 0; landSq = 0;
+                  // a big THUMP right by a napping classmate wakes them up
+                  const n = vy < -9.5 && nappers.find((q) => !q.awake && Math.abs(q.x - px) < C.WAKE_R);
+                  if (n) { n.awake = true; n.sitT = 0; woken++; k.play('wrong'); k.say(['😠 "Hey! I was sleeping!"', '😠 "Shhh! Too loud, Jinu!"', '🥱 "Five more minutes…"'][woken % 3], 1.6); }
+                }
                 py = top; vy = 0; standOn = f; coyote = 0.1; jumping = false;
               }
             } else if (py > top + 0.02 && standOn && floorAt(px, py) !== standOn) standOn = null;
@@ -289,17 +308,28 @@ level({
               won = true; wonT = 0;
               drawing.userData.redraw((name) => got.has(name));
               const all = got.size === crayons.length;
-              k.remember({ level5_crayons: got.size });
+              const st = C.stars({ crayons: got.size, woken });
+              k.remember({ level5_crayons: got.size, level5: { woken, stars: st } });
               fx.burst(END, 1.8, 0, 24, 'spark', '#ffd23f');
-              k.win(all
+              k.win((all
                 ? 'Every color! Jinu stayed awake and colored his whole drawing: a red house, a yellow sun, green grass, and his dog. He gives it a big smile.'
                 : got.size === 0 ? 'Jinu stayed awake all the way to his drawing! It is still only pencil, though. Play again and find the crayons to color it in.'
-                  : `Jinu stayed awake and colored his drawing with ${got.size} of ${crayons.length} crayons. Play again to find the rest!`,
+                  : `Jinu stayed awake and colored his drawing with ${got.size} of ${crayons.length} crayons. Play again to find the rest!`)
+                + `<br>🤫 ${woken ? `Nappers woken: ${woken}` : 'Not one napper woken. So quiet!'}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`,
               all ? 'Every color!' : 'Still awake!');
             }
           }
         }
         if (won) wonT += dt;
+        // a woken napper sits up, grumbles, then lies back down after a while
+        for (const n of nappers) {
+          if (!n.awake) continue;
+          n.sitT += dt;
+          const up = n.sitT < 4 ? Math.min(1, n.sitT * 4) : Math.max(0, 1 - (n.sitT - 4) * 2);
+          n.kid.rotation.set(-Math.PI / 2 * (1 - up), 0, Math.PI / 2 * (1 - up));
+          n.kid.position.set(0.55 - up * 0.3, 0.14 - up * 0.14, 0);
+          if (n.sitT > 4.6) { n.awake = false; n.sitT = 0; }
+        }
         // notes hover and drift; popped ones come back after a while
         for (const n of notes) {
           if (!n.alive && (n.back -= dt) <= 0 && Math.abs(n.x0 - px) > 3) { n.alive = true; n.obj.visible = true; }

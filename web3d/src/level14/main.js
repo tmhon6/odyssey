@@ -37,7 +37,7 @@ level({
   intro: 'The neighbours have a brand new baby! Minu and Jinu go to meet her. But Jinu is jealous, and the game itself keeps changing, from an old text game to a space shooter to smooth 3D.',
   how: [
     'Text part: tap a choice (or press 1, 2, 3). Quiet choices only: three loud ones wake the baby!',
-    'Shooter part: move left and right, tap <b>A</b> (or Space) to send hearts at the grumpy clouds. Dodge their rain: three drips and Minu is soaked.',
+    'Shooter part: move left and right, tap <b>A</b> (or Space) to send hearts at the grumpy clouds. Dodge their rain: three drips and Minu is soaked. Cheer up the purple cloud for a rainbow and an umbrella back 🌈',
     '3D part: hold <b>A</b> to rock harder, let go to slow down. Keep the dot in the green spot as it moves. When Jinu asks, tap <b>B</b> (or Shift) for a high-five.',
   ],
   a: 'A', b: 'B',
@@ -59,6 +59,7 @@ level({
     // a few far stars on the floor of space
     for (let i = 0; i < 40; i++) shooter.add(ball(0.05, mat('#ffffff', { emissive: '#ffffff', glow: 1 }), [((i * 37) % 140) / 10 - 7, 0.02, ((i * 53) % 180) / 10 - 9], { shadow: false }));
     const grey = mat('#6a6f90'), happyM = mat('#ffe066', { emissive: '#ffd23f', glow: 0.6 }), dark = mat('#1a1c2a');
+    const rainbowM = mat('#c78ae8', { emissive: '#9a5ad0', glow: 0.5 });   // the one rainbow cloud: cheer it up for an umbrella back
     const clouds = [];
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const m = new THREE.Group();
@@ -127,11 +128,11 @@ level({
     // text
     let txt, typing, typeT, typeAt, typeEl, typeHTML, optsEl;
     // shooter
-    let sx, lives, cheered, fireT, marchT, marchDir, rainT, hitT, yelT, yelOn, tripleT;
+    let sx, lives, cheered, fireT, marchT, marchDir, rainT, hitT, yelT, yelOn, tripleT, rainbow, losses = 0, fives = 0;
     // rock
     let rs, jinuN, jinuT, noteI, noteT, zT, sayCalm;
 
-    function fail(text, title) { checkpoint = phase; retry = true; k.lose(text, title); }
+    function fail(text, title) { checkpoint = phase; retry = true; losses++; k.lose(text, title); }
 
     // ---- part 1 ----
     const sleepLine = () => `BABY: ${'💤'.repeat(txt.sleep)}${'·'.repeat(SLEEP - txt.sleep)} ${txt.sleep === SLEEP ? '(fast asleep)' : txt.sleep === 1 ? '(almost awake!)' : '(stirring)'}`;
@@ -195,10 +196,11 @@ level({
       phase = 'shoot'; term.hidden = true; meter.hidden = true;
       stage.renderer.setPixelRatio(0.22);           // chunky pixels, like an old arcade
       view().style.imageRendering = 'pixelated';
+      rainbow = clouds[Math.floor(Math.random() * clouds.length)];
       for (const c of clouds) {
         c.happy = false; c.m.visible = true;
         c.m.position.set(-5 + c.c * 2, 0.8, -7.5 + c.r * 1.6);
-        for (const p of c.puffs) p.material = grey;
+        for (const p of c.puffs) p.material = c === rainbow ? rainbowM : grey;
         for (const b of c.brow) b.visible = true;
       }
       for (const h of hearts) { h.on = false; h.m.visible = false; }
@@ -234,7 +236,13 @@ level({
             c.happy = true; gone = true; cheered++;
             for (const p of c.puffs) p.material = happyM;
             for (const b of c.brow) b.visible = false;
-            k.play('star'); shooterScore();
+            k.play('star');
+            if (c === rainbow) {
+              if (lives < UMBRELLAS) { lives++; k.say('🌈 The purple cloud makes a rainbow! You get an umbrella back.', 2.2); }
+              else k.say('🌈 The purple cloud makes a rainbow!', 1.8);
+              k.play('chime');
+            }
+            shooterScore();
             break;
           }
         }
@@ -303,7 +311,7 @@ level({
       view().style.imageRendering = '';
       meter.hidden = false;
       rs = { rock: 0.3, calm: 0, fuss: 0, jump: 0 };
-      jinuN = 0; jinuT = 0; noteI = 0; noteT = 0; zT = 0; sayCalm = 0;
+      jinuN = 0; jinuT = 0; fives = 0; noteI = 0; noteT = 0; zT = 0; sayCalm = 0;
       k.big('Today', 1.4); k.goal('Hold A to rock the baby. Keep the dot in the green!'); k.score('Sleepy 0%');
       input.setA('ROCK'); input.setB(null);
     }
@@ -314,7 +322,7 @@ level({
       if (jinuT > 0) {
         jinuT -= dt;
         if (input.pressB()) {
-          jinuT = 0; input.setB(null); k.play('star'); rs.calm += 0.04;
+          jinuT = 0; input.setB(null); k.play('star'); rs.calm += 0.04; fives++;
           k.say('High-five! Jinu grins: "She\'s kind of cute."', 2);
         } else if (jinuT <= 0) {
           input.setB(null); k.play('mad');
@@ -333,8 +341,9 @@ level({
       sayCalm -= dt;
       k.score(`Sleepy ${Math.min(100, Math.round(rs.calm * 100))}%`);
       if (rs.asleep) {
-        k.play('coo'); k.remember({ level14: true });
-        k.win('The baby yawns and smiles in her sleep. Jinu peeks over and whispers: "Hi, baby. I\'m your big friend." Even he is smiling now.', 'Shhh… she\'s asleep');
+        const st = 1 + (fives >= JINU_AT.length ? 1 : 0) + (losses === 0 ? 1 : 0);
+        k.play('coo'); k.remember({ level14: { stars: st, fives, losses } });
+        k.win(`The baby yawns and smiles in her sleep. Jinu peeks over and whispers: "Hi, baby. I'm your big friend." Even he is smiling now.<br>✋ High-fives: ${fives} of ${JINU_AT.length} · ${losses ? `Tries: ${losses + 1}` : 'First try!'}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`, 'Shhh… she\'s asleep');
       }
     }
 
@@ -347,7 +356,7 @@ level({
       input.setA('A'); input.setB(null);
       if (from === 'shoot') { startShooter(); return; }
       if (from === 'rock') { startRoom(); return; }
-      phase = 'text'; checkpoint = 'text'; term.hidden = false;
+      phase = 'text'; checkpoint = 'text'; term.hidden = false; losses = 0;
       txt = { sleep: SLEEP, step: 0 };
       k.goal('A text adventure, 1979'); k.score(null);
       showText();

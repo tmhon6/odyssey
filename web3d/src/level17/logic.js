@@ -7,8 +7,8 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { JinuVoice } from './jinu.js';
 
-export const VERBS = ['LOOK', 'TAKE', 'SQUEEZE', 'GIVE', 'COUNT', 'FILL'];
-export const WHATS = ['BRUSH', 'TOOTHPASTE', 'JINU', 'CUP', '20', 'BATHTUB', 'SOAP', 'TOWEL'];
+export const VERBS = ['LOOK', 'TAKE', 'SQUEEZE', 'GIVE', 'COUNT', 'FILL', 'PLAY'];
+export const WHATS = ['BRUSH', 'TOOTHPASTE', 'JINU', 'CUP', '20', 'BATHTUB', 'SOAP', 'TOWEL', 'DUCK', 'MIRROR'];
 
 export const STEPS = [
   [['TAKE', 'BRUSH'], "You take Jinu's dino toothbrush. It's green, with tiny teeth of its own."],
@@ -36,6 +36,20 @@ export const LOOKS = {
   BATHTUB: 'Two rubber ducks are having a meeting.',
   SOAP: 'Strawberry bubble soap. It makes the best bubble beards.',
   TOWEL: 'A big fluffy yellow towel, warm from the radiator.',
+  DUCK: 'Two rubber ducks: a yellow one and a blue one with a little hat.',
+  MIRROR: 'The mirror is all foggy from the warm water. Perfect for drawing on.',
+};
+
+// Fun things to find, off the path: none of them is needed, and each one counts once.
+export const FUN = {
+  'PLAY DUCK': 'Duck race! You push the ducks across the water. The blue one with the hat wins by a beak.',
+  'SQUEEZE DUCK': 'SQUEEEAK! Jinu squeaks back at the duck. They have a whole conversation.',
+  'COUNT DUCK': 'One duck, two ducks... three? A tiny baby duck was hiding under the bubbles!',
+  'GIVE DUCK': 'Jinu gives the duck a bubble beard. Now they match.',
+  'PLAY MIRROR': 'You draw a smiley face on the foggy mirror. Jinu adds a dinosaur eating it.',
+  'PLAY JINU': 'Peekaboo! Jinu laughs so hard he gets the hiccups. Hic!',
+  'PLAY SOAP': 'You blow a giant bubble. It wobbles up, up, and POPS on Jinu\'s nose. Boop!',
+  'PLAY TOWEL': 'You put the towel over your head. "Wooo, I\'m a ghost!" Jinu shrieks with joy.',
 };
 
 export const SILLY = {
@@ -66,7 +80,7 @@ export const HINTS = [
 
 const SYNONYMS = {
   GET: 'TAKE', GRAB: 'TAKE', PICK: 'TAKE', EXAMINE: 'LOOK', X: 'LOOK', SQUISH: 'SQUEEZE', PUT: 'SQUEEZE',
-  HAND: 'GIVE', TWENTY: '20', TOOTHBRUSH: 'BRUSH', PASTE: 'TOOTHPASTE', WATER: 'CUP', TUB: 'BATHTUB', BATH: 'BATHTUB', BUBBLES: 'SOAP', SHAMPOO: 'SOAP', BUBBLE: 'SOAP',
+  HAND: 'GIVE', TWENTY: '20', TOOTHBRUSH: 'BRUSH', PASTE: 'TOOTHPASTE', WATER: 'CUP', TUB: 'BATHTUB', BATH: 'BATHTUB', DUCKS: 'DUCK', DUCKY: 'DUCK', DUCKIE: 'DUCK', DRAW: 'PLAY', BLOW: 'PLAY', PEEKABOO: 'PLAY', TICKLE: 'PLAY', BUBBLES: 'SOAP', SHAMPOO: 'SOAP', BUBBLE: 'SOAP',
 };
 
 /** Dad's four questions, with answers built from the levels played (the day's memory). */
@@ -112,6 +126,7 @@ export class Level17 {
     this.done = false;
     this.events = [];          // what just happened, for the picture and the sounds
     this.jinu = new JinuVoice();
+    this.fun = new Set();      // fun things found (FUN)
     this.add('BATHROOM', 'head');
     this.add('Dad is home! But first: teeth. Jinu is holding his toothbrush upside down. He giggles.');
   }
@@ -177,6 +192,15 @@ export class Level17 {
       return false;
     }
     const key = `${verb} ${what}`;
+    if (FUN[key]) {
+      this.add(FUN[key]);
+      const first = !this.fun.has(key);
+      this.fun.add(key);
+      if (first) this.add(`✨ Fun thing found! (${this.fun.size} of ${Object.keys(FUN).length})`, 'hint');
+      this.add(words ? this.jinu.reply(words, this.step) : this.jinu.nudge(this.step), 'jinu');
+      this.emit({ type: 'fun', key, first });
+      return false;
+    }
     if (SILLY[key]) this.add(SILLY[key]);
     else if (!VERBS.includes(verb) || !WHATS.includes(what)) { /* Jinu answers the words themselves, below */ }
     else if (verb === 'SQUEEZE' && what === 'TOOTHPASTE' && this.step < 1) this.add('Toothpaste needs a brush to land on.');

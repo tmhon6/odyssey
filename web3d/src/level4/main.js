@@ -10,12 +10,13 @@ import { buildTown, makeSchool, makeBedroom } from './town.js';
 import { makeKart } from './kart.js';
 import { WEAR, dress, teeShirt, jeans, shorts, socks, sneakers, toast } from './clothes.js';
 import { coarse } from '../stage.js';
+import { starSpots, stars, STAR_GOAL, GRAB } from './extras.js';
 
 
 level({
   n: 4,
   intro: 'Jinu is up! Get dressed (careful, clothes go on backwards), eat some toast, then hop in the neighbour\'s car and race to school.',
-  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'Then race to Lantern Hill School! You drive: push up (W / ↑) for gas, pull down (S / ↓) to brake and back up, left and right to steer. Hold <b>DRIFT</b> (Shift) while turning, let go for a spark boost. Drive through gift boxes 🎁 and tap <b>A</b> (Space) to use what you got. The finish line is the school gate!', 'Crash into a house, a tree or a sign and your kart goes KABOOM! A new one drops in, but it costs you a little time.'],
+  how: ['Drag on the left (or WASD / arrows) to walk and to steer.', 'Pick things up by walking into them. If something is on backwards, tap <b>A</b> to flip it.', 'Then race to Lantern Hill School! You drive: push up (W / ↑) for gas, pull down (S / ↓) to brake and back up, left and right to steer. Hold <b>DRIFT</b> (Shift) while turning, let go for a spark boost. Drive through gift boxes 🎁 and tap <b>A</b> (Space) to use what you got. The finish line is the school gate!', 'Crash into a house, a tree or a sign and your kart goes KABOOM! A new one drops in, but it costs you a little time.', `🌟 Drive through the gold stars on the road (${STAR_GOAL} for a star).`, '🦏 Rhino is hiding in the bedroom. Find him and he rides along!'],
   a: 'A',
   b: 'DRIFT',
   setup(k) {
@@ -44,6 +45,12 @@ level({
     const jinu = cast.jinu();
     jinu.scale.setScalar(1.25);
     scene.add(jinu);
+    // Rhino, peeking out from a corner of the bedroom; picked up, he rides along in the kart
+    const rhino = cast.rhino();
+    rhino.scale.setScalar(2);
+    rhino.position.set(5.0, 0, -3.5); rhino.rotation.y = -0.8;
+    scene.add(rhino);
+    let rhinoWith = false;
 
     // -- the road to school: a winding street from the neighbour's driveway to the school gate --
     const ROAD_W = 9;
@@ -119,6 +126,15 @@ level({
     })();
     const ribbons = new THREE.InstancedMesh(ribbonGeo, new THREE.MeshStandardMaterial({ color: '#f2c94c', roughness: 0.3, metalness: 0.6 }), GIFT_ROWS.length * 3);
     scene.add(ribbons);
+    // lines of gold stars to collect along the road
+    const STARS = starSpots(GIFT_ROWS, ROAD_W).map(({ u, off }) => ({ pos: roadAt(u, off), got: false }));
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 0.22 : 0.5; starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, -Math.sin(a) * r); }
+    const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 });
+    starGeo.center();
+    const roadStars = new THREE.InstancedMesh(starGeo, new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.3, metalness: 0.4, emissive: '#c98a00', emissiveIntensity: 0.35 }), STARS.length);
+    scene.add(roadStars);
+    let starsGot = 0;
     const giftM = new THREE.Matrix4(), giftQ = new THREE.Quaternion(), giftS = new THREE.Vector3(), giftE = new THREE.Euler(), giftP = new THREE.Vector3();
     // drift sparks behind the back wheels
     const sparkM = new THREE.MeshBasicMaterial({ color: '#5fd0ff' });
@@ -190,6 +206,7 @@ level({
       for (const th of things) th.obj.visible = true;
       dress(jinu, PYJAMAS); dress(driver, PYJAMAS);
       door.visible = true;
+      rhinoWith = false; rhino.visible = true; scene.add(rhino); rhino.position.set(5.0, 0, -3.5); rhino.rotation.set(0, -0.8, 0); rhino.scale.setScalar(2);
       kart.visible = false; rivals.forEach((r) => { r.visible = false; });
       if (input.bBtn) input.bBtn.style.visibility = 'hidden';
       endBoom();
@@ -229,6 +246,9 @@ level({
       if (input.bBtn) input.bBtn.style.visibility = '';
       bumpCd = 0; boomT = 0; sootT = 0; booms = 0; shield = false; cloudT = 0; bubble.visible = false; endBoom();
       for (const g of giftList) g.back = 0;
+      for (const st2 of STARS) st2.got = false;
+      starsGot = 0;
+      if (rhinoWith) { kart.add(rhino); rhino.position.set(0, 0.55, -0.75); rhino.rotation.set(0, 0, 0); rhino.scale.setScalar(0.75); rhino.visible = true; }
       shot.visible = false;
       kart.position.copy(roadAt(0.004));
       const t0 = curve.getTangentAt(0); kyaw = Math.atan2(t0.x, t0.z) - Math.PI;
@@ -253,7 +273,7 @@ level({
         town.animate(t);
         if (scorchT > 0) { scorchT -= dt; scorchM.opacity = Math.min(0.55, scorchT * 0.15); scorch.visible = scorchT > 0; }
         const fl = school.userData.flag; fl.rotation.y = Math.sin(t * 2.3) * 0.25; fl.scale.y = 1 + Math.sin(t * 3.1) * 0.05;
-        gifts.visible = ribbons.visible = phase !== 'room';
+        gifts.visible = ribbons.visible = roadStars.visible = phase !== 'room';
         if (phase === 'room') {
           town.follow(jinu.position.x, jinu.position.z);
           let moving = false;
@@ -275,6 +295,9 @@ level({
                 else { got.add(th.id); wear(th); k.say(`The ${th.label} go on. Looking good!`, 1.8); k.play('pack'); }
                 k.score(`${got.size} / ${NEED}`);
               }
+            }
+            if (!rhinoWith && rhino.visible && Math.hypot(rhino.position.x - jinu.position.x, rhino.position.z - jinu.position.z) < 1) {
+              rhinoWith = true; rhino.visible = false; k.play('rhino'); k.say('🦏 Rhino! "Snort!" He wants to come to school too.', 2);
             }
             if (got.size === NEED && door.visible) { door.visible = false; k.goal('Out the door to the neighbour\'s car!'); k.say('All dressed! Now to the car.', 2); }
             if (got.size === NEED && jinu.position.x > 15.5) startRace();
@@ -371,6 +394,12 @@ level({
                 }
               }
             }
+            // gold stars on the road
+            STARS.forEach((st2) => {
+              if (st2.got || (st2.pos.x - kart.position.x) ** 2 + (st2.pos.z - kart.position.z) ** 2 > GRAB * GRAB) return;
+              st2.got = true; starsGot++; k.play('pick');
+              if (starsGot === STAR_GOAL) { k.play('star'); k.big(`🌟 ${STAR_GOAL} stars!`, 1); }
+            });
             if (!go) input.pressA();
             if (input.pressA() && item && go) {
               if (item === 'juice') { boostT = 1.6; k.big('Juice box boost! 🧃', 0.8); k.play('whoosh'); }
@@ -421,11 +450,12 @@ level({
             // the finish line is at the school gate
             if (prog >= NS - 2) {
               const finalPlace = 1 + riv.filter((r) => r.done).length;
-              k.remember({ level4: { place: finalPlace } });
+              const st = stars({ place: finalPlace, got: starsGot });
+              k.remember({ level4: { place: finalPlace, stars: st, gold: starsGot, rhino: rhinoWith } });
               addPoints([1000, 500, 250][finalPlace - 1], ['1st place!', '2nd place!', '3rd place!'][finalPlace - 1]);
-              k.win(finalPlace === 1 ? 'Jinu races through the Lantern Hill gate first! 🏆' : `Jinu makes it to the school gate, place ${finalPlace}. Vroom!`, 'Made it to school!');
+              k.win(`${finalPlace === 1 ? 'Jinu races through the Lantern Hill gate first! 🏆' : `Jinu makes it to the school gate, place ${finalPlace}. Vroom!`}${rhinoWith ? ' Rhino snorts happily in the back.' : ''}<br>🌟 Gold stars: ${starsGot} of ${STARS.length}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`, 'Made it to school!');
             }
-            k.score(item ? `${ITEMS[item]} · tap A` : '🎁 —');
+            k.score(`🌟 ${starsGot} · ${item ? `${ITEMS[item]} · tap A` : '🎁 —'}`);
           }
           // spinning gift boxes
           giftList.forEach((g, i) => {
@@ -436,6 +466,13 @@ level({
             ribbons.setMatrixAt(i, giftM);
           });
           gifts.instanceMatrix.needsUpdate = true;
+          STARS.forEach((st2, i) => {
+            giftE.set(0, t * 3 + i * 0.4, 0); giftQ.setFromEuler(giftE);
+            giftS.setScalar(st2.got ? 0.001 : 1);
+            giftP.set(st2.pos.x, 0.9 + Math.sin(t * 3 + i) * 0.1, st2.pos.z);
+            roadStars.setMatrixAt(i, giftM.compose(giftP, giftQ, giftS));
+          });
+          roadStars.instanceMatrix.needsUpdate = true;
           ribbons.instanceMatrix.needsUpdate = true;
           town.follow(kart.position.x, kart.position.z);
           kart.userData.sit(dt, t); kart.userData.roll(dt, kv);

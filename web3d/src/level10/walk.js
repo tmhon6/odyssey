@@ -115,3 +115,10 @@ export function widestGap(m, t) {
   xs.forEach((x, i) => { const nx = i + 1 < xs.length ? xs[i + 1] : xs[0] + m.period; best = Math.max(best, nx - x - m.r * 2); });
   return best;
 }
+
+/** The ice-pop cart on the way: walk up to it for two ice pops, and sticky hands. */
+export const ICEPOP = { x: -5.4, d: 45 };
+/** Seconds the brothers' sticky hands stay stuck together (held tight, but without slowing down). */
+export const STICKY = 10;
+/** Stars at the end: one for getting home, one for every rock, one for at most one heart lost. */
+export const stars = ({ rocks, lost }) => 1 + (rocks >= ROCKS.length ? 1 : 0) + (lost <= 1 ? 1 : 0);
