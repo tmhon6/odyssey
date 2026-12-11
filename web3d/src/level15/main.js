@@ -4,7 +4,7 @@
 // five wins; four hearts, so the level can be lost; the last game is a bedtime boss.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, textPlane, THREE, audio, animateKid, mat, clamp } from '../kit/kit.js';
-import { NEED, LIVES, makeBag, newRun, scoreGame, stageOf, speedOf, isBoss, tapsNeeded, brushesNeeded, makeArrows, copyArrow, nearestCup, tossLands } from './rules.js';
+import { NEED, LIVES, makeBag, newRun, scoreGame, stageOf, speedOf, isBoss, tapsNeeded, brushesNeeded, makeArrows, copyArrow, nearestCup, tossLands, tooFast, starsToCatch, catches } from './rules.js';
 
 const TUNE = { beat: 0.17, lead: 'square', volume: 0.09, bass: [48, 53, 55, 50], melody: [[72, 1], [76, 1], [79, 1], [76, 1], [84, 2], [79, 2], [77, 1], [74, 1], [71, 1], [74, 1], [79, 2], [0, 2]] };
 const ARROW = { left: '⬅️', up: '⬆️', right: '➡️', down: '⬇️' };
@@ -72,6 +72,9 @@ level({
     P.goal.children[1].position.set(0, 1.2, 0);
     const bubbleMat = mat('#bfe8ff', { opacity: 0.45, rough: 0.05, emissive: '#7fc8ff', glow: 0.3 });
     P.bubbles = [0, 1, 2, 3, 4].map(() => group(ball(0.4, bubbleMat, [0, 0, 0], { shadow: false })));
+    const starMat = mat('#ffe066', { emissive: '#ffc400', glow: 1.6, rough: 0.4 });
+    P.stars = [0, 1, 2, 3, 4].map(() => group(new THREE.Mesh(new THREE.OctahedronGeometry(0.28), starMat)));
+    P.zzz = group(textPlane('💤', { w: 0.9, h: 0.9, bg: 'transparent', font: '180px sans-serif' }));
     // confetti for a win: one InstancedMesh, so a burst costs one draw call
     const CONF = 48;
     const confetti = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 0.02), new THREE.MeshStandardMaterial({ roughness: 0.6 }), CONF);
@@ -314,6 +317,47 @@ level({
             else k.play('tap');
           }
           if (d.popped >= d.n) return true;
+        },
+      },
+      tiptoe: {
+        say: 'TIPTOE PAST RHINO!<small>Tap A slowly… step… step…</small>', goal: 'Tap A to tiptoe to bed. Not too fast!', time: 6.5,
+        start() {
+          mx = -5; moveRate = 0; d.e = 0; d.last = -9;
+          owned.rhino = true; rhino.position.set(0.2, 0, 0.9); rhino.rotation.y = 0;
+          P.goal.visible = true; P.goal.position.set(4.6, 0, 0); P.zzz.visible = true;
+        },
+        update(dt, t) {
+          d.e += dt;
+          rhino.scale.y = rhino.scale.x * (1 + Math.sin(t * 2.2) * 0.04);
+          P.zzz.position.set(0.6 + Math.sin(t) * 0.1, 1.5 + (t % 1.5) * 0.3, 0.9);
+          if (input.pressA()) {
+            if (tooFast(d.e - d.last, run.wins)) { d.why = 'Too fast! Rhino woke up. SNORT!'; k.play('rhino'); return false; }
+            d.last = d.e; mx = Math.min(4.6, mx + 0.95); k.play('tap'); punchT = 0.05;
+          }
+          if (mx >= 4.4) return true;
+        },
+        end() { rhino.scale.y = rhino.scale.x; },
+      },
+      stars: {
+        say: 'CATCH THE SLEEPY STARS!<small>Move under each one</small>', goal: 'Catch every falling star', time: 5.5,
+        start() {
+          d.n = starsToCatch(run.wins); d.e = 0; d.caught = 0;
+          d.s = Array.from({ length: d.n }, (_, i) => ({ x: rand(-4.5, 4.5), at: 0.2 + i * 0.95 / V(), y: 5, on: false, done: false }));
+        },
+        update(dt, t) {
+          d.e += dt;
+          for (let i = 0; i < d.n; i++) {
+            const s = d.s[i], o = P.stars[i];
+            if (s.done || d.e < s.at) continue;
+            if (!s.on) { s.on = true; o.visible = true; }
+            s.y -= dt * 2.6 * V();
+            o.position.set(s.x, s.y, 0.3); o.rotation.y = t * 4;
+            if (s.y <= 1.2) {
+              if (!catches(mx, s.x)) { d.why = 'A sleepy star landed on the floor!'; return false; }
+              s.done = true; o.visible = false; d.caught++; k.play('pick'); burst(s.x, 1.2, 0.3);
+            }
+          }
+          if (d.caught >= d.n) return true;
         },
       },
       // the boss, always last: tuck in all three stuffed animals

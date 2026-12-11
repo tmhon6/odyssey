@@ -5,7 +5,7 @@
 export const NEED = 15;            // games to win; the last one is the bedtime boss
 export const LIVES = 4;            // hearts: lose them all and it's Try again
 export const STAGE = 5;            // every 5 wins the games speed up
-export const GAMES = ['pajamas', 'sock', 'pillow', 'brush', 'lights', 'cake', 'hop', 'arrows', 'cups', 'toss', 'freeze', 'bubbles'];
+export const GAMES = ['pajamas', 'sock', 'pillow', 'brush', 'lights', 'cake', 'hop', 'arrows', 'cups', 'toss', 'freeze', 'bubbles', 'tiptoe', 'stars'];
 
 /** 0, 1 or 2: how far into the level we are. */
 export const stageOf = (wins) => Math.min(2, Math.floor(wins / STAGE));
@@ -75,3 +75,9 @@ export function nearestCup(cupXs, x) {
 
 /** Pillow toss: close enough to the bed? The bed gets narrower each stage. */
 export const tossLands = (pillowX, bedX, wins) => Math.abs(pillowX - bedX) < 1.0 - 0.15 * stageOf(wins);
+
+/** Tiptoe past Rhino: a step is too loud if it comes sooner than this after the last one. */
+export const tooFast = (sinceLast, wins) => sinceLast < 0.28 / speedOf(wins);
+/** Sleepy stars: how many fall (more each stage), and whether Minu (at mx) catches one at x. */
+export const starsToCatch = (wins) => 3 + stageOf(wins);
+export const catches = (mx, x) => Math.abs(mx - x) < 0.95;
