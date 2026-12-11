@@ -18,6 +18,7 @@ import { TUNES } from '../sfx.js';
 import { respond, chat, BOOK_YES, MAX_ANSWER, MAX_CHATS } from './answer.js';
 import { buildDream } from './dreamworld.js';
 import * as GA from './goaway.js';
+import { MEMORY_LINES, nearestTap, memoryLine } from './memories.js';
 
 export const THOUGHTS = [
   'jinu in the bathroom again and the bus coming',
@@ -80,7 +81,7 @@ async function start() {
     obj.traverse((m) => { m.castShadow = false; });
     obj.visible = false;
     scene.add(obj);
-    floaters.push({ obj, start: 2 + i * 4.4, y: 1.05 + rnd() * 1.1, z: -0.3 + rnd() * 1.2, speed: 0.11 + rnd() * 0.05, spin: (rnd() - 0.5) * 0.8, wob: rnd() * 6, size: 0.9 + rnd() * 0.5, dog: i % KINDS.length === 3 });
+    floaters.push({ obj, kind: i % KINDS.length, caught: false, start: 2 + i * 4.4, y: 1.05 + rnd() * 1.1, z: -0.3 + rnd() * 1.2, speed: 0.11 + rnd() * 0.05, spin: (rnd() - 0.5) * 0.8, wob: rnd() * 6, size: 0.9 + rnd() * 0.5, dog: i % KINDS.length === 3 });
   }
   // a soft glow that drifts with the dream
   const dreamLight = new THREE.PointLight('#9fa8ff', 0.0, 4, 2);
@@ -146,9 +147,47 @@ async function start() {
   // typing in the box must never set off the game's own keys
   field.addEventListener('keydown', (e) => e.stopPropagation());
   const thoughtEl = $('thought'), yesEl = $('bigyes'), veil = $('veil');
+  // -- catching memories: tap a floating thing and it pops into sparkles --------------------------------
+  const memoEl = $('memo');
+  let caught = 0;
+  const memCss = document.createElement('style');
+  memCss.textContent = `
+    .memo { position: absolute; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); background: rgba(20,24,60,.6);
+      color: #ffe9a8; font: 700 15px/1 system-ui, sans-serif; padding: 7px 12px; border-radius: 12px; pointer-events: none; }
+    .mempop { position: fixed; transform: translate(-50%, -50%); color: #fff6c8; font: italic 600 20px Georgia, serif; text-align: center;
+      text-shadow: 0 0 12px rgba(255,220,120,.9); pointer-events: none; transition: transform 1.6s ease-out, opacity 1.6s ease-in; white-space: nowrap; }`;
+  document.head.append(memCss);
+  function catchMemory(e) {
+    if (mode !== 'play' || jd.phase !== 'none' || t >= T.dad - 1 || answer) return false;
+    const fp = new THREE.Vector3();
+    const spots = floaters.map((f) => {
+      if (!f.obj.visible || f.caught) return { on: false };
+      f.obj.getWorldPosition(fp);
+      const sp = screenOf(camera, stage.W, stage.H, fp.x, fp.y + 0.1, fp.z);
+      return { on: sp.on, x: sp.x, y: sp.y };
+    });
+    const r = canvas.getBoundingClientRect();
+    const i = nearestTap(spots, e.clientX - r.left, e.clientY - r.top);
+    if (i == null) return false;
+    const f = floaters[i];
+    f.caught = true; f.obj.visible = false; caught++;
+    audio.play('pop');
+    const pop = document.createElement('div');
+    pop.className = 'mempop';
+    pop.innerHTML = `✨<br>${MEMORY_LINES[f.kind]}`;
+    pop.style.left = `${e.clientX}px`; pop.style.top = `${e.clientY}px`;
+    document.body.append(pop);
+    requestAnimationFrame(() => { pop.style.transform = 'translate(-50%, -160%)'; pop.style.opacity = '0'; });
+    setTimeout(() => pop.remove(), 1800);
+    memoEl.hidden = false;
+    memoEl.textContent = `✨ Memories caught: ${caught} of ${floaters.length}`;
+    return true;
+  }
   function reset() {
     t = 0;
     answer = null;
+    for (const f of floaters) f.caught = false;
+    caught = 0; memoEl.hidden = true;
     ut = 0; chats = 0; talkDone = false; pendingMom = false; scold.stop(); mom.visible = false;
     box.hidden = true;
     veil.style.transition = 'none'; veil.style.opacity = '0';
@@ -196,6 +235,8 @@ async function start() {
     thoughtEl.style.opacity = String(a);
     thoughtEl.classList.toggle('dad', dadLine);
     $('demo').style.visibility = Math.floor(t) % 2 === 0 && t < T.dad && !jd.inside() ? 'visible' : 'hidden';
+    if (!memoEl.hidden && (jd.inside() || t >= T.dad)) memoEl.hidden = true;
+    if (caught === 0 && t > 6 && t < 18 && !jd.inside() && memoEl.hidden) { memoEl.hidden = false; memoEl.textContent = '✨ Tap the things floating by to catch a memory'; }
     if (t >= T.fade) veil.style.opacity = '1';
   }
 
@@ -238,7 +279,7 @@ async function start() {
     for (const f of floaters) {
       const age = t - f.start;
       const x = BED.x + 2.0 - age * f.speed * 3.2;
-      const on = age >= 0 && x > BED.x - 2.4 && t < T.fade + 2;
+      const on = age >= 0 && x > BED.x - 2.4 && t < T.fade + 2 && !f.caught;
       f.obj.visible = on;
       if (!on) continue;
       const life = (BED.x + 2.0 - x) / 4.4;
@@ -480,6 +521,7 @@ async function start() {
   const canvas = $('view');
   function ndc(e) { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; }
   canvas.addEventListener('pointerdown', (e) => {
+    if (catchMemory(e)) return;
     if (jd.phase !== 'play') return;
     const g = jd.game;
     // a falling star close to the tap?
@@ -606,7 +648,7 @@ async function start() {
       momText = updateMom(dt);
       text();
       if (t >= T.fade - 1 && !faded) { faded = true; audio.fadeMusic(4); }
-      if (t >= T.end) { mode = 'end'; audio.music(false); show('end'); faded = false; }
+      if (t >= T.end) { mode = 'end'; audio.music(false); $('endmem').textContent = `✨ ${memoryLine(caught, floaters.length)}`; saveMemory({ l18_memories: caught }); show('end'); faded = false; }
     }
     if (!jd.inside()) animate(dt);
     jd.frame(dt);

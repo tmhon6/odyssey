@@ -70,3 +70,28 @@ test('L13: lost things sit apart on the field and light up only near a burst', (
   assert.equal(l13.stars({ tries: 4, found: 2 }), 3);
   assert.equal(l13.stars({ tries: 12, found: 0 }), 1);
 });
+
+test('L17: fun things count once each, never as a wrong try', async () => {
+  const { Level17, FUN, VERBS, WHATS } = await import('../src/level17/logic.js');
+  for (const key of Object.keys(FUN)) { const [v, w] = key.split(' '); assert.ok(VERBS.includes(v) && WHATS.includes(w), key); }
+  const lv = new Level17({});
+  lv.act('PLAY', 'DUCK');
+  lv.act('PLAY', 'DUCK');
+  lv.typed('squeeze the ducky');
+  assert.equal(lv.fun.size, 2);
+  assert.equal(lv.misses, 0);
+  assert.equal(lv.step, 0, 'fun things do not move the story on');
+  lv.typed('take brush');
+  assert.equal(lv.step, 1);
+});
+
+test('L18: a tap catches the nearest floating thing in reach', async () => {
+  const { nearestTap, memoryLine, MEMORY_LINES } = await import('../src/level18/memories.js');
+  const things = [{ on: true, x: 100, y: 100 }, { on: false, x: 102, y: 100 }, { on: true, x: 140, y: 100 }];
+  assert.equal(nearestTap(things, 104, 100), 0);
+  assert.equal(nearestTap(things, 135, 100), 2);
+  assert.equal(nearestTap(things, 400, 400), null);
+  assert.equal(MEMORY_LINES.length, 11);
+  assert.match(memoryLine(0, 16), /Tip/);
+  assert.match(memoryLine(16, 16), /all 16/);
+});
