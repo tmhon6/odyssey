@@ -13,7 +13,7 @@ const roomAt = (floor, x, z) => ROOMS.find((r) => r.floor === floor && r.rects.s
 
 // -- curtains -----------------------------------------------------------------------------
 const CURTAIN = {
-  'Living room': '#b8863e', 'Dining room': '#e6d9bd', "Mom and Dad's room": '#e9e1d2',
+  'Living room': '#b8863e', 'Dining room': '#e6d9bd', "Mom and Appa's room": '#e9e1d2',
   'Guest room': '#7f8f6c', 'Our bedroom': '#c9a03e',
 };
 // A drape: a plane hung in soft vertical folds, gathered at the rod and caught back by a tieback

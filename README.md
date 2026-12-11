@@ -25,7 +25,7 @@ the music) is made in code, with no model or image files.
 Level 1 is the first level in 3D: a made-up two-storey brick house on a
 tree-lined street, seen from the driveway side like a dollhouse. Downstairs are
 the living room with the front door, the dining room, the kitchen and the front
-hall with the stairs. Upstairs are Mom and Dad's room, the guest room, Minu and
+hall with the stairs. Upstairs are Mom and Appa's room, the guest room, Minu and
 Jinu's bedroom, the hall, and the bathroom where Jinu is locked in. Down the
 steps from the kitchen is the basement: a den with a sofa and TV, the laundry
 room, a pantry, a storage closet and an unfinished part with boxes and an old
@@ -52,15 +52,15 @@ After Level 1, the day goes on in 3D:
 - **Level 17** (`3d/level17.html`), Ithaca, 9:15 pm: a text adventure in green letters
   over the picture. Tap a verb and a thing (TAKE + BRUSH), or type it, and the words
   play out in the bathroom: the toothbrush, the toothpaste, Jinu scrubbing, the cup.
-  Then in the bedroom Dad sits on the edge of the bunk and asks four questions about
+  Then in the bedroom Appa sits on the edge of the bunk and asks four questions about
   the day, with answers from what happened in Levels 1 and 12.
 - **Level 18** (`3d/level18.html`), Penelope, 9:45 pm: the dream. It plays by itself,
   like an arcade demo: the lamp is off, the things of the day float through the
-  moonlight, and Minu answers Dad's last question: yes.
+  moonlight, and Minu answers Appa's last question: yes.
 
 The levels share the look and the picture-quality settings of Level 1
 (`web3d/src/stage.js`). The night rooms are in `web3d/src/night/rooms.js`, and Sy,
-Cerberus, Dad and the little things of the day are in `web3d/src/cast.js`.
+Cerberus, Appa and the little things of the day are in `web3d/src/cast.js`.
 
 The controls work like Legend of Octo's. On a phone (best held sideways), put
 your thumb anywhere on the left half of the screen and drag to walk; push
@@ -137,7 +137,7 @@ and the pause menu changes it. `?q=high`, `?q=medium` or `?q=low` picks one.
 |---|---|---|---|
 | 1. Telemachus | 7:30 am | point-and-click adventure | Jinu is locked in the bathroom. Meet his 5 demands and pack the backpack before the 5-minute bus clock runs out. |
 | 12. Cyclops | 4:30 pm | behind-the-back boxing | Read Sy's tells, dodge, then counter. Cartoon punches only. 1 to 3 players. |
-| 17. Ithaca | 9:15 pm | text adventure | Help Jinu brush his teeth with a word menu, then answer Dad's questions about the day. |
+| 17. Ithaca | 9:15 pm | text adventure | Help Jinu brush his teeth with a word menu, then answer Appa's questions about the day. |
 | 18. Penelope | 9:45 pm | attract mode | The game plays itself as Minu falls asleep. |
 
 "Play the day" runs the four levels in order. "Pick a level" jumps to one.

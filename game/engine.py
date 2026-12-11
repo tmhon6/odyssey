@@ -16,7 +16,7 @@ COPYRIGHT = "© 2026 TM Hong. All rights reserved. Free to play for personal use
 LEVELS = {
     1: ("Telemachus", "7:30 am", "Get Jinu ready for the bus"),
     12: ("Cyclops", "4:30 pm", "The bout at Wightman Park"),
-    17: ("Ithaca", "9:15 pm", "Dad is home"),
+    17: ("Ithaca", "9:15 pm", "Appa is home"),
     18: ("Penelope", "9:45 pm", "Falling asleep"),
 }
 DAY_ORDER = [1, 12, 17, 18]
@@ -68,7 +68,7 @@ class Game:
         self.day_mode = False
         self.running = True
         self.frame = 0
-        # Moments from earlier levels, for Dad's questions in Level 17.
+        # Moments from earlier levels, for Appa's questions in Level 17.
         self.memory = {}
         self.net = None
         self.audio_ready = False
@@ -122,7 +122,7 @@ class Game:
         if n == 18:
             self.go(CreditsScene(self))
         elif n == 17:
-            # Dad turns off the light, and the last level begins.
+            # Appa turns off the light, and the last level begins.
             self.start_level(18)
         elif self.day_mode:
             i = DAY_ORDER.index(n)

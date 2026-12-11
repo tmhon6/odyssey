@@ -1,8 +1,8 @@
-// Level 16 rules, kept apart from the 3D so they can be tested: which car is Dad's, the late-snack
-// run (Mung Mung snatches food, the toast and the milk), Dad's tall tales, and Minu's sleepy eyes.
+// Level 16 rules, kept apart from the 3D so they can be tested: which car is Appa's, the late-snack
+// run (Mung Mung snatches food, the toast and the milk), Appa's tall tales, and Minu's sleepy eyes.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 
-// -- part 1: watch for Dad's car ----------------------------------------------------------------------
+// -- part 1: watch for Appa's car ----------------------------------------------------------------------
 export const COLORS = [
   { id: 'red', name: 'RED', hex: '#b8322c' },
   { id: 'blue', name: 'BLUE', hex: '#2f5fa8' },
@@ -15,20 +15,20 @@ export const ROOFS = [
   { id: 'bikes', name: 'two bikes' },
   { id: 'none', name: 'nothing' },
 ];
-export const PAWS = 3;               // wrong cars (or missing Dad) before Mung Mung is all barked out
-export const COLOR_CLUE_AT = 2;      // Dad's text about the colour comes after this many cars
+export const PAWS = 3;               // wrong cars (or missing Appa) before Mung Mung is all barked out
+export const COLOR_CLUE_AT = 2;      // Appa's text about the colour comes after this many cars
 export const ROOF_CLUE_AT = 4;       // ...and about the roof after this many
 
-/** Dad's ride tonight: a random colour and roof. */
+/** Appa's ride tonight: a random colour and roof. */
 export function pickDadCar(rand) {
   return { color: COLORS[Math.floor(rand() * COLORS.length)].id, roof: ROOFS[Math.floor(rand() * ROOFS.length)].id };
 }
 export const isDad = (car, dad) => !!car && car.color === dad.color && car.roof === dad.roof;
-/** How many of Dad's clues match this car (0, 1 or 2). */
+/** How many of Appa's clues match this car (0, 1 or 2). */
 export const matches = (car, dad) => (car.color === dad.color ? 1 : 0) + (car.roof === dad.roof ? 1 : 0);
 
 /**
- * The next car down the street. Before both clues are out, it is never Dad. After that Dad comes
+ * The next car down the street. Before both clues are out, it is never Appa. After that Appa comes
  * within a few cars (sooner each time he goes round the block); the others are look-alikes that
  * share one of his two things, so one clue alone is not enough.
  * w: { carsSeen, cluesOut, sinceClues, dadDue }
@@ -37,7 +37,7 @@ export function nextCar(rand, dad, w) {
   if (w.cluesOut >= 2 && w.sinceClues >= w.dadDue) return { ...dad, dad: true };
   const other = (list, not) => { const rest = list.filter((x) => x.id !== not); return rest[Math.floor(rand() * rest.length)].id; };
   const r = rand();
-  // a look-alike most of the time; now and then a car that is nothing like Dad's
+  // a look-alike most of the time; now and then a car that is nothing like Appa's
   if (r < 0.45) return { color: dad.color, roof: other(ROOFS, dad.roof), dad: false };
   if (r < 0.85) return { color: other(COLORS, dad.color), roof: dad.roof, dad: false };
   return { color: other(COLORS, dad.color), roof: other(ROOFS, dad.roof), dad: false };
@@ -52,7 +52,7 @@ export const SNACKS = {
   toast: { label: 'Toast with jam 🍞', steps: ['plate', 'bread', 'jam'] },
 };
 export const FOOD = new Set(['cookies', 'milk', 'bread', 'toast', 'jam', 'treat']);   // what Mung Mung wants
-export const SNACK_TIME = 80;        // seconds before Dad's tummy gives up and he dozes off
+export const SNACK_TIME = 80;        // seconds before Appa's tummy gives up and he dozes off
 export const SNATCH_NEAR = 0.85;     // how close Mung Mung has to be...
 export const SNATCH_TIME = 0.9;      // ...and for how long, to snatch what Minu is carrying
 export const SIT_TIME = 3.5;         // "Sit!" keeps him sitting this long
@@ -81,8 +81,8 @@ export function pourResult(level) {
   return level >= GOOD_MIN ? 'good' : 'low';
 }
 
-// -- part 4: Dad's tall tales ------------------------------------------------------------------------
-// Dad is a great teaser. Some of his trip stories are true, some are fibs, and when he fibs he tugs
+// -- part 4: Appa's tall tales ------------------------------------------------------------------------
+// Appa is a great teaser. Some of his trip stories are true, some are fibs, and when he fibs he tugs
 // his ear (and Mung Mung tilts his head). The silly ones are easy; the sneaky ones need the tell.
 export const TALES = [
   { text: 'On the plane, the pilot let me see the cockpit. So many buttons!', fib: false },
@@ -111,14 +111,14 @@ export function pickTales(rand) {
 export const judgeTale = (tale, believe) => believe === !tale.fib;
 
 // -- Minu's sleepy eyes (part 4) ---------------------------------------------------------------------
-export const DOZES = 3;              // nod off this many times and Dad carries Minu up to bed
+export const DOZES = 3;              // nod off this many times and Appa carries Minu up to bed
 /** How fast his eyes close: faster with every tale. */
 export const sleepRate = (taleIndex) => 0.11 + taleIndex * 0.022;
 export const BLINK = 0.38;           // one tap of A opens the eyes this much
 
 // -- the stars at the end --------------------------------------------------------------------------
-/** Up to three stars, one each: Dad found with no wrong cars, the snack with 20 s to spare, five or
- * more of Dad's tales called right. Finishing always earns at least one. */
+/** Up to three stars, one each: Appa found with no wrong cars, the snack with 20 s to spare, five or
+ * more of Appa's tales called right. Finishing always earns at least one. */
 export function stars({ wrongCars, snackLeft, talesRight }) {
   return Math.max(1, (wrongCars === 0 ? 1 : 0) + (snackLeft >= 20 ? 1 : 0) + (talesRight >= 5 ? 1 : 0));
 }

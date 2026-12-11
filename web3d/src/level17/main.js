@@ -1,6 +1,6 @@
 // Level 17 in smooth 3D: a text adventure played over the picture. The words drive what you see:
 // the toothbrush comes off the counter, the toothpaste goes on, Jinu scrubs, the cup fills. Then in
-// the bedroom, Dad sits on the edge of the bunk and asks about the day. In between, Jinu has a
+// the bedroom, Appa sits on the edge of the bunk and asks about the day. In between, Jinu has a
 // bath: the tub fills with bubbles, he gets a bubble beard, and comes out wrapped in a towel.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import * as THREE from 'three/webgpu';
@@ -348,7 +348,7 @@ async function start() {
       if (act === 'idle') ju.head.rotation.x = Math.sin(t * 0.7) * 0.1;
       for (const [i, d] of night.ducks.entries()) d.rotation.z = Math.sin(t * 1.3 + i) * 0.05;
     } else {
-      // Dad talks with his hands a little; Jinu drifts off up top
+      // Appa talks with his hands a little; Jinu drifts off up top
       const du = dad.userData;
       du.arms[1].rotation.x = -0.6 + Math.sin(t * 1.7) * 0.15;
       du.elbows[1].rotation.x = -0.9 + Math.sin(t * 2.3) * 0.2;

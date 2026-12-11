@@ -68,7 +68,7 @@ export function momSays(typed, ctx = {}) {
       return m ? `Is everything in your backpack? You still need ${m}.` : 'Backpack all packed? Good job, honey!';
     }],
     [/\b(waffle|waffles|breakfast|hungry|eat|food|milk|cereal|pancake|pancakes|toast)\b/, () => "There are waffles in the freezer. Toast one for Jinu, and grab one for yourself. Eat it on the way!"],
-    [/\b(dad|daddy|papa)\b/, () => 'Dad comes home tonight! He misses you both so much. Be good for me until then.'],
+    [/\b(dad|daddy|papa|appa)\b/, () => 'Appa comes home tonight! He misses you both so much. Be good for me until then.'],
     [/\b(school|teacher|class|test|math)\b/, () => "You're going to have a great day at school. But first you have to GET there."],
     [/\b(bob|yellowy|rhino|stuffies|stuffy|stuffed)\b/, () => {
       const m = missing(ctx.packed);
@@ -89,7 +89,7 @@ export function momSays(typed, ctx = {}) {
   ];
   for (const [re, line] of TOPICS) if (re.test(s)) return r(line());
 
-  if (/\?\s*$/.test(s)) return r(`${pick(['Good question! Ask me tonight at dinner.', 'Hmm, I don\'t know, honey. Ask Dad tonight!', 'We can talk about it after school.'], s)}${hint}`);
+  if (/\?\s*$/.test(s)) return r(`${pick(['Good question! Ask me tonight at dinner.', 'Hmm, I don\'t know, honey. Ask Appa tonight!', 'We can talk about it after school.'], s)}${hint}`);
   const q = echo(said);
   return r(`${q}${pick(["That's nice, honey. Now, your brother...", 'Mm-hmm. Tell me all about it after school.', 'Oh really? Wow. Now hurry up!', 'OK, sweetie. I heard you.'], s)}${q ? '' : hint}`);
 }

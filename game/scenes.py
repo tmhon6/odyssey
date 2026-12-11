@@ -127,7 +127,7 @@ class CardScene(Scene):
     LINES = {
         1: "Jinu has locked himself in the bathroom, and the bus comes in 5 minutes.",
         12: "Sy, the big kid at the park, won't let Minu and Jinu walk home.",
-        17: "Dad is home from his trip. Time for teeth, and for talking about the day.",
+        17: "Appa is home from his trip. Time for teeth, and for talking about the day.",
         18: "The light is off. The day floats by.",
     }
 
@@ -170,7 +170,7 @@ class CreditsScene(Scene):
         ("Minu and Jinu", "w", 1),
         ("Bob, Yellowy and Rhino", "w", 1),
         ("Sy and Cerberus", "w", 1),
-        ("Dad", "w", 1),
+        ("Appa", "w", 1),
         ("", "w", 1),
         ("MADE BY", "y", 1),
         ("TM Hong", "w", 1),

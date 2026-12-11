@@ -121,7 +121,7 @@ export function fullScreen(button) {
   };
 }
 
-// What happened earlier in the day (Level 1's time, Level 12's bout), for Dad's questions.
+// What happened earlier in the day (Level 1's time, Level 12's bout), for Appa's questions.
 export function loadMemory() {
   try { return JSON.parse(sessionStorage.getItem('odyssey-memory')) || {}; } catch { return {}; }
 }

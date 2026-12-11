@@ -34,7 +34,7 @@ test('the rooms are where the level layout puts them', () => {
   assert.equal(at(15, 3, 0), 'Kitchen');
   assert.equal(at(19, 6, 0), 'Kitchen');
   assert.equal(at(4.5, 6, 0), 'Front hall');
-  assert.equal(at(4, -3, 1), "Mom and Dad's room");
+  assert.equal(at(4, -3, 1), "Mom and Appa's room");
   assert.equal(at(12, -3, 1), 'Guest room');
   assert.equal(at(14, 4, 1), 'Our bedroom');
   assert.equal(at(9, 3, 1), 'Upstairs hall');
@@ -58,7 +58,7 @@ test('Minu can walk between the rooms through the doorways', () => {
   lv.place(10.5, 1, 1);
   assert.equal(walk(lv, 0, -1, 2), 'Guest room', 'hall to the guest room');
   lv.place(7, 1.6, 1);
-  assert.equal(walk(lv, -1, 0, 1.5), "Mom and Dad's room", "hall to Mom and Dad's room");
+  assert.equal(walk(lv, -1, 0, 1.5), "Mom and Appa's room", "hall to Mom and Appa's room");
 });
 
 test('walls stop Minu, and the bathroom stays locked', () => {
@@ -393,7 +393,7 @@ test('more silly stuff: the washer dances and the empty microwave beeps', () => 
   assert.equal(lv.jinuSay, MISCHIEF.toaster[2]);
 });
 
-test("Mom is in Mom and Dad's room and tells Minu to help his brother", () => {
+test("Mom is in Mom and Appa's room and tells Minu to help his brother", () => {
   const lv = new Level1();
   lv.place(SPOTS.mom.x + 0.9, SPOTS.mom.z, 1);
   assert.equal(lv.actionWord(), 'Talk to Mom');
@@ -592,7 +592,7 @@ test('Minu sits on the couch, the sofa and a kitchen chair, and gets up again', 
   }
 });
 
-test('a nap on Mom and Dad\'s bed costs 10 seconds of the bus clock', () => {
+test('a nap on Mom and Appa\'s bed costs 10 seconds of the bus clock', () => {
   const lv = new Level1();
   use(lv, 'bigBed');
   const clock = lv.clock;

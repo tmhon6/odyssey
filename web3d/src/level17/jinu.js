@@ -16,14 +16,14 @@ function echo(said) {
 export const TOPICS = [
   [/\b(dino|dinos|dinosaur|dinosaurs|t ?rex|rawr)\b/, ['RAWR! I\'m a T. rex with clean teeth!', 'Dinos brushed their teeth too. Probably.', 'My brush is a dino. It bites germs. Chomp!']],
   [/\b(duck|ducks|ducky|quack)\b/, ['Quack quack! The ducks are having a meeting.', 'This duck is named Captain. That one is Captain Two.']],
-  [/\b(bubble|bubbles|foam)\b/, ['Look, a bubble beard! I\'m Dad!', 'Bubbles on my nose! Pop!', 'I want a MOUNTAIN of bubbles.']],
+  [/\b(bubble|bubbles|foam)\b/, ['Look, a bubble beard! I\'m Appa!', 'Bubbles on my nose! Pop!', 'I want a MOUNTAIN of bubbles.']],
   [/\b(splash|water|swim|swimming|wet)\b/, ['SPLASH! Oops. The mirror is wet.', 'I\'m a fish! Blub blub.']],
   [/\b(teeth|tooth|brush|toothbrush|floss)\b/, ['My teeth are SO sparkly. Look! Eeeee.', 'I have twenty teeth. Or a hundred.']],
   [/\b(toothpaste|paste|bubblegum)\b/, ['Bubblegum toothpaste is yummy. Can I eat it? No? OK.']],
   [/\b(soap|shampoo|wash|clean|scrub)\b/, ['Not in my eyes! Not in my eyes!', 'I smell like strawberries now.']],
   [/\b(towel|burrito|dry)\b/, ['I\'m a burrito! A Jinu burrito!']],
   [/\b(waffle|waffles|pancake|pancakes|breakfast|hungry|snack|food|pizza|ice cream|cookie|cookies|candy|cake)\b/, ['{w}! Can we have {w} right now? Pleeease?', 'I\'m hungry for {w}. My tummy is growling. Grrr.', 'Hot {w}? Hot ones!']],
-  [/\b(dad|daddy|papa)\b/, ['Dad is HOME! Dad smells like airplanes.', 'Is Dad going to read us a story?', 'I missed Dad a hundred million.']],
+  [/\b(dad|daddy|papa|appa)\b/, ['Appa is HOME! Appa smells like airplanes.', 'Is Appa going to read us a story?', 'I missed Appa a hundred million.']],
   [/\b(mom|mommy|mum)\b/, ['Mommy gives the best kisses.', 'Can Mommy come too?']],
   [/\b(minu|brother|big brother)\b/, ['Minu is the best big brother in the WHOLE world.', 'Minu, you\'re silly. Hee hee.']],
   [/\b(jinu)\b/, ['That\'s me! I\'m Jinu!', 'Yes? I\'m right here. In my pajamas.']],
@@ -57,7 +57,7 @@ export const STEP_LINES = [
   ['SPLOOSH! Did you see that spit? So far!', 'All done! Can I have a cookie? No? OK.'],
   ['Bubbles! Bubbles! BUBBLES!', 'Is it warm? Is it hot? Is it just right?'],
   ['Wheee! Cannonball!', 'The ducks say hi.'],
-  ['I\'m Dad! Look at my beard! Ho ho ho!', 'Bubble hat! I\'m a king!'],
+  ['I\'m Appa! Look at my beard! Ho ho ho!', 'Bubble hat! I\'m a king!'],
   ['Fifteen, sixteen... I skipped some. You count.', 'Splash splash splash!'],
   ['I\'m a burrito! A Jinu burrito!', 'So fluffy. I live here now.'],
 ];
@@ -74,7 +74,7 @@ const FALLBACK = [
   (w) => `${w}? That's silly, Minu.`,
   (w) => `${w}! I can say that too! ${w}!`,
   (w) => `What's "${w.toLowerCase()}"? Is it a dinosaur?`,
-  (w) => `${w}... Hmm. I'm going to tell Dad you said that. In a good way.`,
+  (w) => `${w}... Hmm. I'm going to tell Appa you said that. In a good way.`,
 ];
 const PLAIN = ['Huh? Say it again, Minu!', 'Is that a dinosaur word?', 'Hee hee! You talk funny.', 'I don\'t know that one. Is it a secret?'];
 
@@ -95,7 +95,7 @@ export class JinuVoice {
   reply(typed, step = -1) {
     const said = tidy(typed);
     if (!said) return '';
-    if (isRude(said)) return this.pick(['Jinu: Ooooh! That\'s a BAD word! I\'m telling Dad!', 'Jinu: Minu! We don\'t say that! *gasp*'], said);
+    if (isRude(said)) return this.pick(['Jinu: Ooooh! That\'s a BAD word! I\'m telling Appa!', 'Jinu: Minu! We don\'t say that! *gasp*'], said);
     const s = said.toLowerCase().replace(/[’']/g, "'");
     for (const [re, lines] of TOPICS) {
       const m = s.match(re);
@@ -115,7 +115,7 @@ export class JinuVoice {
   /** When a menu pick doesn't work yet, Jinu nudges toward what comes next. */
   nudge(step) { return 'Jinu: ' + this.pick([NUDGE[step], 'Hee hee! Not that, silly.', 'That tickles! But no.'].filter(Boolean), String(step)); }
 
-  /** From the top bunk while Minu answers Dad. */
+  /** From the top bunk while Minu answers Appa. */
   sleepy(qi) {
     return 'Jinu: ' + this.pick([
       ['(from the top bunk) And me! I saw everybody too!', '(from the top bunk) Did you see ME?'],

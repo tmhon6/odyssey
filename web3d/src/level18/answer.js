@@ -1,5 +1,5 @@
-// Level 18: what Dad says back to the answer the player types.
-// Kids play this, so a rude word is never shown on screen: Dad just says goodnight.
+// Level 18: what Appa says back to the answer the player types.
+// Kids play this, so a rude word is never shown on screen: Appa just says goodnight.
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 
 export const MAX_ANSWER = 60;
@@ -27,7 +27,7 @@ const quotable = (said) => said.length <= 32 && /^[a-z0-9 ,.!?'’-]+$/i.test(sa
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const pick = (list, s) => list[hash(s) % list.length];
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-// Say the player's words back the way Dad would: "i like trains" -> "You like trains?"
+// Say the player's words back the way Appa would: "i like trains" -> "You like trains?"
 const SWAP = { i: 'you', "i'm": "you're", im: "you're", my: 'your', me: 'you', am: 'are', mine: 'yours', myself: 'yourself', you: 'I', your: 'my', "you're": "I'm", yours: 'mine' };
 export function echo(said) {
   if (!quotable(said)) return '';
@@ -35,7 +35,7 @@ export function echo(said) {
   return cap(words.join(' ')) + '? ';
 }
 
-// Things Minu might talk about, and what Dad says back. {w} is the word that matched.
+// Things Minu might talk about, and what Appa says back. {w} is the word that matched.
 const TOPICS = [
   [/\b(love|miss|missed|hug)\b/, ['I love you more than all the stars in the sky.', 'I missed you too, so much. I am home now.', 'Big hug. The biggest.']],
   [/\b(scared|scary|afraid|monster|monsters|dark|nightmare|ghost)\b/, ['Nothing scary in here. Yellowy is on watch, and I am right down the hall.', 'If you get scared, come find me. Any time.']],
@@ -62,7 +62,7 @@ const TOPICS = [
   [/\b(sorry)\b/, ['It is OK. Everyone makes mistakes. I love you.', 'Thank you for saying sorry. That is brave.']],
   [/\b(hi|hello|hey)\b/, ['Hi, buddy. Shh, Jinu is sleeping.', 'Hello to you too.']],
   [/\b(joke|funny|laugh)\b/, ['Why did the star go to school? To get brighter! Goodnight.', 'Ha! You always make me laugh.']],
-  [/\b(dad|daddy|papa)\b/, ['I am right here, buddy.', 'Yes, buddy?']],
+  [/\b(dad|daddy|papa|appa)\b/, ['I am right here, buddy.', 'Yes, buddy?']],
   [/\b(minu)\b/, ['Minu. My favourite name in the whole world.']],
 ];
 const QUESTIONS = [
@@ -73,7 +73,7 @@ const QUESTIONS = [
   [/\b(what|who|how|when)\b/, 'Hmm. Let me think about that while you sleep. I will tell you in the morning.'],
 ];
 
-/** What Dad says about whatever was typed (an empty string when nothing in it matched). */
+/** What Appa says about whatever was typed (an empty string when nothing in it matched). */
 export function dadSays(said) {
   const s = said.toLowerCase().replace(/[’']/g, "'");
   for (const [re, line] of QUESTIONS) if (/\?\s*$/.test(s) && re.test(s)) return line;
@@ -88,42 +88,42 @@ export function dadSays(said) {
 /**
  * What happens after the player answers "Are you going to be a good boy?".
  * Returns { kind, said, big, dad }: said is shown word by word as Minu's answer, big is the one
- * glowing word at the end, and dad is Dad's reply, about what was actually typed.
+ * glowing word at the end, and dad is Appa's reply, about what was actually typed.
  */
 export function respond(typed) {
   const said = tidy(typed);
   const s = said.toLowerCase().replace(/[’']/g, "'");
   const short = (fallback) => (said.length && said.length <= 16 ? said : fallback);
-  if (!said) return { kind: 'yes', said: BOOK_YES, big: 'yes', dad: 'Dad: That\'s my boy. Sleep tight, Minu.' };
+  if (!said) return { kind: 'yes', said: BOOK_YES, big: 'yes', dad: 'Appa: That\'s my boy. Sleep tight, Minu.' };
   if (isRude(said)) {
-    return { kind: 'oops', said: '...', big: 'goodnight', dad: "Dad: Hmm. Let's try that again in the morning. I love you. Goodnight." };
+    return { kind: 'oops', said: '...', big: 'goodnight', dad: "Appa: Hmm. Let's try that again in the morning. I love you. Goodnight." };
   }
   const about = dadSays(said);
   const add = (line) => (about ? `${line} ${about}` : line);
   if (/\b(maybe|idk|i don't know|dunno|perhaps|try|trying|probably|not sure|i think so|sometimes)\b/.test(s)) {
-    return { kind: 'maybe', said, big: short('maybe'), dad: 'Dad: ' + add('Trying is all anyone can do.') };
+    return { kind: 'maybe', said, big: short('maybe'), dad: 'Appa: ' + add('Trying is all anyone can do.') };
   }
   if (/\b(yes+|yeah|yea|yep|yup|ya|yas|ok|okay|okey|sure|i will|i'll be|of course|definitely|always|promise|uh huh|absolutely|totally)\b/.test(s)) {
-    return { kind: 'yes', said, big: short('yes'), dad: 'Dad: ' + add("That's my boy.") };
+    return { kind: 'yes', said, big: short('yes'), dad: 'Appa: ' + add("That's my boy.") };
   }
   if (/\b(no+|nope|nah|never|not)\b/.test(s)) {
-    return { kind: 'no', said, big: short('no'), dad: 'Dad: ' + add('Ha! Well, I love you anyway.') };
+    return { kind: 'no', said, big: short('no'), dad: 'Appa: ' + add('Ha! Well, I love you anyway.') };
   }
-  if (about) return { kind: 'other', said, big: short('goodnight'), dad: 'Dad: ' + about };
+  if (about) return { kind: 'other', said, big: short('goodnight'), dad: 'Appa: ' + about };
   const q = echo(said);
-  return { kind: 'other', said, big: short('goodnight'), dad: `Dad: ${q}${pick(['Hmm, I like that. Tell me more tomorrow, OK?', 'You know what? Me too.', 'I will remember that. I love you, buddy.'], s)}` };
+  return { kind: 'other', said, big: short('goodnight'), dad: `Appa: ${q}${pick(['Hmm, I like that. Tell me more tomorrow, OK?', 'You know what? Me too.', 'I will remember that. I love you, buddy.'], s)}` };
 }
 
-/** After the first answer, Minu can keep talking to Dad for a little while. */
+/** After the first answer, Minu can keep talking to Appa for a little while. */
 export const MAX_CHATS = 3;
 export function chat(typed) {
   const said = tidy(typed);
   const s = said.toLowerCase();
   if (!said || /\b(good ?night|night night|bye|sleep now|nite)\b/.test(s)) {
-    return { said: said || 'Goodnight, Dad.', big: '', dad: 'Dad: Goodnight, Minu. Sweet dreams.', end: true };
+    return { said: said || 'Goodnight, Appa.', big: '', dad: 'Appa: Goodnight, Minu. Sweet dreams.', end: true };
   }
-  if (isRude(said)) return { said: '...', big: '', dad: "Dad: Hmm. Let's try that again in the morning. Goodnight.", end: true };
+  if (isRude(said)) return { said: '...', big: '', dad: "Appa: Hmm. Let's try that again in the morning. Goodnight.", end: true };
   const about = dadSays(said);
   const q = echo(said);
-  return { said, big: '', dad: 'Dad: ' + (about || q + pick(['Hmm, I like that. Tell me more tomorrow, OK?', 'Really? Wow.', 'I will remember that.', 'You are full of surprises, buddy.'], s)), end: false };
+  return { said, big: '', dad: 'Appa: ' + (about || q + pick(['Hmm, I like that. Tell me more tomorrow, OK?', 'Really? Wow.', 'I will remember that.', 'You are full of surprises, buddy.'], s)), end: false };
 }

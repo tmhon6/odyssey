@@ -177,7 +177,7 @@ def music():
         drums += noise(0.04, 0.12) + silence(0.16) + noise(0.02, 0.08) + silence(0.18)
     save("m_bout", mix(lead, bass, drums))
 
-    # Night: soft and slow, for Dad's questions.
+    # Night: soft and slow, for Appa's questions.
     step = 0.3
     lead = seq("E4 = G4 = A4 = G4 = E4 = D4 = C4 = = = "
                "E4 = G4 = A4 = C5 = B4 = A4 = G4 = = = ", step, "tri", 0.16, gate=0.95)

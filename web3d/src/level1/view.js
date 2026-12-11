@@ -52,7 +52,7 @@ export class Level1View {
     this.root.add(this.minu);
     this.jinu = makeKid({ shirt: '#5f8a56', pants: '#4f4a62', hair: '#2a1d16', shoes: '#d9b44a', style: 'jinu', scale: 0.86 });
     this.root.add(this.jinu);
-    // Mom, in Mom and Dad's room: a grown-up in a raspberry cardigan with her hair up in a bun
+    // Mom, in Mom and Appa's room: a grown-up in a raspberry cardigan with her hair up in a bun
     // (the same look as in Level 18).
     this.mom = makeMom();
     this.mom.position.set(SPOTS.mom.x, FLOOR_H, SPOTS.mom.z);

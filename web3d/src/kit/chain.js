@@ -17,8 +17,8 @@ export const DAY = [
   { n: 13, page: 'level13.html', name: 'Nausicaa', time: '6:30 pm', who: 'Minu', blurb: 'Fireworks light the way to a lost shoe' },
   { n: 14, page: 'level14.html', name: 'Oxen of the Sun', time: '7:30 pm', who: 'Minu and Jinu', blurb: 'Meet the new baby next door' },
   { n: 15, page: 'level15.html', name: 'Circe', time: '8:15 pm', who: 'Minu and Jinu', blurb: 'Too much cake: the house goes silly' },
-  { n: 16, page: 'level16.html', name: 'Eumaeus', time: '8:45 pm', who: 'Minu and Jinu', blurb: 'A late snack with Dad' },
-  { n: 17, page: 'level17.html', name: 'Ithaca', time: '9:15 pm', who: 'Minu', blurb: 'Teeth, then tell Dad about the day' },
+  { n: 16, page: 'level16.html', name: 'Eumaeus', time: '8:45 pm', who: 'Minu and Jinu', blurb: 'A late snack with Appa' },
+  { n: 17, page: 'level17.html', name: 'Ithaca', time: '9:15 pm', who: 'Minu', blurb: 'Teeth, then tell Appa about the day' },
   { n: 18, page: 'level18.html', name: 'Penelope', time: '9:45 pm', who: 'Minu', blurb: 'Drifting off: yes' },
 ];
 
