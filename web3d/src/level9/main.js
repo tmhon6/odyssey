@@ -7,6 +7,7 @@
 // © 2026 TM Hong. All rights reserved. Free to play for personal use.
 import { level, cast, box, ball, cyl, THREE, animateKid, mat, clamp } from '../kit/kit.js';
 import { bounceOff, MAX_TILT } from './paddle.js';
+import { bulbSpot, bulbGap, catchesBulb, stars, SHRINK, RALLY } from './extras.js';
 
 const W = 7, L = 12, WIN = 5, PW = 1.5;
 const POINTS = [
@@ -99,6 +100,8 @@ level({
     'Shhh! When the librarian shushes, everything slows down.',
     'When the kids at the reading table giggle, the ball wobbles.',
     'The big kid makes mistakes, more often on fast or slanted shots. Make him stretch!',
+    '💡 Hit the ball through a glowing idea bulb and the big kid\'s book shrinks until the point is over!',
+    `Keep a rally going for ${RALLY} hits for a cheer (and a star).`,
   ],
   a: '↻',
   b: '↺',
@@ -204,11 +207,17 @@ level({
       g.rotation.y = i ? -Math.PI / 2 : Math.PI / 2;
       scene.add(g); return g;
     });
+    // the idea bulb: a glowing glass bulb with a brass base, floating over the court
+    const bulb = new THREE.Group();
+    bulb.add(ball(0.32, mat('#fff6c8', { emissive: '#ffd84a', glow: 1.8, opacity: 0.92 }), [0, 0.15, 0], { shadow: false }));
+    bulb.add(cyl(0.13, 0.13, 0.22, '#c9a03a', [0, -0.25, 0], { metal: 0.7, rough: 0.3, shadow: false }));
+    bulb.visible = false; scene.add(bulb);
+    const idea = { on: false, wait: 0, x: 0, z: 0, active: false };
     const flail = flailHead();
     flail.scale.setScalar(1.25);
     scene.add(flail);
 
-    let b, v, me, them, shush, giggle, serveT, myX, theirX, myTilt, theirTilt, plan, pageT;
+    let b, v, me, them, shush, giggle, serveT, myX, theirX, myTilt, theirTilt, plan, pageT, rally, best, lost;
     const trail = [];
     function serve(dir) {
       b = new THREE.Vector3(0, 0.5, 0);
@@ -216,6 +225,8 @@ level({
       v = new THREE.Vector3(Math.sin(a) * 4, 0, Math.cos(a) * 6 * dir);
       serveT = 1;
       plan = null;
+      rally = 0;
+      if (idea?.active) { idea.active = false; theirs.scale.x = 1; }
       trail.length = 0;
     }
     // Each time the ball heads his way, the big kid makes a plan: how long until he reacts, how far off
@@ -228,9 +239,15 @@ level({
       const side = Math.random() < 0.5 ? -1 : 1;
       return { wait: 0.18 + Math.random() * 0.25, off: miss ? side * (PW / 2 + 0.5 + Math.random() * 0.6) : (Math.random() - 0.5) * 0.7, tilt: (Math.random() - 0.5) * MAX_TILT, miss, said: false };
     }
-    function reset() { me = 0; them = 0; myX = 0; theirX = 0; myTilt = 0; theirTilt = 0; shush = 0; giggle = 0; pageT = 3; serve(-1); k.score('Minu 0 · 0 Big kid'); k.goal('Keep the ball bouncing! ← → turn your book'); }
+    function hitRally() {
+      rally++;
+      if (rally > best) best = rally;
+      if (rally === RALLY) { k.play('star'); k.big(`🏓 ${RALLY}-hit rally!<small>The whole library is watching</small>`, 1.4); }
+    }
+    function reset() { best = 0; lost = 0; Object.assign(idea, { on: false, wait: bulbGap(), active: false }); me = 0; them = 0; myX = 0; theirX = 0; myTilt = 0; theirTilt = 0; shush = 0; giggle = 0; pageT = 3; serve(-1); k.score('Minu 0 · 0 Big kid'); k.goal('Keep the ball bouncing! ← → turn your book'); }
     return {
       reset,
+      bulb: () => { idea.wait = 0; idea.on = false; idea.active = false; }, // for screenshots (?shots)
       update(dt, t, mode) {
         const run = mode === 'play';
         if (run) {
@@ -257,16 +274,28 @@ level({
             if (v.z > 0 && b.z > L / 2 - 0.6 && b.z < L / 2 && Math.abs(b.x - myX) < PW / 2 + 0.3) {
               const r = bounceOff(v, myTilt, 1, 1.04);
               v.x = r.x + (b.x - myX) * 1.2; v.z = r.z; b.z = L / 2 - 0.6; k.play('clank');
+              hitRally();
             }
-            if (v.z < 0 && b.z < -L / 2 + 0.6 && b.z > -L / 2 && Math.abs(b.x - theirX) < PW / 2 + 0.3) {
+            if (v.z < 0 && b.z < -L / 2 + 0.6 && b.z > -L / 2 && Math.abs(b.x - theirX) < PW * theirs.scale.x / 2 + 0.3) {
               const r = bounceOff(v, theirTilt, -1, 1.02);
               v.x = r.x + (b.x - theirX) * 1.2; v.z = r.z; b.z = -L / 2 + 0.6; k.play('clank');
+              hitRally();
+            }
+            // the idea bulb
+            if (idea.on && catchesBulb(b.x, b.z, v.z, idea)) {
+              idea.on = false; idea.active = true; idea.wait = bulbGap(); theirs.scale.x = SHRINK;
+              k.play('chime'); k.big('💡 Big idea!<small>The big kid\'s book shrinks!</small>', 1.4);
+              k.say('Big kid: "Wait, what? My book!"', 1.6);
             }
             v.x = clamp(v.x, -7, 7);
-            if (b.z > L / 2 + 0.6) { them++; k.play('wrong'); k.say('Big kid: "Nope, that\'s not it!"', 1.8); serve(-1); }
+            if (b.z > L / 2 + 0.6) { them++; lost++; k.play('wrong'); k.say('Big kid: "Nope, that\'s not it!"', 1.8); serve(-1); }
             if (b.z < -L / 2 - 0.6) { me++; k.play('star'); k.say(POINTS[Math.min(me - 1, POINTS.length - 1)], 2.6); serve(1); }
-            k.score(`Minu ${me} · ${them} Big kid`);
-            if (me >= WIN) { k.remember({ level9: { me, them } }); k.win('The big kid scratches his head: "Huh. That\'s actually a good idea." The librarian smiles and puts the books back on the cart. Shhh!', 'Minu wins the debate!'); }
+            k.score(`Minu ${me} · ${them} Big kid${rally > 2 ? ` · 🏓 ${rally}` : ''}`);
+            if (me >= WIN) {
+              const st = stars({ best, lost });
+              k.remember({ level9: { me, them, best, stars: st } });
+              k.win(`The big kid scratches his head: "Huh. That's actually a good idea." The librarian smiles and puts the books back on the cart. Shhh!<br>🏓 Longest rally: ${best} · Points lost: ${lost}<br><span style="font-size:30px">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`, 'Minu wins the debate!');
+            }
             else if (them >= WIN) { me = 0; them = 0; k.big('Good try!<small>The debate starts again</small>', 2); }
           }
           // the librarian shushes every so often; the kids at the table giggle; pages turn
@@ -275,6 +304,7 @@ level({
           pageT -= dt;
           if (pageT <= 0) { pageT = 6 + Math.random() * 6; k.play('page'); }
           shush -= dt; giggle -= dt;
+          if (!idea.on && !idea.active && (idea.wait -= dt) <= 0) { Object.assign(idea, bulbSpot(W, L)); idea.on = true; k.play('pop'); }
         }
         mine.position.set(myX, 0, L / 2); mine.rotation.y = myTilt;
         theirs.position.set(theirX, 0, -L / 2); theirs.rotation.y = theirTilt;
@@ -287,6 +317,8 @@ level({
         cart.position.set(-W / 2 - 1.6, 0, lz + (ldir === 0 ? 0.8 : -0.8));
         shh.visible = shush > 0;
         // the flail head bounces along, spinning, its chain trailing behind
+        bulb.visible = idea.on;
+        if (idea.on) { bulb.position.set(idea.x, 0.7 + Math.sin(t * 3) * 0.12, idea.z); bulb.rotation.y = t; }
         const fy = 0.5 + Math.abs(Math.sin(t * 6)) * 0.15;
         flail.position.set(b.x, fy, b.z);
         const u = flail.userData;
