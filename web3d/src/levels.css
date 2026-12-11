@@ -3,6 +3,11 @@
 .screen.soft .card { margin-bottom: 4vh; }
 a.go { text-decoration: none; box-sizing: border-box; }
 .tip { font-size: 18px; font-weight: bold; }
+.bag { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
+.bag button { font: 700 16px/1.2 system-ui, sans-serif; padding: 10px 12px; border-radius: 12px; border: 2px solid #ffd23f; background: #fff8de; color: #1f2340; cursor: pointer; text-align: left; }
+.bag button small { display: block; font-weight: 500; font-size: 13px; opacity: .8; }
+.bag button.picked { background: #ffd23f; }
+.bag button:disabled:not(.picked) { opacity: .45; }
 
 /* -- Level 12: the bout -- */
 .boxbar { align-items: flex-start; }

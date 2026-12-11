@@ -7,7 +7,7 @@ import { createSky, createLights } from '../render.js';
 import { makeKid, animateKid, makeBob, makeYellowy, makeRhino } from '../characters.js';
 import { makeSy, syVisor, gloveUp, boxPose, makeDog, animateDog, makeVisorProp, makeTreat } from '../cast.js';
 import { buildPark, RING } from './park.js';
-import { newBout, step, mad, FIGHTERS, ROUNDS } from './bout.js';
+import { newBout, step, mad, FIGHTERS, ROUNDS, CORNER, cornerPick } from './bout.js';
 import * as audio from '../audio.js';
 import { mountSwitch, mountMute } from '../switch.js';
 import { mountLevelPicker } from '../levelpick.js';
@@ -402,6 +402,21 @@ async function start() {
         audio.music(false);
         $('cornerround').textContent = `Round ${st.round} of ${ROUNDS} is next`;
         $('tip').textContent = st.tip;
+        // the corner bag: pick one thing to help in the next round
+        $('baghead').textContent = 'Pick one thing from the corner bag:';
+        $('bag').innerHTML = '';
+        for (const [kind, c] of Object.entries(CORNER)) {
+          const b = document.createElement('button');
+          b.innerHTML = `${c.label}<small>${c.what}</small>`;
+          b.onclick = () => {
+            if (!cornerPick(st, kind)) return;
+            b.classList.add('picked');
+            for (const o of $('bag').children) o.disabled = true;
+            $('baghead').textContent = `${c.label}: ${c.what}!`;
+            audio.play('pick');
+          };
+          $('bag').append(b);
+        }
         setTimeout(() => { if (mode === 'corner') show('corner'); }, 700);
       }
       if (st.phase === 'win' && lastPhase !== 'win') {
@@ -410,7 +425,7 @@ async function start() {
         void m;
         $('winkicker').textContent = st.result === 'ko' ? 'Knockout!' : 'Time!';
         $('winline').textContent = st.result === 'ko' ? 'Sy: "OK, OK. Good fight. You two can go home."' : 'Sy: "I\'m too tired to go on. Good fight!"';
-        $('winstats').textContent = (st.treat ? 'Cerberus got a treat, and licks your hand. ' : '') + `Most stars at once: ${st.maxStars}.`;
+        $('winstats').textContent = (st.treat ? 'Cerberus got a treat, and licks your hand. ' : '') + `Most stars at once: ${st.maxStars}. Best combo: ${st.bestCombo} punches in a row.`;
         setTimeout(() => { sy.userData.visor.group.visible = false; visorOnGround.visible = true; }, 900);
         setTimeout(() => { mode = 'win'; show('win'); }, 3200);
       }
